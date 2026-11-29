@@ -23,7 +23,8 @@ Zusätzlich zum bestehenden Schnee-Effekt (Option *Schnee*) jahreszeitliche Effe
 - **Bildersuche entfernen?** Entscheidung offen (derzeit versteckt, nur per Konsole einblendbar).
 - **Profil-Blättern (Links und Q/E):** Beibehalten vom Nutzer noch zu bestätigen.
 - **Winter-Skin** (Dezember beobachten) und Saison-Effekte (siehe oben).
-- **Unbekannte Spieldaten:** Weihnachtsmann-Job, Werbeplakate stapelbar, Brut-Platzbedarf, Speed-Abzeichen ab Stufe 5.
+- **Unbekannte Spieldaten:** Weihnachtsmann-Job, Brut-Platzbedarf, Speed-Abzeichen ab Stufe 5.
+- **Bekannt:** Plakatjobs (Werbeplakate kleben) lassen sich stapeln (laut Nutzer, Stand 29.11.2026; Zahlen, Dauer und Lohn dazu unbekannt). Der Spielhilfe-Text in `OpenEBA.js` sagt noch „Ob sich mehrere ansammeln, ist unklar.“ und wird bei der nächsten Skriptänderung angepasst.
 
 ## Bilder
 

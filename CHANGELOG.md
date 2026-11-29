@@ -4,6 +4,7 @@ Alle Änderungen an openEBA seit dem Fork des Skripts von Pepper (Version 31, si
 
 ## Seit dem Fork
 
+- **Doku (ohne Versionssprung):** `IDEEN.md`: Plakatjobs sind stapelbar (laut Nutzer, 29.11.2026), nicht mehr unter den unbekannten Spieldaten; der Spielhilfe-Text im Skript folgt bei der nächsten Skriptänderung.
 - **Abschluss v34:** Spielhilfe und README auf Stand 34.8, offene Ideen in `IDEEN.md` gesammelt.
 - **34.8 Altdaten-Schlüssel:** Unbekannte alte Server-Präfixe zählen auch im Speicherverbrauch der Konfiguration nicht mehr mit.
 - **34.7 Serverliste bereinigt:** Unbekannte Altdaten-Schlüssel werden ignoriert (nicht migriert, nicht gelöscht, nicht abgeglichen); das Skript kennt nur Normal- und Speedserver.
