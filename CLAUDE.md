@@ -21,7 +21,7 @@
 
 - Die Hauptsitzung orchestriert nur; Umsetzung, Tests, Merges und Pushes erledigen Sonnet-Subagenten (Haiku für einfache Lese-/Prüfaufgaben).
 - Höchstens EIN Agent arbeitet gleichzeitig an `OpenEBA.js` und pusht nach `beta`; parallel laufen nur reine Lese-/Analyseaufgaben.
-- Tests: Arbeitsordner `/home/user/eba-work/` (außerhalb des Repos, siehe `UEBERGABE.md` dort). Kernsatz (`tests/run_all.sh`, ca. 10 s) einmal direkt vor dem Push nach `beta`, mit eigener Skriptkopie `b_<kürzel>.js`. WebDAV-Tests (`--webdav`) nur bei Änderungen an Abgleich, Index, Löschliste, Dateinamen oder Serverpräfixen. Keine Warteschleifen (`until`/`sleep`), Zeitlimit je Test.
+- Tests: Arbeitsordner `/home/chris/eba-work/` (außerhalb des Repos, siehe `UEBERGABE.md` dort). Kernsatz (`tests/run_all.sh`, ca. 10 s) einmal direkt vor dem Push nach `beta`, mit eigener Skriptkopie `b_<kürzel>.js`. WebDAV-Tests (`--webdav`) nur bei Änderungen an Abgleich, Index, Löschliste, Dateinamen oder Serverpräfixen. Keine Warteschleifen (`until`/`sleep`), Zeitlimit je Test.
 - Versionen: nur die letzte Stelle erhöhen (Major-Regel siehe oben). Reine Doku-Änderungen ohne Skriptänderung dürfen ohne Versionssprung nach `beta` (Ausnahme des Nutzers).
 - Datenvorrang: echte Spieldaten (Lexikon/Spielseiten) > Spielhilfe-Excel > Annahmen. Unbekanntes als „unbekannt“ kennzeichnen, nichts erfinden. Excel/CSV/Bilder nie ins Repo.
 - Spielhilfe-Texte: keine Spieltexte in Karten, keine Quellenhinweise in Tooltips, Tooltips im openEBA-Stil (`ebaTip`).
