@@ -4,13 +4,17 @@ Gesammelte Ideen für spätere Versionen (v35+), die noch nicht umgesetzt sind. 
 
 ## Saison-Effekte (v35)
 
-Zusätzlich zum bestehenden Schnee-Effekt (Option *Schnee*) jahreszeitliche Effekte einbauen, auch wenn es im Spiel keine Events mehr gibt.
+Der bestehende Schnee-Effekt (Option *Schnee*) bleibt eine eigene Option. Weitere jahreszeitliche Effekte sind nur nach Beobachtung des Spiels geplant.
 
-- **Winter-/Weihnachts-Titelbilder:** Das Spiel hat Spezial-Titelbilder `https://www.eatenbyants.de/img/winter/winter01.png` bis `winter27.png` (27 Dateien). Zusammen mit dem Schnee-Effekt als winterlicher Kopfbereich nutzbar.
+- **Winter-Skin und Winter-Titelbilder: erledigt/gestrichen (Entscheidung vom 01.12.2026).** Das Spiel zeigt das Dezember-Titelbild jetzt selbst (`https://www.eatenbyants.de/img/winter/winter01.png` bis `winter27.png`, 27 Dateien); ein eigener Winter-Skin im Skript entfällt.
   Quelle der Liste: Spielerprofil https://www.eatenbyants.de/profil.php?id=39267
-- **Winter-Skin:** Im Dezember je Tag das Bild `img/winter/winterNN.png` (NN = Tag des Monats, ggf. bis 27) im Kopfbereich rechts neben dem Logo einblenden (Bereich zwischen Logo und Statusbox im `#header`), zusammen mit dem Schnee-Effekt; eigene Option. Ostern und Halloween analog, sobald passende Bilder bekannt sind (bekannt: Abzeichen `img/awards/osterei.png` und Futter `img/items/food_osterei.jpg`; Titelbilder für Ostern nicht gefunden, geprüfte Namen in `BILDERSUCHE_GEPRUEFT.md`).
-- Die Dezember-Events kommen laut Community automatisch (2024 gab es einen Adventskalender im Spiel) – vor einem eigenen Winter-Skin erst abwarten, was das Spiel im Dezember selbst zeigt.
-- Weitere Jahreszeiten (Frühling, Sommer, Herbst, Ostern) als Ideen offen; Bilder dafür sind noch nicht bekannt (Ostern-Titelbilder nicht gefunden; Halloween gab es im Spiel nicht).
+- **Vorlage für weitere Jahreszeiten** (Beobachtung im Spiel, Stand 01.12.2026):
+  - Aufbau: Das Bild ist das erste Kind von `#header` (vor `<div id="status">`), ein `<img>` mit `float:left`, `padding-top:45px` und `padding-left:307px`. Die Angabe `position:absolut` im Original ist ein Tippfehler und wirkungslos; die Platzierung kommt von float und Padding.
+  - Am 01.12. war es `winter01.png`. Dass die Nummer dem Tag des Monats entspricht, ist nur vermutet (ein Datenpunkt).
+  - Handy: Die mobile CSS des Spiels blendet das Bild aus (`#header > img[src*="img/winter/"] { display: none; }`).
+  - Für Ostern, Halloween usw. sind weiterhin keine Bilder bekannt (bekannt nur: Abzeichen `img/awards/osterei.png` und Futter `img/items/food_osterei.jpg`; geprüfte Namen in `BILDERSUCHE_GEPRUEFT.md`). Umgesetzt wird erst nach Beobachtung des Spiels zur jeweiligen Zeit.
+- **Adventskalender:** Das Ameisenzimmer-Menü des Spiels hat seit Dezember 2026 die Kategorie „Adventskalender“ (`ameisenzimmer.php?cat=24`). Inhalt und Zeitraum sind unbekannt.
+- Weitere Jahreszeiten (Frühling, Sommer, Herbst, Ostern) als Ideen offen (Ostern-Titelbilder nicht gefunden; Halloween gab es im Spiel nicht).
 
 ## Offen nach v34
 
@@ -22,7 +26,7 @@ Zusätzlich zum bestehenden Schnee-Effekt (Option *Schnee*) jahreszeitliche Effe
 - **Fehlende Forschungsbilder:** Bildersuche-Kandidaten im Spiel prüfen.
 - **Bildersuche entfernen?** Entscheidung offen (derzeit versteckt, nur per Konsole einblendbar).
 - **Profil-Blättern (Links und Q/E):** Beibehalten vom Nutzer noch zu bestätigen.
-- **Winter-Skin** (Dezember beobachten) und Saison-Effekte (siehe oben).
+- **Saison-Effekte** für Ostern, Halloween usw. erst nach Beobachtung des Spiels (siehe oben); Winter-Skin gestrichen, das Spiel zeigt das Bild selbst.
 - **Unbekannte Spieldaten:** Weihnachtsmann-Job, Brut-Platzbedarf, Speed-Abzeichen ab Stufe 5.
 - **Bekannt:** Plakatjobs (Werbeplakate kleben) lassen sich stapeln (laut Nutzer, Stand 29.11.2026; Zahlen, Dauer und Lohn dazu unbekannt).
 
