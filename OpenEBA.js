@@ -8,7 +8,7 @@
 // @include        https://*.eatenbyants.de/*
 // @exclude        http://forum.eatenbyants.de/*
 // @exclude        https://forum.eatenbyants.de/*
-// @version        35.01
+// @version        35.2
 // @require        http://ajax.googleapis.com/ajax/libs/jquery/1/jquery.min.js
 // @grant          GM_getValue
 // @grant          GM_setValue
@@ -18,7 +18,7 @@
 // ==/UserScript==
 
 // Fallback für die angezeigte Skriptversion, falls GM_info fehlt (bei Versionserhöhung mit @version angleichen).
-const EBA_VERSION_FALLBACK = "35.01";
+const EBA_VERSION_FALLBACK = "35.2";
 function ebaScriptVersion() {
   try { if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) { return String(GM_info.script.version); } } catch (e) { /* ignorieren */ }
   return EBA_VERSION_FALLBACK;
@@ -52,6 +52,9 @@ var EBA_SRV_PREFIXES = [
 ];
 
 const EBA_CONFIG_SUB = { "eba_enable_spielhilfe_everywhere": true };
+// Optionen, die ohne gespeicherte Wahl eingeschaltet sind (alle anderen: aus).
+const EBA_CONFIG_DEFAULT_ON = { "eba_enable_shop_price_minmax": true };
+function ebaOptionOn(k) { return !!GM_getValue(k, !!EBA_CONFIG_DEFAULT_ON[k]); }
 const configItems = {
   "eba_disable_reload"                       : [disableReloadOnFinish, "Auto-Reload ausschalten", "Nach Ende eines Jobs, einer Forschung usw. wird die Seite nicht mehr neu geladen."],
   "eba_enable_sound_on_job_end"              : [enableSoundOnJobEnd, "Am Ende des Countdowns einen Sound abspielen"],
@@ -73,7 +76,8 @@ const configItems = {
   "eba_enable_profile_hotkeys"               : [ebaProfileHotkeys, "Profil-Bl&auml;ttern mit Q / E", "Auf Spielerprofilen mit Q / E zum vorherigen / n&auml;chsten Spieler (ID &minus;1 / +1) bl&auml;ttern. Nur Navigation per Tastendruck, es gibt keine automatischen Abrufe. Wirkt nicht in Eingabefeldern und nicht mit Strg/Alt/Meta."],
   "eba_enable_always_show_shop_prices"       : [alwaysShowShopPrices, "Ameisenshop-Preise immer zeigen", "Links neben dem Ameisenshop-Men&uuml;eintrag. Kann sein, dass nicht jeder Browser das richtig (verkleinert) darstellt."],
   "eba_enable_highlight_shop_prices"         : [highlightShopPrices, "Ameisenshop-Preise f&auml;rben", "Preise ab 95 % des H&ouml;chstpreises gelb, ab 98 % sanft rot, bei 100 % dunkelrot mit wei&szlig;er Schrift."],
-  "eba_enable_shop_price_history"            : [ebaShopPriceHistory, "Ankaufspreise des Ameisenshops festhalten und als Diagramme zeigen", "Die Ankaufspreise (<i>shop.php?cat=99</i>) werden je Tick einmal pro Art festgehalten: bei der st&uuml;ndlichen Preisabfrage der Men&uuml;anzeige und bei jedem Besuch der Seite. Es gibt keine zus&auml;tzlichen Abrufe. Rechts neben jedem Preis steht das gemessene Minimum/Maximum. Unter der Kurstabelle erscheint je Art ein Diagramm (zwei nebeneinander, auf dem Handy untereinander) mit gemessenem Minimum, Maximum und der Spanne. Die Werte stammen aus den eigenen Messungen, nicht aus der Spielhilfe; sie werden wie die anderen Historien exportiert und per WebDAV abgeglichen."],
+  "eba_enable_shop_price_history"            : [ebaShopPriceHistory, "Ankaufspreise des Ameisenshops festhalten und als Diagramme zeigen", "Die Ankaufspreise (<i>shop.php?cat=99</i>) werden je Tick einmal pro Art festgehalten: bei der st&uuml;ndlichen Preisabfrage der Men&uuml;anzeige und bei jedem Besuch der Seite. Es gibt keine zus&auml;tzlichen Abrufe. Unter der Kurstabelle erscheint je Art ein Diagramm (zwei nebeneinander, auf dem Handy untereinander) mit gemessenem Minimum, Maximum und der Spanne. Die Werte stammen aus den eigenen Messungen, nicht aus der Spielhilfe; sie werden wie die anderen Historien exportiert und per WebDAV abgeglichen."],
+  "eba_enable_shop_price_minmax"            : [ebaShopPriceMinMax, "Ankauf: gemessenes Min./Max. in der Kurstabelle", "Die Kurstabelle des Ankaufs (<i>shop.php?cat=99</i>) bekommt eine Kopfzeile <i>Art | Preis | gem. min/max</i> und rechts neben jedem Preis das selbst gemessene Minimum/Maximum der gesamten Reihe, z.B. <i>1,72 &euro;/2,44 &euro;</i> (ohne Messwerte <i>unbekannt</i>; der Tooltip nennt Anzahl und erste Messung). Ist die Option aus, bleibt die Tabelle wie vom Spiel. Die Werte kommen aus den eigenen Messungen; erfasst wird nur mit der Option <i>Ankaufspreise des Ameisenshops festhalten und als Diagramme zeigen</i>. Ohne sie erscheinen vorhandene Werte, es kommen aber keine neuen hinzu und es gibt keine Diagramme. Standardm&auml;&szlig;ig eingeschaltet."],
   "eba_enable_stat_beautify"                 : [statBeautify, "Statistik verbessern", "Einf&uuml;gen von 1.000er-Trennzeichen und Tooltips, die die Differenz zu den eigenen Punkten anzeigen. Das Avatar-Bild oben rechts bekommt als Tooltip die eigene Punkte-Entwicklung pro Stunde."],
   "eba_enable_process_jobs"                  : [processJobOffers, "Jobs/Forschungen mit Informationen anreichern", "Stundenlohn und Dauer (nach Abschluss der aktuellen Aktion) anzeigen und bei den Suchen die Endzeit in der Auswahl der Dauer. Die laufende Aktion (Internet-Startseite, Arbeitsamt, Forschung) bekommt ebenfalls die Endzeit, ein laufender Job zus&auml;tzlich den Stundenlohn (sobald die Jobdauer bekannt ist)."],
   "eba_enable_formi_statistic"               : [updateFormiStatistic, "Formicarien-Statistik", "Wird aktualisiert bei jedem Aufruf der Formicarien-&Uuml;bersicht. Aufzurufen dort mit dem Link <i>Statistik</i> bei jedem Formicarium. Optimiert zum Kopieren und Einf&uuml;gen in Excel und Co. Die Werte werden auch genutzt, um die Entwicklung von Eiern, Larven, Puppen, Ameisen und Punkten pro Stunde als jeweiligen Tooltip anzuzeigen. In der Formicarium-Einzelansicht stehen die Links <i>Verlauf | CSV | Tabelle</i> unter den Hungerleisten."],
@@ -1596,30 +1600,51 @@ function ebaShopPriceStats(points) {
 }
 function ebaShopEuro(cent) { return ebaFmtNum(cent / 100, 2) + " €"; }
 
-// Je Zeile der Kurstabelle eine Zusatzzelle rechts vom Preis: gemessenes Minimum/Maximum
-// der gesamten Reihe (unabhängig vom Zeitraum der Diagramme). Eigene Klasse, wird bei
-// jedem Aufruf ersetzt; ebaParseShopPrices liest nur die ersten beiden Zellen.
+// Kurstabelle: Kopfzeile "Art | Preis | gem. min/max" und je Zeile eine Zusatzzelle mit
+// dem gemessenen Minimum/Maximum der gesamten Reihe (unabhängig vom Zeitraum der
+// Diagramme). Eigene Klassen (tr.eba_sphead, td.eba_spmm), werden bei jedem Aufruf
+// ersetzt (idempotent); ebaParseShopPrices liest nur td-Zellen und die ersten zwei.
+// Ist die Option aus, werden die Zusätze nur entfernt.
 function ebaShopPriceMinMaxCells(table, series) {
-  table.find("td.eba_spmm").remove();
+  table.find("td.eba_spmm, tr.eba_sphead").remove();
+  if (!ebaOptionOn("eba_enable_shop_price_minmax")) { return; }
   if (!$("#eba_spmm_style").length) {
     $("head").append("<style id='eba_spmm_style'>td.eba_spmm{font-size:0.85em;opacity:0.75;"
       + "padding-left:12px;white-space:nowrap;text-align:left}"
-      + "@media (max-width:959px){td.eba_spmm{white-space:normal;padding-left:6px}}</style>");
+      + "tr.eba_sphead th{font-size:0.85em;font-weight:normal;opacity:0.75;text-align:left;white-space:nowrap}"
+      + "tr.eba_sphead th.eba_sph_p{text-align:right}tr.eba_sphead th.eba_sph_m{padding-left:12px}"
+      + "@media (max-width:959px){td.eba_spmm{white-space:normal;padding-left:6px}"
+      + "tr.eba_sphead th.eba_sph_m{white-space:normal;padding-left:6px}}</style>");
   }
+  var first = null;
   table.find("tr").each(function() {
     var tds = $(this).children("td");
     if (tds.length < 2) { return; }
+    if (!first) { first = $(this); }
     var name = ebaStockName($.trim(tds.eq(0).text().replace(/[\s\u00a0]+/g, " ")));
     var pts = series[name] || [], st = ebaShopPriceStats(pts);
     var td = $("<td class='eba_spmm'></td>");
     if (!st) {
-      td.text("gem. min/max unbekannt");
+      td.text("unbekannt");
     } else {
-      td.text("gem. min/max " + ebaShopEuro(st.min) + "/" + ebaShopEuro(st.max));
+      td.text(ebaShopEuro(st.min) + "/" + ebaShopEuro(st.max));
       td.append(" ", ebaTip("i", st.n + " Messung" + (st.n === 1 ? "" : "en") + ", erste Messung am " + ebaFmtDate(pts[0][0])));
     }
     tds.eq(1).after(td);
   });
+  if (first) {
+    first.before("<tr class='eba_sphead'><th>Art</th><th class='eba_sph_p'>Preis</th><th class='eba_sph_m'>gem. min/max</th></tr>");
+  }
+}
+
+// Option "gemessenes Min./Max. in der Kurstabelle": wirkt auch ohne die Verlaufs-Option
+// (zeigt dann nur vorhandene Werte). Ist die Verlaufs-Option an, zeichnet deren
+// Darstellung dasselbe ebenfalls; mehrfacher Aufruf ist unschädlich.
+function ebaShopPriceMinMax() {
+  if (!/shop\.php$/.test(location.pathname) || !/(^|[?&])cat=99(&|$)/.test(location.search)) { return; }
+  var table = $("table.liste").filter(function() { return !!ebaParseShopPrices(this); }).first();
+  if (!table.length) { return; }
+  try { ebaShopPriceMinMaxCells(table, ebaShopPriceSeries()); } catch (err) { /* optional */ }
 }
 
 var EBA_SHOPPRICE_RANGE = "all";
@@ -4270,7 +4295,7 @@ function enableConfig() {
 
     //init config with current values
     $.each(configItems, function(k) {
-      $("#"+k).prop("checked", GM_getValue(k, false)).change(function() {
+      $("#"+k).prop("checked", ebaOptionOn(k)).change(function() {
         GM_setValue(k, $("#"+k).prop("checked"));
         // Abhängigkeit: "überall" setzt "im Lexikon" voraus
         var on = $("#"+k).prop("checked"), a = "eba_enable_spielhilfe", b = "eba_enable_spielhilfe_everywhere";
@@ -8628,7 +8653,7 @@ if (EBA_HOST_OK) {
   ebaStockSnapshotEarly();
   $.each(configItems, function(k, v) {
     var timer = new Date().getTime();
-    GM_getValue(k, false) && v[0]();
+    ebaOptionOn(k) && v[0]();
     var time = new Date().getTime()-timer;
   });
 }
