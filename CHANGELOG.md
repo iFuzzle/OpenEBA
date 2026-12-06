@@ -4,6 +4,9 @@ Alle Änderungen an openEBA seit dem Fork des Skripts von Pepper (Version 31, si
 
 ## Seit dem Fork
 
+- **34.10 Versionsanzeige:** Die Fallback-Version der Versionsanzeige (`EBA_VERSION_FALLBACK`, greift ohne `GM_info`) war auf 34.8 stehen geblieben und ist wieder an `@version` angeglichen.
+- **Doku (ohne Versionssprung):** `IDEEN.md`: Winter-Skin gestrichen, da das Spiel das Dezember-Titelbild selbst zeigt (Stand 01.12.2026); neu eine Vorlage für weitere Jahreszeiten und ein Vermerk zum Adventskalender im Ameisenzimmer.
+- **34.9 Plakatjobs:** Der Spielhilfe-Text bei „Werbeplakate kleben“ sagt jetzt, dass sich Plakatjobs stapeln (laut Nutzer, 29.11.2026); wie viele sich ansammeln können, bleibt unbekannt. `IDEEN.md` entsprechend bereinigt.
 - **Abschluss v34:** Spielhilfe und README auf Stand 34.8, offene Ideen in `IDEEN.md` gesammelt.
 - **34.8 Altdaten-Schlüssel:** Unbekannte alte Server-Präfixe zählen auch im Speicherverbrauch der Konfiguration nicht mehr mit.
 - **34.7 Serverliste bereinigt:** Unbekannte Altdaten-Schlüssel werden ignoriert (nicht migriert, nicht gelöscht, nicht abgeglichen); das Skript kennt nur Normal- und Speedserver.
