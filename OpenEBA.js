@@ -8,7 +8,7 @@
 // @include        https://*.eatenbyants.de/*
 // @exclude        http://forum.eatenbyants.de/*
 // @exclude        https://forum.eatenbyants.de/*
-// @version        34.10
+// @version        34.11
 // @require        http://ajax.googleapis.com/ajax/libs/jquery/1/jquery.min.js
 // @grant          GM_getValue
 // @grant          GM_setValue
@@ -18,7 +18,7 @@
 // ==/UserScript==
 
 // Fallback für die angezeigte Skriptversion, falls GM_info fehlt (bei Versionserhöhung mit @version angleichen).
-const EBA_VERSION_FALLBACK = "34.10";
+const EBA_VERSION_FALLBACK = "34.11";
 function ebaScriptVersion() {
   try { if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) { return String(GM_info.script.version); } } catch (e) { /* ignorieren */ }
   return EBA_VERSION_FALLBACK;
@@ -73,7 +73,7 @@ const configItems = {
   "eba_enable_profile_hotkeys"               : [ebaProfileHotkeys, "Profil-Bl&auml;ttern mit Q / E", "Auf Spielerprofilen mit Q / E zum vorherigen / n&auml;chsten Spieler (ID &minus;1 / +1) bl&auml;ttern. Nur Navigation per Tastendruck, es gibt keine automatischen Abrufe. Wirkt nicht in Eingabefeldern und nicht mit Strg/Alt/Meta."],
   "eba_enable_always_show_shop_prices"       : [alwaysShowShopPrices, "Ameisenshop-Preise immer zeigen", "Links neben dem Ameisenshop-Men&uuml;eintrag. Kann sein, dass nicht jeder Browser das richtig (verkleinert) darstellt."],
   "eba_enable_highlight_shop_prices"         : [highlightShopPrices, "Ameisenshop-Preise f&auml;rben", "Preise ab 95 % des H&ouml;chstpreises gelb, ab 98 % sanft rot, bei 100 % dunkelrot mit wei&szlig;er Schrift."],
-  "eba_enable_shop_price_history"            : [ebaShopPriceHistory, "Ankaufspreise des Ameisenshops festhalten und als Diagramme zeigen", "Die Ankaufspreise (<i>shop.php?cat=99</i>) werden je Tick einmal pro Art festgehalten: bei der st&uuml;ndlichen Preisabfrage der Men&uuml;anzeige und bei jedem Besuch der Seite. Es gibt keine zus&auml;tzlichen Abrufe. Unter der Kurstabelle erscheint je Art ein Diagramm (zwei nebeneinander, auf dem Handy untereinander) mit gemessenem Minimum, Maximum und der Spanne. Die Werte stammen aus den eigenen Messungen, nicht aus der Spielhilfe; sie werden wie die anderen Historien exportiert und per WebDAV abgeglichen."],
+  "eba_enable_shop_price_history"            : [ebaShopPriceHistory, "Ankaufspreise des Ameisenshops festhalten und als Diagramme zeigen", "Die Ankaufspreise (<i>shop.php?cat=99</i>) werden je Tick einmal pro Art festgehalten: bei der st&uuml;ndlichen Preisabfrage der Men&uuml;anzeige und bei jedem Besuch der Seite. Es gibt keine zus&auml;tzlichen Abrufe. Rechts neben jedem Preis steht das gemessene Minimum/Maximum. Unter der Kurstabelle erscheint je Art ein Diagramm (zwei nebeneinander, auf dem Handy untereinander) mit gemessenem Minimum, Maximum und der Spanne. Die Werte stammen aus den eigenen Messungen, nicht aus der Spielhilfe; sie werden wie die anderen Historien exportiert und per WebDAV abgeglichen."],
   "eba_enable_stat_beautify"                 : [statBeautify, "Statistik verbessern", "Einf&uuml;gen von 1.000er-Trennzeichen und Tooltips, die die Differenz zu den eigenen Punkten anzeigen. Das Avatar-Bild oben rechts bekommt als Tooltip die eigene Punkte-Entwicklung pro Stunde."],
   "eba_enable_process_jobs"                  : [processJobOffers, "Jobs/Forschungen mit Informationen anreichern", "Stundenlohn und Dauer (nach Abschluss der aktuellen Aktion) anzeigen und bei den Suchen die Endzeit in der Auswahl der Dauer. Die laufende Aktion (Internet-Startseite, Arbeitsamt, Forschung) bekommt ebenfalls die Endzeit, ein laufender Job zus&auml;tzlich den Stundenlohn (sobald die Jobdauer bekannt ist)."],
   "eba_enable_formi_statistic"               : [updateFormiStatistic, "Formicarien-Statistik", "Wird aktualisiert bei jedem Aufruf der Formicarien-&Uuml;bersicht. Aufzurufen dort mit dem Link <i>Statistik</i> bei jedem Formicarium. Optimiert zum Kopieren und Einf&uuml;gen in Excel und Co. Die Werte werden auch genutzt, um die Entwicklung von Eiern, Larven, Puppen, Ameisen und Punkten pro Stunde als jeweiligen Tooltip anzuzeigen. In der Formicarium-Einzelansicht stehen die Links <i>Verlauf | CSV | Tabelle</i> unter den Hungerleisten."],
@@ -1596,6 +1596,32 @@ function ebaShopPriceStats(points) {
 }
 function ebaShopEuro(cent) { return ebaFmtNum(cent / 100, 2) + " €"; }
 
+// Je Zeile der Kurstabelle eine Zusatzzelle rechts vom Preis: gemessenes Minimum/Maximum
+// der gesamten Reihe (unabhängig vom Zeitraum der Diagramme). Eigene Klasse, wird bei
+// jedem Aufruf ersetzt; ebaParseShopPrices liest nur die ersten beiden Zellen.
+function ebaShopPriceMinMaxCells(table, series) {
+  table.find("td.eba_spmm").remove();
+  if (!$("#eba_spmm_style").length) {
+    $("head").append("<style id='eba_spmm_style'>td.eba_spmm{font-size:0.85em;opacity:0.75;"
+      + "padding-left:12px;white-space:nowrap;text-align:left}"
+      + "@media (max-width:959px){td.eba_spmm{white-space:normal;padding-left:6px}}</style>");
+  }
+  table.find("tr").each(function() {
+    var tds = $(this).children("td");
+    if (tds.length < 2) { return; }
+    var name = ebaStockName($.trim(tds.eq(0).text().replace(/[\s\u00a0]+/g, " ")));
+    var pts = series[name] || [], st = ebaShopPriceStats(pts);
+    var td = $("<td class='eba_spmm'></td>");
+    if (!st) {
+      td.text("gem. min/max unbekannt");
+    } else {
+      td.text("gem. min/max " + ebaShopEuro(st.min) + "/" + ebaShopEuro(st.max));
+      td.append(" ", ebaTip("i", st.n + " Messung" + (st.n === 1 ? "" : "en") + ", erste Messung am " + ebaFmtDate(pts[0][0])));
+    }
+    tds.eq(1).after(td);
+  });
+}
+
 var EBA_SHOPPRICE_RANGE = "all";
 function ebaShopPriceRender(table) {
   var ranges = [["24h", "24 Stunden", 86400000], ["7d", "7 Tage", 7 * 86400000],
@@ -1616,6 +1642,7 @@ function ebaShopPriceRender(table) {
   box.on("click", ".eba_spr", function() { EBA_SHOPPRICE_RANGE = $(this).attr("data-range"); ebaShopPriceRender(table); });
   var parsed = ebaParseShopPrices(table);
   var series = ebaShopPriceSeries();
+  try { ebaShopPriceMinMaxCells(table, series); } catch (err) { /* Zusatzzelle ist optional */ }
   var names = parsed ? parsed.order.slice() : [];
   var since = span ? getServerNow() - span : 0;
   var grid = $("<div class='eba_spg'></div>");
