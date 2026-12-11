@@ -24,6 +24,7 @@ Die Konfiguration steht auf der Statistik-Seite des Spiels unter *openEBA*. Die 
 - *Auswachszustand der Kolonien in Prozent anzeigen*: Zeigt, wie weit die Kolonie ausgewachsen ist, mit Wachstumsphase und Warnung bei Nestbelegung über 75 %.
 - *Maximale Punktzahl in der Formicarien-Übersicht anzeigen*: Zeigt hinter den Punkten die erreichbare Maximalpunktzahl der Art und den Punktezuwachs im letzten Tick (z.B. `4817 / 5000 +37`; fehlen Ticks dazwischen, der Durchschnitt je Tick mit ⌀).
 - *Formicarium-Einzelansicht: höchstens benötigtes Formicarium bzw. Nest anzeigen*: Unter „Formicarium wechseln“ und „Nest wechseln“ steht, was die Art höchstens braucht (Platzbedarf × maximale Arbeiterinnen, bei polygynen Arten mit deiner Königinnenzahl); Symbol dahinter: ↑ = deins ist zu klein, ⚠ = größer als nötig (belegt unnötig Regalplätze), ? = bei mehreren Königinnen unklar, kein Symbol = passt genau. Der Tooltip zeigt die Rechnung.
+- *Kolonien im Ameisenzimmer markieren*: Rechts neben dem Artnamen (Übersicht und Einzelansicht) ein kleines Symbol; ein Klick wechselt reihum leer, Stern (Name gelb), Ausrufezeichen (Name rot), Haken (Name grau). Je Server lokal gespeichert, in Export/Import enthalten, nicht per WebDAV. Standardmäßig aus.
 - *Hunger-Prozente mit Nachkommastelle*: Genauere Hungeranzeige.
 - *Fütterformular über die Futtertabelle schieben*: Das Formular steht direkt bei der Futtertabelle.
 - *Mit v und n (bzw. q und e) zwischen Formicarien navigieren, mit z bzw. p füttern*: Tastaturbedienung der Einzelansicht.

@@ -8,7 +8,7 @@
 // @include        https://*.eatenbyants.de/*
 // @exclude        http://forum.eatenbyants.de/*
 // @exclude        https://forum.eatenbyants.de/*
-// @version        35.3
+// @version        35.4
 // @require        http://ajax.googleapis.com/ajax/libs/jquery/1/jquery.min.js
 // @grant          GM_getValue
 // @grant          GM_setValue
@@ -18,7 +18,7 @@
 // ==/UserScript==
 
 // Fallback für die angezeigte Skriptversion, falls GM_info fehlt (bei Versionserhöhung mit @version angleichen).
-const EBA_VERSION_FALLBACK = "35.3";
+const EBA_VERSION_FALLBACK = "35.4";
 function ebaScriptVersion() {
   try { if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) { return String(GM_info.script.version); } } catch (e) { /* ignorieren */ }
   return EBA_VERSION_FALLBACK;
@@ -49,7 +49,7 @@ var EBA_SRV_PREFIXES = [
   "eba_schemaversion_", "eba_points_", "eba_hours_",
   "eba_inventory_", "eba_shop_prices_", "eba_saved_state_",
   "eba_shop_remember_price_", "eba_formi_active_", "eba_rowdel_", "eba_collection_", "eba_profile_",
-  "eba_searchwanted_"
+  "eba_searchwanted_", "eba_formimark_"
 ];
 
 const EBA_CONFIG_SUB = { "eba_enable_spielhilfe_everywhere": true };
@@ -102,6 +102,7 @@ const configItems = {
   "eba_enable_webdav_sync"                   : [enableWebdavSync, "Historien per WebDAV/Nextcloud zwischen Ger&auml;ten abgleichen", "Jede Zeitreihe (Formicarien, Futter, Geld, Punkte, Tickl&auml;nge, Suchen) liegt als eigene Datei in einem WebDAV-Ordner und wird mit den lokalen Daten verschmolzen, h&ouml;chstens einmal pro Tick und nur f&uuml;r den aktuellen Server. Lokal geht dabei nie etwas verloren. Einrichtung unten unter <i>Abgleich der Historien per WebDAV</i>; der automatische Abgleich startet erst nach einem erfolgreichen <i>Verbindung testen</i> auf diesem Ger&auml;t. Tampermonkey fragt dabei einmal, ob das Skript den Host erreichen darf. Ein Skriptmanager, der stattdessen hart blockt, braucht im Skriptkopf eine Zeile <i>// @connect &lt;host&gt;</i>. Optionen, Filter und Notizen werden nie abgeglichen. Vertr&auml;gt sich nicht mit der Kompaktierung."],
   "eba_enable_search_history_view"          : [showSearchHistory, "Alle gespeicherten Ergebnisse unter draussen.php?cat=3 anzeigen", "Zeigt unter jeder der beiden Ergebnistabellen des Spiels (Ameisensuche, Futtertiersuche; nur die letzten 10) eine einklappbare Tabelle mit den &auml;lteren gespeicherten Ergebnissen, neueste oben, samt kurzen Summen. Die Erfassung wird auf dieser Seite selbst angesto&szlig;en (Option <i>Futter- und Ameisensuchen vollst&auml;ndig historisieren</i> ist nicht n&ouml;tig, aber die Historie w&auml;chst nur, wenn die Seite aufgerufen wird). Wird keine Tabelle erkannt, erscheint ein kleiner Hinweis."],
   "eba_enable_search_wanted"                 : [ebaSearchWanted, "Gesuchte Ameisenarten in den Suchergebnissen hervorheben", "Im Ergebnis der Ameisensuche unter <i>draussen.php?cat=3</i> wird der Artname der unten gew&auml;hlten Arten fett auf dunklem Hintergrund markiert, die Zeile bleibt sonst unver&auml;ndert. Gilt auch f&uuml;r die &auml;lteren gespeicherten Ergebnisse (Option <i>Alle gespeicherten Ergebnisse ... anzeigen</i>); die Futtertiersuche ist nicht betroffen. Die Auswahl der Arten steht direkt unter dieser Option (einklappbar) und gilt je Server getrennt (Normal-/Speedserver). Es werden keine zus&auml;tzlichen Abrufe an den Spielserver gemacht."],
+  "eba_enable_formi_mark"                    : [ebaFormiMark, "Kolonien im Ameisenzimmer markieren", "Rechts neben dem Artnamen jeder Kolonie (Formicarien-&Uuml;bersicht und Einzelansicht) erscheint ein kleines Symbol. Ein Klick wechselt reihum: leer, Stern (Name gelb hinterlegt), Ausrufezeichen (Name rot hinterlegt), Haken (Name grau ged&auml;mpft). Die Markierung wird je Server lokal gespeichert, in Export/Import mitgenommen und nicht per WebDAV abgeglichen. Beim Vergessen einer Kolonie wird ihre Markierung gel&ouml;scht, beim Kolonie-Umzug geht sie auf die gr&ouml;&szlig;ere ID &uuml;ber."],
   "eba_enable_growth_percent"                : [showGrowthPercent, "Auswachszustand der Kolonien in Prozent anzeigen", "Hinter den Punkten (bei aktivierter maximaler Punktzahl dahinter) steht in Klammern der Auswachszustand, z.B. <i>4998 / 5000 +37 (99,9 %)</i> (ohne maximale Punktzahl <i>4998 +37 (99,9 %)</i>; der Zuwachs im letzten Tick kommt aus der Formicarien-Statistik) in Formicarien-&Uuml;bersicht und Einzelansicht: Arbeiterinnen geteilt durch die maximalen Arbeiterinnen der Art (bei polygynen Arten mit dem Zuwachs je K&ouml;nigin laut Polygynierechner wie bei der maximalen Punktzahl, bei unbekanntem Zuwachs ein <i>?</i>). Die Prozentzahl wird abgeschnitten, nicht gerundet. Die Farbe zeigt die Wachstumsphase: unter 24 % Anlaufphase (blau), 24&ndash;94 % Hauptwachstumsphase (gr&uuml;n), ab 94 % Endphase (gelb), 100 % ausgewachsen (hell, fett). Ist das Nest zu mehr als 75 % belegt, erscheint ein oranges <i>&#9888;</i>, denn das bremst das Wachstum (in der Einzelansicht mit der Belegung des Spiels, in der &Uuml;bersicht nur, wenn schon die Arbeiterinnen allein dar&uuml;ber liegen). Der Tooltip zeigt Phase, ob Nest oder Formicarium zuerst voll ist (z.B. <i>Nest voll bei ca. 5.000 Arbeiterinnen</i>) und die Belegung. Der Platzbedarf der Brut ist nicht eingerechnet."],
   "eba_enable_max_habitat"                   : [showMaxHabitat, "Formicarium-Einzelansicht: h&ouml;chstens ben&ouml;tigtes Formicarium bzw. Nest anzeigen", "In der Formicarium-Detailansicht unter &bdquo;Formicarium wechseln&ldquo; und &bdquo;Nest wechseln&ldquo; anzeigen, welches Formicarium bzw. Nest die Art h&ouml;chstens braucht (Platzbedarf &times; maximale Arbeiterinnen; bei polygynen Arten wird die aktuelle K&ouml;niginnenzahl eingerechnet). Dahinter steht ein Symbol: <i>&uarr;</i> = dein Formicarium/Nest ist kleiner als n&ouml;tig, <i>&#9888;</i> = gr&ouml;&szlig;er als n&ouml;tig (belegt unn&ouml;tig Regalpl&auml;tze), <i>?</i> = bei mehreren K&ouml;niginnen h&auml;ngt der Bedarf von ihrer Zahl ab; passt es genau, steht kein Symbol. Der Tooltip <i>Rechnung</i> zeigt die Rechnung."],
   "eba_enable_history_charts"                : [enableHistoryCharts, "Verlaufsgrafiken f&uuml;r Geld, Punkte und Formicarien", "Beim &Uuml;berfahren von <i>Geld</i> und <i>Punkte</i> in der Kopfzeile erscheint eine kleine Kurve aus den gespeicherten Werten. Ein Klick darauf &ouml;ffnet unter <i>Statistik</i> die Seite <i>openEBA-Verlauf</i> mit gro&szlig;en Diagrammen (Geld, Punkte, Tickl&auml;nge, je Formicarium Arbeiterinnen, Punkte, Brut und Hunger). Die Kurven brauchen die Optionen <i>Geld, Punkte und Tickl&auml;nge historisieren</i> bzw. <i>Formicarien-Statistik</i>."],
@@ -2185,6 +2186,112 @@ function showSearchHistory() {
 }
 
 // ---------------------------------------------------------------------------
+// Kolonien im Ameisenzimmer markieren
+//
+// Rechts neben dem Artnamen (Übersicht ameisenzimmer.php und Einzelansicht
+// ameisenzimmer.php?cat=9&id=...) ein kleines Symbol, das per Klick reihum
+// wechselt: 0 leer, 1 Stern (gelb), 2 Ausrufezeichen (rot), 3 Haken (grau).
+// Speicherung je Server unter eba_formimark_<srv> als JSON {ID: 1..3}
+// (Zustand 0 = kein Eintrag). Rein lokal: keine Abrufe, kein WebDAV.
+// Das Symbol ist ein leeres Element, das Zeichen kommt per CSS (::before):
+// So bleibt der Text der Art-Zelle/Überschrift unverändert, den andere
+// Funktionen (Statistik, Auswachs-%, Max-Punkte) auslesen.
+// ---------------------------------------------------------------------------
+function ebaFormiMarkKey() { return "eba_formimark_" + srvKey(); }
+function ebaFormiMarkLoad() {
+  try {
+    var o = JSON.parse(GM_getValue(ebaFormiMarkKey(), "{}"));
+    return (o && typeof o === "object" && !$.isArray(o)) ? o : {};
+  } catch (e) { return {}; }
+}
+function ebaFormiMarkSet(id, state) {
+  var m = ebaFormiMarkLoad();
+  state = parseInt(state, 10) || 0;
+  if (state >= 1 && state <= 3) { m[id] = state; } else if (!(id in m)) { return; } else { delete m[id]; }
+  if ($.isEmptyObject(m)) { GM_deleteValue(ebaFormiMarkKey()); } else { GM_setValue(ebaFormiMarkKey(), JSON.stringify(m)); }
+}
+var EBA_FORMIMARK_TITLES = ["nicht markiert", "Stern", "Ausrufezeichen", "Haken"];
+function ebaFormiMarkPaint(m) {
+  m = m || ebaFormiMarkLoad();
+  $(".eba_fm_btn").each(function() {
+    var b = $(this), s = parseInt(m[b.attr("data-id")], 10) || 0;
+    if (s < 1 || s > 3) { s = 0; }
+    b.attr("data-s", s).attr("title", "Markierung wechseln (jetzt: " + EBA_FORMIMARK_TITLES[s] + ")");
+    var n = b.prevAll(".eba_fm_name").first();
+    if (!n.length) { n = b.parent().find(".eba_fm_name").first(); }
+    n.attr("data-s", s);
+  });
+}
+function ebaFormiMark() {
+  if (!/\/ameisenzimmer\.php$/.test(location.pathname)) { return; }
+  var q = /[?&]cat=(\d+)/.exec(location.search);
+  var cat = q ? q[1] : "";
+  var detail = cat === "9";
+  if (!detail && cat !== "" && cat !== "1") { return; }
+  var detailId = (/[?&]id=(\d+)/.exec(location.search) || [])[1] || "";
+  if (!$("#eba_fm_css").length) {
+    $("<style id='eba_fm_css'>"
+      + ".eba_fm_btn{display:inline-block;cursor:pointer;margin-left:6px;padding:0 4px;font-size:1em;line-height:1.2;vertical-align:baseline;user-select:none;-webkit-user-select:none;min-width:1.1em;text-align:center;font-weight:normal}"
+      + ".eba_fm_btn::before{content:'\\2606';color:#777}"
+      + ".eba_fm_btn[data-s='1']::before{content:'\\2605';color:#f0c446}"
+      + ".eba_fm_btn[data-s='2']::before{content:'!';color:#f06a5a;font-weight:bold}"
+      + ".eba_fm_btn[data-s='3']::before{content:'\\2713';color:#9a9a9a}"
+      + ".eba_fm_name[data-s='1']{background:rgba(240,196,70,.22);border-radius:3px;padding:0 4px}"
+      + ".eba_fm_name[data-s='2']{background:rgba(240,90,70,.26);border-radius:3px;padding:0 4px}"
+      + ".eba_fm_name[data-s='3']{color:#8c8c8c;background:rgba(140,140,140,.14);border-radius:3px;padding:0 4px}"
+      + "@media (max-width:700px){.eba_fm_btn{padding:2px 8px}}"
+      + "</style>").appendTo("head");
+  }
+  var mkBtn = function(id) { return $("<span class='eba_fm_btn' role='button' data-id='" + id + "' data-s='0'></span>"); };
+  var apply = function() {
+    try {
+      var added = false;
+      if (detail) {
+        var h = $("h3").filter(function() { return /^\s*Formicarium\s+\S/.test($(this).text()) && !/wechseln|einrichten/.test($(this).text()); }).first();
+        if (h.length && detailId && !h.find(".eba_fm_btn").length) {
+          for (var i = 0; i < h[0].childNodes.length; i++) {
+            var nd = h[0].childNodes[i];
+            var m = nd.nodeType === 3 && /^(\s*Formicarium\s+)(\S[\s\S]*?)(\s*)$/.exec(nd.nodeValue);
+            if (!m) { continue; }
+            var nm = $("<span class='eba_fm_name'></span>").text(m[2]);
+            nd.nodeValue = m[1];
+            $(nd).after(nm);
+            nm.after(mkBtn(detailId));
+            added = true;
+            break;
+          }
+        }
+      } else {
+        $("div[id='shopitem']").each(function() {
+          var div = $(this);
+          if (div.find(".eba_fm_btn").length) { return; }
+          var link = div.find("a[href*='cat=9']").filter(function() { return /[?&]id=\d+/.test($(this).attr("href") || ""); }).first();
+          var id = (/[?&]id=(\d+)/.exec(link.attr("href") || "") || [])[1];
+          var cell = ebaColonyCells(div)["Art"];
+          if (!id || !cell || !cell.length) { return; }
+          var b = cell.find("b").first();
+          if (!b.length) { return; }
+          b.addClass("eba_fm_name");
+          b.after(mkBtn(id));
+          added = true;
+        });
+      }
+      if (added) { ebaFormiMarkPaint(); }
+    } catch (e) {}
+  };
+  $(document).off("click.ebafm").on("click.ebafm", ".eba_fm_btn", function(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    var id = $(this).attr("data-id");
+    var cur = parseInt(ebaFormiMarkLoad()[id], 10) || 0;
+    ebaFormiMarkSet(id, (cur + 1) % 4);
+    ebaFormiMarkPaint();
+  });
+  apply();
+  new MutationObserver(apply).observe(document.body, {childList: true, subtree: true});
+}
+
+// ---------------------------------------------------------------------------
 // Gesuchte Arten in den Suchergebnissen hervorheben
 //
 // Auswahl je Server als JSON-Array von Artnamen unter eba_searchwanted_<srv>list
@@ -3176,6 +3283,7 @@ function ebaFormiActiveIds() {
 // Verlauf einer ehemaligen Kolonie lokal löschen, samt WebDAV-Zustand (ETag/Länge, Fehlerliste).
 // Die Datei auf dem Server bleibt; ein Marker in der Ignorierliste (davForget) verhindert, dass sie zurückkommt.
 function ebaForgetFormi(id) {
+  ebaFormiMarkSet(id, 0); // Markierung (Kolonien markieren) mit entfernen
   $.each(["eba_statistic_" + srvKey() + id, "eba_food_" + srvKey() + id], function(i, key) {
     GM_deleteValue(key);
     GM_deleteValue(davStateKey(key));
@@ -4328,6 +4436,7 @@ function ebaColonyMerge(idA, idB, confirmed) {
   // Die neue Reihe muss beim nächsten WebDAV-Lauf hoch: die Länge im Merkzustand
   // ungültig machen (davDirty() vergleicht gegen die gespeicherte Länge).
   $.each(keys, function(i, k) { davSetState(k, davState(k).etag, -1); });
+  if (ebaFormiMarkLoad()[oldId] && !ebaFormiMarkLoad()[newId]) { ebaFormiMarkSet(newId, ebaFormiMarkLoad()[oldId]); } // Markierung auf die behaltene ID
   ebaForgetFormi(oldId); // lokal löschen, WebDAV-Zustand und Lösch-Marker im Index wie beim Vergessen-Knopf
   var delTxt = " Die kleinere ID " + oldId + " wurde vergessen.";
   return "Zusammengeführt: " + oldId + " (vergessen) -> " + newId + " (behalten), " + ebaFormiRows(newId).length + " Zeilen unter der größeren ID." + foodTxt + delTxt
