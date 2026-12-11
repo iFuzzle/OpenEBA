@@ -8,7 +8,7 @@
 // @include        https://*.eatenbyants.de/*
 // @exclude        http://forum.eatenbyants.de/*
 // @exclude        https://forum.eatenbyants.de/*
-// @version        35.2
+// @version        35.3
 // @require        http://ajax.googleapis.com/ajax/libs/jquery/1/jquery.min.js
 // @grant          GM_getValue
 // @grant          GM_setValue
@@ -18,7 +18,7 @@
 // ==/UserScript==
 
 // Fallback für die angezeigte Skriptversion, falls GM_info fehlt (bei Versionserhöhung mit @version angleichen).
-const EBA_VERSION_FALLBACK = "35.2";
+const EBA_VERSION_FALLBACK = "35.3";
 function ebaScriptVersion() {
   try { if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) { return String(GM_info.script.version); } } catch (e) { /* ignorieren */ }
   return EBA_VERSION_FALLBACK;
@@ -48,7 +48,8 @@ var EBA_SRV_PREFIXES = [
   "eba_hist_", "eba_statistic_", "eba_food_", "eba_tickdur_",
   "eba_schemaversion_", "eba_points_", "eba_hours_",
   "eba_inventory_", "eba_shop_prices_", "eba_saved_state_",
-  "eba_shop_remember_price_", "eba_formi_active_", "eba_rowdel_", "eba_collection_", "eba_profile_"
+  "eba_shop_remember_price_", "eba_formi_active_", "eba_rowdel_", "eba_collection_", "eba_profile_",
+  "eba_searchwanted_"
 ];
 
 const EBA_CONFIG_SUB = { "eba_enable_spielhilfe_everywhere": true };
@@ -100,6 +101,7 @@ const configItems = {
   "eba_enable_max_points"                    : [showMaxPoints, "Maximale Punktzahl in der Formicarien-&Uuml;bersicht anzeigen", "Hinter den Punkten jedes Formicariums erscheint die maximal erreichbare Punktzahl, z.B. <i>12340 / 50000</i>, dahinter der Punktezuwachs im letzten Tick aus der Formicarien-Statistik, z.B. <i>12340 / 50000 +37</i> (gr&uuml;n, bei Verlust orange mit &minus;, ohne Zuwachs <i>&plusmn;0</i>). Liegen zwischen den beiden j&uuml;ngsten Statistikzeilen mehrere Ticks, steht der Durchschnitt je Tick mit <i>&#8960;</i>. Ohne Statistikdaten erscheint kein Zuwachs. Bei monogynen Arten ist das ein harter Wert, bei polygynen Arten wird der Zuwachs je weiterer K&ouml;nigin eingerechnet (auf dem Speedserver mit anderen Werten als auf dem Normalserver). Der Tooltip zeigt Arbeiterinnen-Maximum, Auslastung in Prozent und die Punkte je Arbeiterin laut Tabelle. Quelle der Werte ist die Spielhilfe; f&uuml;r zwei Arten ist der polygyne Zuwachs auf dem Speedserver dort unbekannt, dann erscheint ab zwei K&ouml;niginnen ein <i>?</i>."],
   "eba_enable_webdav_sync"                   : [enableWebdavSync, "Historien per WebDAV/Nextcloud zwischen Ger&auml;ten abgleichen", "Jede Zeitreihe (Formicarien, Futter, Geld, Punkte, Tickl&auml;nge, Suchen) liegt als eigene Datei in einem WebDAV-Ordner und wird mit den lokalen Daten verschmolzen, h&ouml;chstens einmal pro Tick und nur f&uuml;r den aktuellen Server. Lokal geht dabei nie etwas verloren. Einrichtung unten unter <i>Abgleich der Historien per WebDAV</i>; der automatische Abgleich startet erst nach einem erfolgreichen <i>Verbindung testen</i> auf diesem Ger&auml;t. Tampermonkey fragt dabei einmal, ob das Skript den Host erreichen darf. Ein Skriptmanager, der stattdessen hart blockt, braucht im Skriptkopf eine Zeile <i>// @connect &lt;host&gt;</i>. Optionen, Filter und Notizen werden nie abgeglichen. Vertr&auml;gt sich nicht mit der Kompaktierung."],
   "eba_enable_search_history_view"          : [showSearchHistory, "Alle gespeicherten Ergebnisse unter draussen.php?cat=3 anzeigen", "Zeigt unter jeder der beiden Ergebnistabellen des Spiels (Ameisensuche, Futtertiersuche; nur die letzten 10) eine einklappbare Tabelle mit den &auml;lteren gespeicherten Ergebnissen, neueste oben, samt kurzen Summen. Die Erfassung wird auf dieser Seite selbst angesto&szlig;en (Option <i>Futter- und Ameisensuchen vollst&auml;ndig historisieren</i> ist nicht n&ouml;tig, aber die Historie w&auml;chst nur, wenn die Seite aufgerufen wird). Wird keine Tabelle erkannt, erscheint ein kleiner Hinweis."],
+  "eba_enable_search_wanted"                 : [ebaSearchWanted, "Gesuchte Ameisenarten in den Suchergebnissen hervorheben", "Im Ergebnis der Ameisensuche unter <i>draussen.php?cat=3</i> wird der Artname der unten gew&auml;hlten Arten fett auf dunklem Hintergrund markiert, die Zeile bleibt sonst unver&auml;ndert. Gilt auch f&uuml;r die &auml;lteren gespeicherten Ergebnisse (Option <i>Alle gespeicherten Ergebnisse ... anzeigen</i>); die Futtertiersuche ist nicht betroffen. Die Auswahl der Arten steht direkt unter dieser Option (einklappbar) und gilt je Server getrennt (Normal-/Speedserver). Es werden keine zus&auml;tzlichen Abrufe an den Spielserver gemacht."],
   "eba_enable_growth_percent"                : [showGrowthPercent, "Auswachszustand der Kolonien in Prozent anzeigen", "Hinter den Punkten (bei aktivierter maximaler Punktzahl dahinter) steht in Klammern der Auswachszustand, z.B. <i>4998 / 5000 +37 (99,9 %)</i> (ohne maximale Punktzahl <i>4998 +37 (99,9 %)</i>; der Zuwachs im letzten Tick kommt aus der Formicarien-Statistik) in Formicarien-&Uuml;bersicht und Einzelansicht: Arbeiterinnen geteilt durch die maximalen Arbeiterinnen der Art (bei polygynen Arten mit dem Zuwachs je K&ouml;nigin laut Polygynierechner wie bei der maximalen Punktzahl, bei unbekanntem Zuwachs ein <i>?</i>). Die Prozentzahl wird abgeschnitten, nicht gerundet. Die Farbe zeigt die Wachstumsphase: unter 24 % Anlaufphase (blau), 24&ndash;94 % Hauptwachstumsphase (gr&uuml;n), ab 94 % Endphase (gelb), 100 % ausgewachsen (hell, fett). Ist das Nest zu mehr als 75 % belegt, erscheint ein oranges <i>&#9888;</i>, denn das bremst das Wachstum (in der Einzelansicht mit der Belegung des Spiels, in der &Uuml;bersicht nur, wenn schon die Arbeiterinnen allein dar&uuml;ber liegen). Der Tooltip zeigt Phase, ob Nest oder Formicarium zuerst voll ist (z.B. <i>Nest voll bei ca. 5.000 Arbeiterinnen</i>) und die Belegung. Der Platzbedarf der Brut ist nicht eingerechnet."],
   "eba_enable_max_habitat"                   : [showMaxHabitat, "Formicarium-Einzelansicht: h&ouml;chstens ben&ouml;tigtes Formicarium bzw. Nest anzeigen", "In der Formicarium-Detailansicht unter &bdquo;Formicarium wechseln&ldquo; und &bdquo;Nest wechseln&ldquo; anzeigen, welches Formicarium bzw. Nest die Art h&ouml;chstens braucht (Platzbedarf &times; maximale Arbeiterinnen; bei polygynen Arten wird die aktuelle K&ouml;niginnenzahl eingerechnet). Dahinter steht ein Symbol: <i>&uarr;</i> = dein Formicarium/Nest ist kleiner als n&ouml;tig, <i>&#9888;</i> = gr&ouml;&szlig;er als n&ouml;tig (belegt unn&ouml;tig Regalpl&auml;tze), <i>?</i> = bei mehreren K&ouml;niginnen h&auml;ngt der Bedarf von ihrer Zahl ab; passt es genau, steht kein Symbol. Der Tooltip <i>Rechnung</i> zeigt die Rechnung."],
   "eba_enable_history_charts"                : [enableHistoryCharts, "Verlaufsgrafiken f&uuml;r Geld, Punkte und Formicarien", "Beim &Uuml;berfahren von <i>Geld</i> und <i>Punkte</i> in der Kopfzeile erscheint eine kleine Kurve aus den gespeicherten Werten. Ein Klick darauf &ouml;ffnet unter <i>Statistik</i> die Seite <i>openEBA-Verlauf</i> mit gro&szlig;en Diagrammen (Geld, Punkte, Tickl&auml;nge, je Formicarium Arbeiterinnen, Punkte, Brut und Hunger). Die Kurven brauchen die Optionen <i>Geld, Punkte und Tickl&auml;nge historisieren</i> bzw. <i>Formicarien-Statistik</i>."],
@@ -2183,6 +2185,127 @@ function showSearchHistory() {
 }
 
 // ---------------------------------------------------------------------------
+// Gesuchte Arten in den Suchergebnissen hervorheben
+//
+// Auswahl je Server als JSON-Array von Artnamen unter eba_searchwanted_<srv>list
+// (Auswahl in der openEBA-Einstellungsseite). Markiert wird nur der Artname in
+// Textknoten der Ameisensuche-Tabelle des Spiels und der älteren gespeicherten
+// Ergebnisse (.eba_search_hist). Keine Abrufe, kein WebDAV-Abgleich.
+// ---------------------------------------------------------------------------
+function ebaSearchWantedKey() { return "eba_searchwanted_" + srvKey() + "list"; }
+function ebaSearchWantedLoad() {
+  try {
+    var a = JSON.parse(GM_getValue(ebaSearchWantedKey(), "[]"));
+    return $.isArray(a) ? $.grep(a, function(x) { return typeof x === "string" && x; }) : [];
+  } catch (e) { return []; }
+}
+function ebaSearchWantedSave(names) {
+  var a = $.grep(names, function(x, i) { return $.inArray(x, names) === i; }).sort();
+  GM_setValue(ebaSearchWantedKey(), JSON.stringify(a));
+  return a;
+}
+// Regex über alle Namen, längste zuerst; Namensgrenze statt Teiltreffer.
+function ebaSearchWantedRegex(names) {
+  if (!names.length) { return null; }
+  var sorted = names.slice().sort(function(a, b) { return b.length - a.length || (a < b ? -1 : 1); });
+  var alt = $.map(sorted, function(n) { return n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }).join("|");
+  return new RegExp("(^|[^\\p{L}\\p{N}_])(" + alt + ")(?![\\p{L}\\p{N}_])", "gu");
+}
+// Umhüllt Treffer in Textknoten unterhalb von root; idempotent (bereits markierte Knoten werden übersprungen).
+function ebaSearchWantedMark(root, re) {
+  if (!re) { return 0; }
+  var doc = root.ownerDocument, nodes = [], n = 0;
+  var walker = doc.createTreeWalker(root, 4, null);
+  while (walker.nextNode()) {
+    var tn = walker.currentNode, par = tn.parentNode;
+    if (!par || /^(SCRIPT|STYLE|TEXTAREA)$/i.test(par.nodeName) || $(par).closest(".eba_wanted").length) { continue; }
+    nodes.push(tn);
+  }
+  $.each(nodes, function(i, tn) {
+    var text = tn.nodeValue, last = 0, m, frag = null;
+    re.lastIndex = 0;
+    while ((m = re.exec(text))) {
+      var start = m.index + m[1].length;
+      frag = frag || doc.createDocumentFragment();
+      frag.appendChild(doc.createTextNode(text.substring(last, start)));
+      var sp = doc.createElement("span");
+      sp.className = "eba_wanted";
+      sp.setAttribute("style", "font-weight:bold;background:#1f3d1f;color:#ffe680;padding:0 3px;border-radius:3px");
+      sp.textContent = m[2];
+      frag.appendChild(sp);
+      last = start + m[2].length;
+      n++;
+    }
+    if (frag) {
+      frag.appendChild(doc.createTextNode(text.substring(last)));
+      tn.parentNode.replaceChild(frag, tn);
+    }
+  });
+  return n;
+}
+function ebaSearchWantedApply() {
+  var re = ebaSearchWantedRegex(ebaSearchWantedLoad());
+  if (!re) { return; }
+  $.each(draussenSearchTables(), function(i, t) {
+    if (t.kind === "antsearch") { ebaSearchWantedMark(t.tbl.get(0), re); }
+  });
+  $(".eba_search_hist[data-kind='antsearch']").each(function() { ebaSearchWantedMark(this, re); });
+}
+function ebaSearchWanted() {
+  if (!isDraussenCat3()) { return; }
+  ebaSearchWantedApply();
+  var timer = null;
+  new MutationObserver(function() {
+    if (timer) { return; }
+    timer = setTimeout(function() { timer = null; ebaSearchWantedApply(); }, 150);
+  }).observe(document.body, {childList: true, subtree: true});
+}
+// Einstellungsseite: einklappbare Artenliste (einheimisch/südeuropäisch/exotisch)
+function ebaSearchWantedSpecies() {
+  var seen = {}, groups = {1: [], 2: [], 3: [], 0: []};
+  $.each([antcat, ebaShAnts], function(i, o) {
+    $.each(o, function(n) {
+      if (seen[n]) { return; }
+      seen[n] = true;
+      groups[antcat[n] === 1 || antcat[n] === 2 || antcat[n] === 3 ? antcat[n] : 0].push(n);
+    });
+  });
+  $.each(groups, function(c, l) { l.sort(function(a, b) { return a.localeCompare(b, "de"); }); });
+  return groups;
+}
+function ebaSearchWantedConfigHTML() {
+  var sel = ebaSearchWantedLoad(), groups = ebaSearchWantedSpecies();
+  var names = {1: "einheimisch", 2: "s&uuml;deurop&auml;isch", 3: "exotisch", 0: "ohne Kategorie"};
+  var h = "<details id='eba_wanted_box' style='margin:0.3em 0 0.6em 1.6em'><summary style='cursor:pointer'><b>Gesuchte Arten</b> <small id='eba_wanted_count'></small></summary>";
+  h += "<div style='font-size:0.9em;color:#555;margin:0.3em 0'>Auswahl f&uuml;r den <b>" + srvName(srvKey()) + "</b> (je Server getrennt).</div>";
+  $.each([1, 2, 3, 0], function(i, c) {
+    var l = groups[c];
+    if (!l.length) { return; }
+    h += "<div style='margin:0.5em 0 0.2em 0;font-weight:bold'>" + names[c] + " (" + l.length + ")</div>";
+    h += "<div style='display:grid;grid-template-columns:repeat(auto-fill,minmax(14em,1fr));gap:2px 8px'>";
+    $.each(l, function(j, n) {
+      h += "<span><label><input type='checkbox' class='eba_wanted_cb' data-name='" + ebaShE(n) + "'"
+        + ($.inArray(n, sel) >= 0 ? " checked" : "") + "> " + ebaShE(n) + "</label>"
+        + ($.inArray(n, ebaShHidden) >= 0 ? ebaTip("*", ebaHiddenSpeciesTip(), true).replace("class=\"tooltip\"", "class=\"tooltip eba-species-hid\"") : "")
+        + "</span>";
+    });
+    h += "</div>";
+  });
+  return h + "</details>";
+}
+function ebaSearchWantedConfigBind() {
+  var upd = function() {
+    var n = $(".eba_wanted_cb:checked").length;
+    $("#eba_wanted_count").text("(" + n + " gewählt)");
+  };
+  $(".eba_wanted_cb").on("change", function() {
+    ebaSearchWantedSave($(".eba_wanted_cb:checked").map(function() { return $(this).attr("data-name"); }).get());
+    upd();
+  });
+  upd();
+}
+
+// ---------------------------------------------------------------------------
 // Migration auf die aktuelle Schema-Version
 // ---------------------------------------------------------------------------
 
@@ -3855,6 +3978,10 @@ function ebaSearchSpeciesMap() {
   });
   return map;
 }
+// Tooltip-Text für versteckte Arten (Suchorte-Zeile und Auswahl gesuchter Arten)
+function ebaHiddenSpeciesTip() {
+  return "versteckte Art. Diese Art wird im Lexikon erst angezeigt, nachdem man sie gefunden hat.";
+}
 // Gemeinsamer Tooltip im Stil der openEBA-Einstellungsseite (Spiel-CSS "a.tooltip"): Auslöser mit aufklappendem <span>.
 // ebaTip(label, html, asHtml): label = Text des Auslösers, html = Inhalt (Text; mit asHtml=true HTML-String).
 // Rückgabe: jQuery-Element (asHtml=true: HTML-String zum Einbetten, ohne Klick-Handler). Klick springt nicht nach oben.
@@ -3875,7 +4002,7 @@ function ebaSearchSpecies() {
     if (!list || !list.length) { return; }
     var dauer = form.contents().filter(function() { return this.nodeType === 3 && /^\s*Dauer/.test(this.nodeValue); }).first();
     if (!dauer.length) { return; }
-    var tip = "versteckte Art. Diese Art wird im Lexikon erst angezeigt, nachdem man sie gefunden hat.";
+    var tip = ebaHiddenSpeciesTip();
     var part = function(shop) {
       var out = $("<span></span>");
       $.each($.grep(list, function(a) { return a.shop === shop; }), function(i, a) {
@@ -4275,6 +4402,7 @@ function enableConfig() {
         configHTML+= " (" + ebaTip("Mehr Info", v[2], true) + ")";
       }
       configHTML+="<br>";
+      if (k === "eba_enable_search_wanted") { configHTML += ebaSearchWantedConfigHTML(); }
     });
     configHTML += "<br>Kleinanzeigen- bzw. Nachrichten-Filter (ein Suchbegriff pro Zeile)<br><textarea id='eba_shopfilter' style='height:100px;width:90%'></textarea>";
     configHTML += "<br>Bookmarks in der Form <i>Text;Link</i><br><textarea id='eba_bookmarks' style='height:100px;width:90%'></textarea>";
@@ -4338,6 +4466,7 @@ function enableConfig() {
         $("#eba_io_info").text("Fehler: " + err.message);
       }
     });
+    ebaSearchWantedConfigBind();
     davConfigBind();
     colonyConfigBind();
     //Reset: beide Varianten fragen vorher nach, weil hier Monate an Historie hängen

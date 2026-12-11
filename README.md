@@ -56,6 +56,7 @@ Die Konfiguration steht auf der Statistik-Seite des Spiels unter *openEBA*. Die 
 - *Findbare Arten bei den Suchorten anzeigen (Ameisen suchen)*: Bei jedem Suchort steht eine Zeile *Findbare Arten* laut Community-Spielhilfe (nicht vom Spielbetreiber, evtl. unvollständig; Shop-Arten getrennt, versteckte Arten mit `*`), ohne zusätzliche Abrufe.
 - *Futter- und Ameisensuchen vollständig historisieren*: Speichert alle Ergebnisse statt nur der letzten Treffer.
 - *Alle gespeicherten Ergebnisse unter draussen.php?cat=3 anzeigen*: Zeigt ältere Treffer als einklappbare Tabelle unter den Ergebnissen des Spiels.
+- *Gesuchte Ameisenarten in den Suchergebnissen hervorheben*: Markiert in der Ameisensuche (draussen.php?cat=3) den Artnamen der gewählten Arten fett auf dunklem Hintergrund, auch bei den älteren gespeicherten Ergebnissen; die Futtertiersuche bleibt unberührt. Die Auswahl steht direkt unter der Option auf der openEBA-Einstellungsseite (einklappbar, gruppiert nach einheimisch/südeuropäisch/exotisch; versteckte Arten tragen ein *). Sie gilt je Server getrennt, ist im Daten-Export/Import enthalten, wird aber nicht per WebDAV abgeglichen (wie alle Optionen). Keine zusätzlichen Abrufe an den Spielserver.
 
 ### Nachrichten
 - *Option zum Markieren von Kleinanzeigen-Nachrichten einblenden*: Markiert Nachrichten aus den Kleinanzeigen.
