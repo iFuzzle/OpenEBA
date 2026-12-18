@@ -6434,6 +6434,72 @@ function davAutoRun() {
   davStart(false, null, null);
 }
 
+// Abgleich auf Anforderung (für ein Helferskript auf einer Dauer-Instanz oder die Konsole).
+// Schnittstelle:
+//   document.dispatchEvent(new Event("openeba:sync"))   oder   openEBA.sync()
+// startet den vollständigen Abgleich wie der Knopf "Jetzt abgleichen" (davStart(true), alle
+// Reihen ohne Budget) mit denselben Sicherungen wie davAutoRun. Zustand am <html>-Element:
+//   data-eba-sync = laeuft | ok | fehler | aus | busy,  data-eba-sync-ms = Serverzeit des Endes.
+// Am Ende folgt document-Ereignis "openeba:sync-done" mit detail = Status als String (String,
+// damit es über Sandbox-Grenzen lesbar bleibt).
+//   aus    = Option "Historien per WebDAV abgleichen" aus, nicht konfiguriert, noch kein
+//            erfolgreicher Verbindungstest oder Kompaktierung eingeschaltet
+//   fehler = Abgleich angehalten (eba_dav_halt) oder Lauf mit Fehler/Ausnahme
+//   busy   = es läuft schon ein Abgleich (hier oder in einem anderen Tab, eba_dav_busy < 60 s)
+var ebaSyncRunning = false;
+
+function ebaSyncReport(st) {
+  try {
+    var root = document.documentElement;
+    root.setAttribute("data-eba-sync", st);
+    if (st !== "laeuft") { root.setAttribute("data-eba-sync-ms", String(davNow())); }
+  } catch (err) {}
+  if (st === "laeuft") { return; }
+  try {
+    var ev;
+    try { ev = new CustomEvent("openeba:sync-done", { detail: st }); }
+    catch (err) { ev = document.createEvent("CustomEvent"); ev.initCustomEvent("openeba:sync-done", false, false, st); }
+    document.dispatchEvent(ev);
+  } catch (err) {}
+}
+
+function ebaSyncRequest() {
+  if (!ebaOptionOn("eba_enable_webdav_sync")) { return ebaSyncReport("aus"); }
+  if (!davConfigured() || !GM_getValue("eba_dav_ok_ms", 0)) { return ebaSyncReport("aus"); }
+  if (GM_getValue("eba_enable_history_compaction", false)) { return ebaSyncReport("aus"); }
+  if (GM_getValue("eba_dav_halt", "")) { return ebaSyncReport("fehler"); }
+  if (ebaSyncRunning || davWithin(GM_getValue("eba_dav_busy", 0), 60000)) { return ebaSyncReport("busy"); }
+  ebaSyncRunning = true;
+  ebaSyncReport("laeuft");
+  try {
+    davStart(true, function(s) {
+      ebaSyncRunning = false;
+      ebaSyncReport(s.error ? "fehler" : "ok");
+    }, null);
+  } catch (err) {
+    ebaSyncRunning = false;
+    GM_setValue("eba_dav_busy", 0);
+    ebaSyncReport("fehler");
+  }
+}
+
+// Hört immer (auch bei ausgeschalteter Option, dann Antwort "aus"). Die Konsolenfunktion
+// openEBA.sync() entsteht über ein kleines <script> im Seitenkontext (kein unsafeWindow);
+// verbietet eine CSP das, bleibt nur das Ereignis.
+function ebaSyncInit() {
+  try {
+    document.addEventListener("openeba:sync", function() {
+      try { ebaSyncRequest(); } catch (err) { ebaSyncReport("fehler"); }
+    });
+  } catch (err) { return; }
+  try {
+    var s = document.createElement("script");
+    s.textContent = "window.openEBA = window.openEBA || {}; window.openEBA.sync = function() { document.dispatchEvent(new Event('openeba:sync')); };";
+    (document.head || document.documentElement).appendChild(s);
+    if (s.parentNode) { s.parentNode.removeChild(s); }
+  } catch (err) {}
+}
+
 // Option "Historien per WebDAV abgleichen". Die Init-Schleife hat kein
 // try/catch - ein Fehler hier darf die übrigen Features nicht abschalten, und
 // die eigentliche Arbeit läuft erst nach dem Seitenaufbau.
@@ -9224,6 +9290,7 @@ if (EBA_HOST_OK) {
   migrateHistorySchema();
   enableConfig();
   ebaStockSnapshotEarly();
+  ebaSyncInit();
   $.each(configItems, function(k, v) {
     var timer = new Date().getTime();
     ebaOptionOn(k) && v[0]();

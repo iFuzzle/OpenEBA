@@ -137,6 +137,18 @@ Am Skript muss nichts geändert werden. Nur ein Skriptmanager, der fremde Hosts 
 - **Zwei-Wege-Abgleich:** Ein Gerät holt auch Reihen, die es noch nie gesehen hat. Dazu fragt jeder Lauf zuerst den Ordnerinhalt ab (WebDAV-`PROPFIND`, Tiefe 1) und liest die Index-Datei `eba_index_normal.tsv` bzw. `eba_index_speed.tsv`. Jedes Gerät trägt dort seine Reihen ein; das ist der Ersatz, falls der Server `PROPFIND` verbietet (Verbindungstest zeigt, was geht). Ein neues Gerät holt nach *Verbindung testen* mit *Jetzt abgleichen* alle Reihen auf einmal (Fortschritt „x von y Reihen“). Der automatische Lauf holt noch nie abgeglichene Reihen in Portionen (bis zu rund 45 Requests je Tick) und fragt das Inventar höchstens alle 30 Minuten.
 - **Vergessene Reihen (Tombstones):** *Vergessen* (ehemalige Kolonien) und *Kolonie umziehen* (alte ID löschen) tragen die Reihe als „vergessen“ in die Index-Datei ein. Alle Geräte ignorieren sie dann: weder holen noch hochladen. Die Datei der Reihe wird nie vom Server gelöscht, und ein Gerät, das die Reihe noch lokal hat, behält sie. Kennt ein Gerät das Formicarium noch als aktiv, ignoriert es den Marker. *Vergessene Reihen wieder zulassen* hebt alle Marker auf. Geräte mit älterer Skriptversion kennen die Marker nicht; sie laden ihre Reihe höchstens wie bisher hoch. Die Zeitstempel der Marker richten sich nach der Serverzeit des Spiels, nicht nach der PC-Uhr: auch bei falsch gehender PC-Uhr gewinnt die zuletzt ausgeführte Aktion (Geräte mit älterer Skriptversion stempeln noch mit ihrer PC-Uhr).
 
+### Abgleich auf Anforderung (Konsole, Helferskript)
+
+Für eine Dauer-Instanz, die den Abgleich zu einer festen Minute anstoßen soll (z.B. ein Helferskript um hh:04, nachdem die Seite um hh:02 neu geladen und erfasst wurde):
+
+- Konsole: `openEBA.sync()`. Überall (auch für Helferskripte): `document.dispatchEvent(new Event('openeba:sync'))`. Das Ereignis ist der dokumentierte Weg; `openEBA.sync()` legt das Skript nur als Komfort über ein kleines `<script>` in der Seite an und fehlt, wenn die Seite das per CSP verbietet.
+- Es läuft der vollständige Abgleich wie bei *Jetzt abgleichen* (alle Reihen, ohne Budget) mit denselben Sicherungen wie der automatische Lauf. Die Option *Historien per WebDAV abgleichen* muss an sein.
+- Zustand am `<html>`-Element: `data-eba-sync` ist zuerst `laeuft`, am Ende `ok`, `fehler`, `aus` oder `busy`; `data-eba-sync-ms` ist die Serverzeit des Endes (ms).
+  - `aus`: Option aus, nicht konfiguriert, noch kein erfolgreicher Verbindungstest oder Kompaktierung an.
+  - `fehler`: Abgleich angehalten (nach 401/403/507/413 erst per Knopf wieder frei) oder der Lauf endete mit Fehler.
+  - `busy`: Es läuft schon ein Abgleich (hier oder in einem anderen Tab); ein zweiter wird nicht gestartet.
+- Danach folgt auf `document` das Ereignis `openeba:sync-done` mit `detail` = Status als Text.
+
 ## Änderungen
 
 Änderungen je Version: siehe [CHANGELOG.md](CHANGELOG.md).
