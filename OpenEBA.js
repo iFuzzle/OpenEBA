@@ -8,7 +8,7 @@
 // @include        https://*.eatenbyants.de/*
 // @exclude        http://forum.eatenbyants.de/*
 // @exclude        https://forum.eatenbyants.de/*
-// @version        35.4
+// @version        35.5
 // @require        http://ajax.googleapis.com/ajax/libs/jquery/1/jquery.min.js
 // @grant          GM_getValue
 // @grant          GM_setValue
@@ -18,7 +18,7 @@
 // ==/UserScript==
 
 // Fallback für die angezeigte Skriptversion, falls GM_info fehlt (bei Versionserhöhung mit @version angleichen).
-const EBA_VERSION_FALLBACK = "35.4";
+const EBA_VERSION_FALLBACK = "35.5";
 function ebaScriptVersion() {
   try { if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) { return String(GM_info.script.version); } } catch (e) { /* ignorieren */ }
   return EBA_VERSION_FALLBACK;
@@ -54,7 +54,7 @@ var EBA_SRV_PREFIXES = [
 
 const EBA_CONFIG_SUB = { "eba_enable_spielhilfe_everywhere": true };
 // Optionen, die ohne gespeicherte Wahl eingeschaltet sind (alle anderen: aus).
-const EBA_CONFIG_DEFAULT_ON = { "eba_enable_shop_price_minmax": true };
+const EBA_CONFIG_DEFAULT_ON = { "eba_enable_shop_price_minmax": true, "eba_enable_feed_log": true };
 function ebaOptionOn(k) { return !!GM_getValue(k, !!EBA_CONFIG_DEFAULT_ON[k]); }
 const configItems = {
   "eba_disable_reload"                       : [disableReloadOnFinish, "Auto-Reload ausschalten", "Nach Ende eines Jobs, einer Forschung usw. wird die Seite nicht mehr neu geladen."],
@@ -82,7 +82,8 @@ const configItems = {
   "eba_enable_stat_beautify"                 : [statBeautify, "Statistik verbessern", "Einf&uuml;gen von 1.000er-Trennzeichen und Tooltips, die die Differenz zu den eigenen Punkten anzeigen. Das Avatar-Bild oben rechts bekommt als Tooltip die eigene Punkte-Entwicklung pro Stunde."],
   "eba_enable_process_jobs"                  : [processJobOffers, "Jobs/Forschungen mit Informationen anreichern", "Stundenlohn und Dauer (nach Abschluss der aktuellen Aktion) anzeigen und bei den Suchen die Endzeit in der Auswahl der Dauer. Die laufende Aktion (Internet-Startseite, Arbeitsamt, Forschung) bekommt ebenfalls die Endzeit, ein laufender Job zus&auml;tzlich den Stundenlohn (sobald die Jobdauer bekannt ist)."],
   "eba_enable_formi_statistic"               : [updateFormiStatistic, "Formicarien-Statistik", "Wird aktualisiert bei jedem Aufruf der Formicarien-&Uuml;bersicht. Aufzurufen dort mit dem Link <i>Statistik</i> bei jedem Formicarium. Optimiert zum Kopieren und Einf&uuml;gen in Excel und Co. Die Werte werden auch genutzt, um die Entwicklung von Eiern, Larven, Puppen, Ameisen und Punkten pro Stunde als jeweiligen Tooltip anzuzeigen. In der Formicarium-Einzelansicht stehen die Links <i>Verlauf | CSV | Tabelle</i> unter den Hungerleisten."],
-  "eba_enable_food_snapshot"                 : [ebaFoodSnapshotDetail, "Futterbestand und Ausbruchschutz pro Tick festhalten", "Beim ersten Aufruf der Formicarien-&Uuml;bersicht nach einem Tick wird die Futtertabelle jedes Formicariums samt Ausbruchschutz (Typ und Prozent, z.B. <i>PTFE 97,4</i>) im Hintergrund aus der Detailansicht geholt und in der Formicarien-Statistik erg&auml;nzt. Wird die Detailansicht des Formicariums vorher aufgerufen, wird der Bestand direkt beim Laden bzw. unmittelbar vor dem F&uuml;ttern erfasst (Zustand vor dem F&uuml;ttern). Funktioniert nur zusammen mit der Formicarien-Statistik."],
+  "eba_enable_food_snapshot"                 : [ebaFoodSnapshotDetail, "Futterbestand, Ausbruchschutz und Belegung pro Tick festhalten", "Beim ersten Aufruf der Formicarien-&Uuml;bersicht nach einem Tick wird die Futtertabelle jedes Formicariums samt Ausbruchschutz (Typ und Prozent, z.B. <i>PTFE 97,4</i>) im Hintergrund aus der Detailansicht geholt und in der Formicarien-Statistik erg&auml;nzt. Aus derselben Seite werden die Nummer jedes Futterpostens (hinter dem Zustand, z.B. <i>69% #118115885</i>) und die Belegung von Formicarium und Nest in Prozent (z.B. <i>48,8 / 29</i>) mitgeschrieben; die Belegung steht in der Tabelle und im CSV in zwei zus&auml;tzlichen Spalten. Es gibt keine zus&auml;tzlichen Abrufe. Wird die Detailansicht des Formicariums vorher aufgerufen, wird der Bestand direkt beim Laden bzw. unmittelbar vor dem F&uuml;ttern erfasst (Zustand vor dem F&uuml;ttern). Funktioniert nur zusammen mit der Formicarien-Statistik."],
+  "eba_enable_feed_log"                      : [ebaFeedLog, "F&uuml;tterungen mitschreiben", "Jede vom Spiel best&auml;tigte F&uuml;tterung (Meldung <i>1g gemixtes Zuckerwasser gef&uuml;ttert</i>) wird als eine Zeile festgehalten: Tick, Formicarium, Sorte, Gramm, Nummer des neuen Futterpostens (falls eindeutig erkennbar) und Zeitpunkt. Eine gemeinsame Reihe f&uuml;r alle Kolonien; in der Tabelle einer Kolonie (Link <i>Tabelle</i>) stehen darunter ihre letzten F&uuml;tterungen. Ohne Best&auml;tigung des Spiels (Fehlermeldung, zu wenig Vorrat) wird nichts geschrieben. Es gibt keine zus&auml;tzlichen Abrufe; erfasst wird nur, was du selbst &uuml;ber die Detailansicht f&uuml;tterst (Button oder Taste z/p). Standardm&auml;&szlig;ig eingeschaltet."],
   "eba_enable_mark_shop_messages"            : [enableMarkShopMessages, "Option zum Markieren von Kleinanzeigen-Nachrichten einblenden"],
   "eba_enable_sum_multiple_messages"         : [sumMultipleMessages, "Gleichartige Nachrichten zusammenfassen", "Nachrichten desselben Benutzers mit demselben Betreff werden zusammengefasst. Der Haken zum L&ouml;schen bezieht sich auf alle zusammengefassten Nachrichten!"],
   "eba_enable_message_filter"                : [enableMessageFilter, "Nachrichten nach Absendern filtern", "Pflege der Suchbegriffe in der Liste unten. In den Nachrichten wird der Absender gepr&uuml;ft, ob er einen der Suchbegriffe enth&auml;lt. Falls ja, wird die Zeile ausgeblendet.<br>Z.B. blendet der Eintrag <i>Pepper</i> alle Nachrichten von Pepper aus, aber auch die Nachrichten eines Spielers namens \"Pepperoni\"."],
@@ -726,10 +727,28 @@ function ebaTimePlausible(ms) {
 // Futter-Historie (eba_food_<id>): genau eine Zeile je Tick
 //   Feld 0 = Tick in Minuten seit Epoch
 //   Feld 1 = leer (früher die krumme Uhrzeit des Abrufs, wird nicht mehr geführt)
-//   Feld 2 = Futter "Name 1,00g 97% | ..." oder "leer"
+//   Feld 2 = Futter "Name 1,00g 97% #118115885 | ..." oder "leer"; der Zusatz
+//            " #<Posten-ID>" hinter dem Zustand ist seit 35.5 dabei (Nummer aus dem
+//            Entfernen-Link der Zeile), bei älteren Zeilen und ohne Link fehlt er
 //   Feld 3 = Ausbruchschutz "PTFE 97,4" (Typ, Wert in %), leer = keiner
 // Ältere Zeilen haben nur drei Felder; mergeFoodHistory() bringt sie in die
 // Form oben.
+//
+// Rückwärtskompatibilität (Geräte mit 35.4 und älter gleichen dieselbe Datei ab):
+// mergeFoodHistory() älterer Versionen baut jede Zeile aus GENAU den Feldern 0, 2
+// und 3 neu und verwirft alle weiteren Felder. Ein neues Feld 4 würde dort bei
+// jedem Abgleich abgeschnitten und von einem neuen Gerät wieder ergänzt: Verlust
+// und dauerndes Hin- und Herschreiben. Neue Angaben dürfen deshalb nicht in ein
+// neues Feld und nicht in Feld 3 (die Auswertung dort liest die Zahl am Ende:
+// "PTFE 97,4" -> Typ + Prozent). Die Posten-ID steht darum im Text von Feld 2,
+// den alte Versionen unverändert durchreichen (Feld 2 wird dort nur angezeigt,
+// "Futter"-Spalte, nie ausgewertet). Die Auswahl je Tick (Ausbruchschutz vor
+// lexikografisch kleinerer Zeile) ist für alte und neue Fassung dieselbe; haben
+// zwei Geräte denselben Tick einmal mit und einmal ohne ID erfasst, entscheidet der
+// Zeileninhalt (je nach Stelle der ID); auf alter und neuer Fassung gleich, also ohne
+// Hin- und Herschreiben, und ohne Verlust gegenüber dem Stand davor.
+// Die Belegung (Formicarium/Nest in %) steht aus demselben Grund in einer eigenen
+// Reihe eba_hist_belegung (siehe ebaBelegungStore()), nicht in dieser Datei.
 // ---------------------------------------------------------------------------
 
 // Zwei Futter-Historien verschmelzen: höchstens eine Zeile je Tick.
@@ -791,8 +810,46 @@ function ebaParseEscape(html) {
   return $.trim((t ? t[1] + " " : "") + val.toString().replace(".", ","));
 }
 
+// Posten-ID einer Zeile der Futtertabelle (Link "entfernen"), "" wenn keiner da ist.
+// Die Nummer ist die ID des einzelnen Futterpostens; "foodid" im Formular zum
+// Füttern ist dagegen die Sorte (z.B. 453 = gemixtes Zuckerwasser).
+function ebaFoodPostenId(tr) {
+  var id = "";
+  tr.find("a").each(function() {
+    var h = $(this).attr("href") || "";
+    var m = /[?&]action=deletefood(?:&|$)/.test(h) && /[?&]foodid=(\d+)/.exec(h);
+    if (m) { id = m[1]; return false; }
+  });
+  return id;
+}
+// Alle Posten-IDs einer Futtertabelle (Box div[data-formi='food']), in Seitenreihenfolge.
+function ebaFoodPostenIds(box) {
+  var ids = [];
+  box.find("table.liste tr").slice(1).each(function() {
+    var id = ebaFoodPostenId($(this));
+    if (id) { ids.push(id); }
+  });
+  return ids;
+}
+// " #<ID>" aus einem Futtertext entfernen (Anzeige, CSV).
+function ebaFoodStripIds(text) { return String(text == null ? "" : text).replace(/ #\d+(?= \| |$)/g, ""); }
+
+// Belegung von Formicarium und Nest aus dem Quelltext der Detailseite:
+//   jsProgressBar($('spaceformi'), 48.8, {...   und   jsProgressBar($('spacenest'), 29 , {...
+// Rückgabe {formi, nest} als Text mit Dezimalkomma ("48,8", "29"), "" = nicht lesbar
+// (unbekannt, z.B. Kolonie ohne Nest).
+function ebaParseSpace(html) {
+  var r = {formi: "", nest: ""};
+  var re = /\$\(\s*['"]space(nest|formi)['"]\s*\)\s*,\s*(-?[\d.]+)/g, m;
+  while ((m = re.exec(html))) {
+    var v = parseFloat(m[2]);
+    if (!isNaN(v)) { r[m[1]] = v.toString().replace(".", ","); }
+  }
+  return r;
+}
+
 // Zeile der Futter-Historie aus dem Futter-Block (div[data-formi='food']) und dem
-// HTML der Seite (für den Ausbruchschutz). Format unverändert: tickMin\t\tFutter\tAusbruch
+// HTML der Seite (für den Ausbruchschutz). Format: tickMin\t\tFutter\tAusbruch
 function ebaFoodLine(tickMin, box, html) {
   var entries = [];
   box.find("table.liste tr").slice(1).each(function() {
@@ -801,7 +858,9 @@ function ebaFoodLine(tickMin, box, html) {
     if (!name) { return; }
     var gram = $.trim(td.eq(1).text()).replace(".", ",");
     var cond = $.trim(td.eq(3).text());
-    entries.push(name + " " + gram + "g " + cond);
+    // Posten-ID aus dem Entfernen-Link: ...action=deletefood&cat=9&id=461146&foodid=118127704
+    var pid = ebaFoodPostenId($(this));
+    entries.push(name + " " + gram + "g " + cond + (pid ? " #" + pid : ""));
   });
   return tickMin + "\t\t" + (entries.length ? entries.join(" | ") : "leer") + "\t" + ebaParseEscape(html);
 }
@@ -822,10 +881,71 @@ function ebaCaptureFoodFromPage() {
     var tk = getTickInfo();
     if (!tk.done) { return; }
     var tickMin = tk.nowTick / 60000;
-    if (hasFoodSnapshot(id, tickMin)) { return; }
+    var needFood = !hasFoodSnapshot(id, tickMin), needSpace = !ebaBelegungHas(id, tickMin);
+    if (!needFood && !needSpace) { return; }
+    var html = document.documentElement.outerHTML;
+    if (needSpace) { ebaBelegungStore(id, tickMin, html); }
+    if (!needFood) { return; }
     var key = "eba_food_" + srvKey() + id;
-    GM_setValue(key, mergeFoodHistory(GM_getValue(key, ""), ebaFoodLine(tickMin, box, document.documentElement.outerHTML)));
+    GM_setValue(key, mergeFoodHistory(GM_getValue(key, ""), ebaFoodLine(tickMin, box, html)));
   } catch (err) {}
+}
+
+// Belegung von Formicarium und Nest in Prozent (eine Dezimalstelle, wie das Spiel sie
+// liefert) je Tick und Kolonie. Gemeinsame Reihe eba_hist_belegung für alle Kolonien:
+//   Kopfzeile  2<TAB>belegung<TAB>prozent<TAB><Ticklänge min>
+//   Zeile      <Tick-Beginn in Minuten seit Epoch><TAB><Formicarium-ID><TAB><Formicarium %><TAB><Nest %>
+//   Beispiel   29892120<TAB>461146<TAB>48,8<TAB>29
+// Dezimalkomma; ein leeres Feld heißt unbekannt (z.B. kein Nest, Seite ohne Balken). Erste Ablesung je
+// Tick und Kolonie gewinnt. Bewusst eine eigene Reihe und kein weiteres Feld der
+// Futter-Datei: ältere Versionen behandeln eba_hist_* allgemein (Vereinigung ganzer
+// Zeilen) und geben die Zeilen unverändert weiter, in eba_food_* würden sie ein
+// neues Feld abschneiden (siehe Kommentar bei der Futter-Historie).
+function ebaBelegungHas(id, tickMin) {
+  var key = histKey("belegung");
+  if (ebaRowDelHas(key, "" + tickMin)) { return true; } // gelöscht: nicht erneut schreiben
+  var saved = GM_getValue(key, "");
+  if (!saved) { return false; }
+  var ls = saved.split("\n");
+  for (var i = ls.length - 1; i >= 1; i--) {
+    var f = ls[i].split("\t"), t = parseFloat(f[0]);
+    if (t === tickMin && f[1] === "" + id) { return true; }
+    if (t < tickMin) { return false; }
+  }
+  return false;
+}
+// Belegung aus dem Seitentext lesen und anhängen. true, wenn geschrieben wurde.
+function ebaBelegungStore(id, tickMin, html) {
+  var sp = ebaParseSpace(html);
+  // Nichts lesbar: trotzdem eine Zeile mit leeren Feldern (= unbekannt), sonst würde der
+  // Hintergrundabruf dieser Kolonie bei jedem Aufruf der Übersicht wiederholt.
+  if (ebaBelegungHas(id, tickMin)) { return false; }
+  ebaHistAppendRow("belegung", "prozent", tickMin, tickMin + "\t" + id + "\t" + sp.formi + "\t" + sp.nest);
+  return true;
+}
+// Zeile an eine eba_hist_*-Reihe mit mehreren Zeilen je Tick anhängen (anders als
+// histAppend(), das je Tick nur eine zulässt). Normal ans Ende; liegt dort schon ein
+// späterer Tick (anderes Gerät), wird kanonisch einsortiert. Ohne compactHistory():
+// Ausdünnen würde bei Reihen mit mehreren Kolonien je Tick ganze Kolonien auslöschen.
+function ebaHistAppendRow(name, unit, tickMin, row) {
+  var key = histKey(name);
+  var saved = GM_getValue(key, "") || histHead(name, unit);
+  var last = parseFloat(saved.substr(saved.lastIndexOf("\n") + 1));
+  GM_setValue(key, (saved.indexOf("\n") < 0 || isNaN(last) || last <= tickMin)
+    ? saved + "\n" + row : mergeSeries(saved, histHead(name, unit) + "\n" + row, true, false));
+}
+// Belegungen einer Kolonie: {"<Tick in Minuten>": {formi: Zahl|null, nest: Zahl|null}}
+function ebaBelegungSeries(id) {
+  var out = {}, saved = GM_getValue(histKey("belegung"), "");
+  if (!saved) { return out; }
+  var num = function(x) { var v = parseFloat(String(x || "").replace(",", ".")); return isNaN(v) ? null : v; };
+  var ls = saved.split("\n");
+  for (var i = 1; i < ls.length; i++) {
+    var f = ls[i].split("\t"), t = parseFloat(f[0]);
+    if (isNaN(t) || f[1] !== "" + id || out[t]) { continue; }
+    out[t] = {formi: num(f[2]), nest: num(f[3])};
+  }
+  return out;
 }
 function ebaFoodSnapshotDetail() {
   ebaCaptureFoodFromPage();
@@ -843,10 +963,186 @@ function ebaFoodSnapshotDetail() {
   document.addEventListener("submit", guard, true);
 }
 
+// ---------------------------------------------------------------------------
+// Fütterungs-Log (eba_hist_feed): eine Zeile je vom Spiel bestätigter Fütterung
+//   Kopfzeile  2<TAB>feed<TAB>gramm<TAB><Ticklänge min>
+//   Zeile      Tick<TAB>Formicarium<TAB>Sorte<TAB>Futtername<TAB>Gramm<TAB>Posten-ID<TAB>Zeit
+//   Beispiel   29892120<TAB>461146<TAB>453<TAB>gemixtes Zuckerwasser<TAB>1<TAB>118127704<TAB>1795046321
+//   Tick       Beginn des Ticks in Minuten seit Epoch (wie die anderen Reihen)
+//   Sorte      foodid aus dem Formular (451 Zuckerwasser, 452 Honig, 453 gemixtes
+//              Zuckerwasser, 401 Mehlwürmer, ...); leer, wenn der Name der Meldung
+//              nicht zur gewählten Sorte passt
+//   Gramm      aus der Meldung des Spiels ("1g ... gefüttert"), Dezimalkomma
+//   Posten-ID  Nummer des neuen Futterpostens (Entfernen-Link), leer wenn nicht
+//              eindeutig (kein oder mehrere neue Posten gegenüber dem Stand vor dem Füttern)
+//   Zeit       Serverzeit in Sekunden seit Epoch beim Eintreffen der Bestätigung (Schätzung
+//              der Serveruhr); trennt mehrere gleiche Fütterungen im selben Tick
+// Gemeinsam für alle Kolonien. Geschrieben wird NUR nach Bestätigung durch die Meldung
+// des Spiels: bei Fehlern (zu wenig Vorrat, falsche Eingabe) hat nichts stattgefunden,
+// eine Zeile aus der bloßen Absicht wäre erfunden. Ältere Versionen gleichen die Reihe
+// als allgemeine eba_hist_*-Reihe ab (Vereinigung ganzer Zeilen, nichts geht verloren).
+// Doppelerfassung: die Absicht wird beim Absenden gemerkt (sessionStorage dieses
+// Tabs) und beim Eintreffen der Antwort genau einmal verbraucht; zusätzlich wird eine
+// Posten-ID nie ein zweites Mal geschrieben.
+// Zwei Wege: Antwortseite nach normalem Absenden (Seite lädt neu, POST ohne cat/id in
+// der Adresse) und Aktualisierung im geöffneten Fenster (die Seite lädt den Block
+// per AJAX nach; dort beobachtet ein MutationObserver bis zu 15 s lang).
+// ---------------------------------------------------------------------------
+var EBA_FEED_SESSION_KEY = "eba_feedintent";
+var EBA_FEED_INTENT_MAX_MS = 120000;
+var ebaFeedMem = null, ebaFeedObserver = null, ebaFeedTimer = 0, ebaFeedListening = false;
+
+// Absicht aus einem Fütterformular (action=addfood); null bei anderen Formularen.
+function ebaFeedIntentFrom(form) {
+  var f = $(form);
+  if (f.find("input[name='action']").val() !== "addfood") { return null; }
+  var sel = f.find("select[name='foodid']"), fid = sel.val();
+  var formi = f.find("input[name='id']").val();
+  if (!formi || !fid) { return null; }
+  var name = $.trim(sel.find("option:selected").first().text()).replace(/\s*\(max[^)]*\)\s*$/, "");
+  var box = $("div[data-formi='food']").first();
+  return { formi: "" + formi, foodid: "" + fid, name: name, amount: "" + (f.find("input[name='amount']").val() || ""),
+           pre: box.length ? ebaFoodPostenIds(box) : null, t: new Date().getTime() };
+}
+// Beim Absenden aufgerufen (Klick/Submit in der Capture-Phase, Hotkeys z/p).
+function ebaFeedNote(form) {
+  try {
+    if (!ebaOptionOn("eba_enable_feed_log")) { return; }
+    var intent = ebaFeedIntentFrom(form);
+    if (!intent) { return; }
+    ebaFeedMem = intent;
+    try { sessionStorage.setItem(EBA_FEED_SESSION_KEY, JSON.stringify(intent)); } catch (e) { /* ohne Speicher: nur der AJAX-Weg */ }
+    ebaFeedWatch(intent);
+  } catch (err) {}
+}
+function ebaFeedUnwatch() {
+  if (ebaFeedObserver) { try { ebaFeedObserver.disconnect(); } catch (e) {} ebaFeedObserver = null; }
+  if (ebaFeedTimer) { clearTimeout(ebaFeedTimer); ebaFeedTimer = 0; }
+}
+function ebaFeedDone(intent) {
+  if (ebaFeedMem === intent) { ebaFeedMem = null; }
+  try { sessionStorage.removeItem(EBA_FEED_SESSION_KEY); } catch (e) {}
+  ebaFeedUnwatch();
+}
+// AJAX-Weg: auf die Aktualisierung des Futterblocks warten.
+function ebaFeedWatch(intent) {
+  ebaFeedUnwatch();
+  if (typeof MutationObserver === "undefined" || !document.body) { return; }
+  ebaFeedObserver = new MutationObserver(function() {
+    try { if (ebaFeedMem === intent && ebaFeedResolve(intent, true)) { ebaFeedDone(intent); } } catch (e) {}
+  });
+  ebaFeedObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
+  ebaFeedTimer = setTimeout(function() { ebaFeedTimer = 0; ebaFeedUnwatch(); }, 15000);
+}
+// Sichtbarer Seitentext ohne Skripte, Leerraum zusammengezogen.
+function ebaPageText() {
+  var parts = [], w = document.createTreeWalker(document.body, 4, null);
+  while (w.nextNode()) {
+    var n = w.currentNode, par = n.parentNode;
+    if (par && /^(SCRIPT|STYLE)$/i.test(par.nodeName)) { continue; }
+    parts.push(n.nodeValue);
+  }
+  return parts.join(" ").replace(/\s+/g, " ");
+}
+// Meldung "<X>g <Futtername> gefüttert" suchen. Rückgabe {gram, name, match} oder null.
+// match: Name stimmt mit der gewählten Sorte überein (sonst nur beim Neuladen akzeptiert).
+function ebaFeedMessage(intent, text, strict) {
+  var re = /(?:^|\s)(\d+(?:[.,]\d+)?)\s?g\s+([^|<>]{1,80}?)\s+gefüttert/g, m, last = null, hit = null;
+  var norm = function(x) { return $.trim(String(x).toLowerCase().replace(/\s+/g, " ")); };
+  while ((m = re.exec(text))) {
+    var r = { gram: m[1].replace(".", ","), name: $.trim(m[2]), match: norm(m[2]) === norm(intent.name) };
+    last = r;
+    if (r.match) { hit = r; }
+  }
+  return hit || (strict ? null : last);
+}
+// Posten-IDs im zuletzt gespeicherten Bestand der Kolonie (Ersatz, wenn beim Absenden
+// kein Stand gemerkt werden konnte).
+function ebaFeedKnownIds(formi) {
+  var rows = ebaFoodSeries(formi), ids = [];
+  if (!rows.length) { return ids; }
+  $.each(rows[rows.length - 1].entries, function(i, e) { if (e.id) { ids.push(e.id); } });
+  return ids;
+}
+// Absicht gegen die aktuelle Seite prüfen und bei Bestätigung schreiben.
+// ajax: die Seite wurde nicht neu geladen; dann zählt die Meldung nur zusammen mit einem
+// neuen Posten (sonst könnte eine ältere Meldung noch im Dokument stehen).
+// true, wenn erledigt (geschrieben oder bereits vorhanden).
+function ebaFeedResolve(intent, ajax) {
+  var box = $("div[data-formi='food']").first();
+  if (!box.length) { return false; }
+  var msg = ebaFeedMessage(intent, ebaPageText(), ajax);
+  if (!msg) { return false; }
+  var pre = intent.pre || ebaFeedKnownIds(intent.formi);
+  var fresh = $.grep(ebaFoodPostenIds(box), function(x) { return $.inArray(x, pre) < 0; });
+  if (ajax && !fresh.length) { return false; }
+  ebaFeedWrite({ formi: intent.formi, foodid: msg.match ? intent.foodid : "", name: msg.name, gram: msg.gram,
+                 posten: fresh.length === 1 ? fresh[0] : "" });
+  return true;
+}
+// Zeile anhängen (siehe Format oben). false, wenn schon vorhanden.
+function ebaFeedWrite(rec) {
+  var tickMin = getTickInfo().nowTick / 60000;
+  var clean = function(x) { return String(x == null ? "" : x).replace(/[\t\r\n]+/g, " "); };
+  var row = [tickMin, clean(rec.formi), clean(rec.foodid), clean(rec.name), clean(rec.gram), clean(rec.posten),
+             Math.floor(getServerNow() / 1000)].join("\t");
+  var saved = GM_getValue(histKey("feed"), "");
+  if (rec.posten && saved) {
+    var ls = saved.split("\n");
+    for (var i = ls.length - 1; i >= 1; i--) {
+      var f = ls[i].split("\t");
+      if (f[1] === "" + rec.formi && f[5] === "" + rec.posten) { return false; } // schon erfasst (Neuladen, zweites Gerät)
+    }
+  }
+  ebaHistAppendRow("feed", "gramm", tickMin, row);
+  return true;
+}
+// Antwortseite nach normalem Absenden: gemerkte Absicht genau einmal verbrauchen.
+function ebaFeedFromSession() {
+  var raw = null, intent = null;
+  try { raw = sessionStorage.getItem(EBA_FEED_SESSION_KEY); sessionStorage.removeItem(EBA_FEED_SESSION_KEY); } catch (e) { return; }
+  if (!raw) { return; }
+  try { intent = JSON.parse(raw); } catch (e) { return; }
+  var age = new Date().getTime() - (intent && intent.t);
+  if (!intent || !intent.formi || isNaN(age) || age < 0 || age > EBA_FEED_INTENT_MAX_MS) { return; }
+  ebaFeedResolve(intent, false);
+}
+// Option eba_enable_feed_log: läuft auf jeder Seite, wirkt nur auf der Detailansicht
+// (auch auf der Antwortseite des POST, deren Adresse kein cat/id enthält).
+function ebaFeedLog() {
+  if (!/\/ameisenzimmer\.php$/.test(location.pathname)) { return; }
+  if (!$("div[data-formi='food']").length) { return; }
+  ebaFeedFromSession();
+  if (ebaFeedListening) { return; }
+  ebaFeedListening = true;
+  var guard = function(e) {
+    var f = e.target && e.target.closest ? e.target.closest("form") : null;
+    if (!f) { return; }
+    if (e.type === "click" && !(e.target.type === "submit" || e.target.type === "image")) { return; }
+    ebaFeedNote(f);
+  };
+  document.addEventListener("click", guard, true);
+  document.addEventListener("submit", guard, true);
+}
+// Fütterungen einer Kolonie, neueste zuerst: [{t (Tick, Minuten), foodid, name, gram, posten, ts (s)}]
+function ebaFeedRows(id) {
+  var out = [], saved = GM_getValue(histKey("feed"), "");
+  if (!saved) { return out; }
+  var ls = saved.split("\n");
+  for (var i = ls.length - 1; i >= 1; i--) {
+    var f = ls[i].split("\t"), t = parseFloat(f[0]);
+    if (isNaN(t) || f[1] !== "" + id) { continue; }
+    out.push({ t: t, foodid: f[2] || "", name: f[3] || "", gram: f[4] || "", posten: f[5] || "", ts: parseFloat(f[6]) });
+  }
+  out.sort(function(a, b) { return (b.ts || b.t * 60) - (a.ts || a.t * 60); });
+  return out;
+}
+
 // Futter-Snapshots im Hintergrund holen (sequentiell, um den Server zu schonen)
 function queueFoodSnapshot(id, url, tickMin) {
   var k = srvKey() + id + "_" + tickMin;
-  if (foodQueued[k] || hasFoodSnapshot(id, tickMin)) { return; }
+  // Abruf nur, wenn Futter oder Belegung dieses Ticks fehlt (derselbe Abruf liefert beides)
+  if (foodQueued[k] || (hasFoodSnapshot(id, tickMin) && ebaBelegungHas(id, tickMin))) { return; }
   foodQueued[k] = true;
   foodPending[k] = true;
   foodQueue.push({id: id, url: url, tickMin: tickMin, qk: k});
@@ -873,6 +1169,7 @@ function runFoodQueue() {
           var line = ebaFoodLine(job.tickMin, box, response.responseText);
           GM_setValue(key, mergeFoodHistory(GM_getValue(key, ""), line));
         }
+        if (!ebaBelegungHas(job.id, job.tickMin)) { ebaBelegungStore(job.id, job.tickMin, response.responseText); }
         next();
       } catch (err) { fail(); }
     },
@@ -1092,6 +1389,7 @@ function ebaShowFormiTable(id, limit) {
   $("#eba_statistic_ok").on("click", function() {
     window.location.href = window.location.href.replace(/\?.*/, '');
   });
+  ebaShowFeedTable(id, box);
   if (!t.rows.length || !ebaTickEdit()) { return; }
   var n = t.rows.length, shown = Math.min(n, limit || n);
   var wrap = $("<div class='eba_rowtable' style='margin-top:10px;overflow-x:auto'></div>");
@@ -1131,6 +1429,29 @@ function ebaShowFormiTable(id, limit) {
   box.append(wrap);
 }
 
+// Letzte Fütterungen einer Kolonie (Fütterungs-Log), neueste zuerst, als einfache Tabelle.
+function ebaShowFeedTable(id, box) {
+  var rows = ebaFeedRows(id);
+  if (!rows.length) { return; }
+  var shown = Math.min(rows.length, 30);
+  var wrap = $("<div class='eba_feedtable' style='margin-top:10px;overflow-x:auto'></div>");
+  wrap.append("<b>F&uuml;tterungen</b> (neueste zuerst, " + shown + " von " + rows.length + ")");
+  var tbl = $("<table class='liste' style='border-collapse:collapse;font-size:0.85em'></table>");
+  var htr = $("<tr class='liste'></tr>");
+  $.each(["Zeit", "Futter", "Gramm", "Posten"], function(j, h) { htr.append($("<td class='liste'></td>").text(h)); });
+  tbl.append(htr);
+  for (var i = 0; i < shown; i++) {
+    var r = rows[i], tr = $("<tr></tr>").addClass(i % 2 ? "color2" : "color1");
+    tr.append($("<td class='liste'></td>").text(formatStatTime((isNaN(r.ts) ? r.t * 60 : r.ts) * 1000)));
+    tr.append($("<td class='liste'></td>").text(r.name));
+    tr.append($("<td class='liste' style='text-align:right'></td>").text(r.gram));
+    tr.append($("<td class='liste'></td>").text(r.posten));
+    tbl.append(tr);
+  }
+  wrap.append(tbl);
+  box.append(wrap);
+}
+
 // Statistik-Tabelle einer Kolonie: {head: [Spalten], rows: [[Felder]], keys: [absolute Minuten]}.
 // Zeiten in Serverzeit-Darstellung, Dezimalkomma bei der Zeit(h)-Spalte.
 function ebaFormiStatTable(id, savedData) {
@@ -1140,10 +1461,11 @@ function ebaFormiStatTable(id, savedData) {
   $.each(mergeFoodHistory(GM_getValue("eba_food_" + srvKey() + id, ""), "").split("\n"), function(k, line) {
     if (!line) { return; }
     var ff = line.split("\t");
-    foodMap[ff[0]] = [ff[2] || "", ff[3] || ""];
+    foodMap[ff[0]] = [ebaFoodStripIds(ff[2] || ""), ff[3] || ""];
   });
+  var spaceMap = ebaBelegungSeries(id); // Tick (Minuten) -> {formi, nest}
   var baseHour = parseInt(savedData.substring(0, savedData.indexOf("\t")));
-  var head = ["Zeit(h)", "Kön.", "Arb.", "Eier", "Larven", "Puppen", "Punkte", "Nest       ", "Formicarium", "Zu(%)", "Pr(%)", "Uhrzeit", "Futter", "Ausbruchschutz"];
+  var head = ["Zeit(h)", "Kön.", "Arb.", "Eier", "Larven", "Puppen", "Punkte", "Nest       ", "Formicarium", "Zu(%)", "Pr(%)", "Uhrzeit", "Futter", "Ausbruchschutz", "Formi-Bel.(%)", "Nest-Bel.(%)"];
   var rows = [], keys = [];
   $.each(savedData.substr(savedData.indexOf("\n")+1).split("\n"), function(k, line) {
     var r = line.split("\t");
@@ -1155,6 +1477,8 @@ function ebaFormiStatTable(id, savedData) {
     var tickKey = Math.round((baseHour * 60 + elapsed * 60) / tickMin) * tickMin;
     var fd = foodMap[tickKey];
     r.push(fd ? fd[0] : "", fd ? fd[1] : "");
+    var sd = spaceMap[tickKey], sn = function(v) { return v == null ? "" : String(v).replace(".", ","); };
+    r.push(sd ? sn(sd.formi) : "", sd ? sn(sd.nest) : "");
     r[0] = r[0].replace(".", ",");
     rows.push(r);
   });
@@ -2229,6 +2553,12 @@ function ebaFormiMark() {
   var detail = cat === "9";
   if (!detail && cat !== "" && cat !== "1") { return; }
   var detailId = (/[?&]id=(\d+)/.exec(location.search) || [])[1] || "";
+  // Antwortseite nach dem Füttern: POST an ameisenzimmer.php ohne cat/id in der Adresse,
+  // zeigt aber die Detailansicht. Erkennbar am Futterblock; die ID steht im Formular.
+  if (!detail && cat === "" && $("div[data-formi='food']").length) {
+    var fid = $("div[data-formi='food'] input[name='id']").first().val();
+    if (fid) { detail = true; detailId = "" + fid; }
+  }
   if (!$("#eba_fm_css").length) {
     $("<style id='eba_fm_css'>"
       + ".eba_fm_btn{display:inline-block;cursor:pointer;margin-left:6px;padding:0 4px;font-size:1em;line-height:1.2;vertical-align:baseline;user-select:none;-webkit-user-select:none;min-width:1.1em;text-align:center;font-weight:normal}"
@@ -3346,7 +3676,8 @@ function ebaFormiSeries(id, field) {
 }
 
 // Futter-Snapshots eines Formicariums:
-// [{t, servertime, raw, entries:[{name, gram, cond}], escape, escapeType, escapePct}]
+// [{t, servertime, raw, entries:[{name, gram, cond, id}], escape, escapeType, escapePct}]
+// id = Posten-ID (ab 35.5, "" = unbekannt); cond ohne den Zusatz " #<ID>"
 // servertime ist seit Schema 3 immer leer; escape z.B. "PTFE 97,4" (leer = keiner).
 function ebaFoodSeries(id) {
   var out = [];
@@ -3362,9 +3693,11 @@ function ebaFoodSeries(id) {
       $.each(f[2].split(" | "), function(j, e) {
         var m = /^(.*)\s([\d.,]+)g\s(.*)$/.exec(e);
         if (m) {
-          entries.push({name: $.trim(m[1]), gram: parseFloat(m[2].replace(",", ".")), cond: $.trim(m[3])});
+          var cond = $.trim(m[3]), pm = /^(.*?)\s*#(\d+)$/.exec(cond); // ab 35.5: "69% #118115885"
+          if (pm) { cond = $.trim(pm[1]); }
+          entries.push({name: $.trim(m[1]), gram: parseFloat(m[2].replace(",", ".")), cond: cond, id: pm ? pm[2] : ""});
         } else {
-          entries.push({name: e, gram: null, cond: ""});
+          entries.push({name: e, gram: null, cond: "", id: ""});
         }
       });
     }
@@ -3537,9 +3870,11 @@ function enableKeyNavi() {
       link = $("a:contains('voriges')").attr('href');
     } else if (e.which==122) { //feed sugar
       ebaCaptureFoodFromPage();
+      ebaFeedNote($("select[name='foodid']").eq(0).parent());
       $("select[name='foodid']").eq(0).parent().submit();
     } else if (e.which==112) { //feed protein
       ebaCaptureFoodFromPage();
+      ebaFeedNote($("select[name='foodid']").eq(1).parent());
       $("select[name='foodid']").eq(1).parent().submit();
     }
     if (link!=null) window.location.href = link;
