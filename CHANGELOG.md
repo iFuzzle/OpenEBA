@@ -4,7 +4,7 @@ Alle Änderungen an openEBA seit dem Fork des Skripts von Pepper (Version 31, si
 
 ## Seit dem Fork
 
-- **35.5 Datenerfassung (liegt auf dem Branch `claude/datenerfassung`, noch nicht in `beta`):**
+- **35.5 Datenerfassung:**
   - Neue Option „Fütterungen mitschreiben“ (`eba_enable_feed_log`, standardmäßig aus): eine Zeile je vom Spiel bestätigter Fütterung in der gemeinsamen Reihe `eba_hist_feed` (Tick, Formicarium, Sorte, Gramm, Posten-ID des neuen Futterpostens, Zeitpunkt). Ohne Bestätigungsmeldung des Spiels wird nichts geschrieben; Doppelerfassung beim Neuladen ist ausgeschlossen. Läuft auf der Antwortseite nach dem Füttern (POST ohne `cat`/`id` in der Adresse) und bei Aktualisierung im Fenster; keine zusätzlichen Abrufe. Die letzten Fütterungen einer Kolonie stehen unter ihrer Tabelle.
   - Futter-Snapshot: Jeder Posten trägt seine Nummer (` #118115885` hinter dem Zustand im Futtertext; Format so gewählt, dass Geräte mit 35.4 die Zeilen unverändert abgleichen). Die Belegung von Formicarium und Nest in Prozent steht in der neuen Reihe `eba_hist_belegung` (gleicher Abruf, kein zusätzlicher), in Tabelle und CSV als zwei Spalten.
   - Fix: Die Antwortseite nach dem Füttern gilt jetzt als Detailansicht (Markieren-Symbol in der Überschrift fehlte dort).
