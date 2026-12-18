@@ -140,6 +140,10 @@ Am Skript muss nichts geändert werden. Nur ein Skriptmanager, der fremde Hosts 
 
 Änderungen je Version: siehe [CHANGELOG.md](CHANGELOG.md).
 
+## openEBA-Statistik (zweites Skript)
+
+`OpenEBA-Statistik.user.js` ist ein eigenständiges Userskript für einen dauerhaft laufenden Browser. Es wertet geöffnete Statistikseiten aus (Top 100 der Gesamtpunkte, Ankaufspreise), stellt keine eigenen Abrufe an den Spielserver und speichert getrennt von openEBA (Präfix `ebs_`). Einzelheiten in [STATISTIK.md](STATISTIK.md).
+
 ## Entwicklung
 
 Entwickelt wird auf eigenen `claude/...`-Branches, danach auf `beta`. Nach Prüfung wird nach `main` freigegeben. Regeln siehe [CLAUDE.md](CLAUDE.md).
