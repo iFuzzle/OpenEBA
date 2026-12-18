@@ -8,7 +8,7 @@
 // @include        https://*.eatenbyants.de/*
 // @exclude        http://forum.eatenbyants.de/*
 // @exclude        https://forum.eatenbyants.de/*
-// @version        35.5
+// @version        35.6
 // @require        http://ajax.googleapis.com/ajax/libs/jquery/1/jquery.min.js
 // @grant          GM_getValue
 // @grant          GM_setValue
@@ -18,7 +18,7 @@
 // ==/UserScript==
 
 // Fallback für die angezeigte Skriptversion, falls GM_info fehlt (bei Versionserhöhung mit @version angleichen).
-const EBA_VERSION_FALLBACK = "35.5";
+const EBA_VERSION_FALLBACK = "35.6";
 function ebaScriptVersion() {
   try { if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) { return String(GM_info.script.version); } } catch (e) { /* ignorieren */ }
   return EBA_VERSION_FALLBACK;
@@ -100,10 +100,10 @@ const configItems = {
   "eba_enable_search_statistic"              : [updateSearchStatistic, "Futter- und Ameisensuchen vollst&auml;ndig historisieren", "Das Spiel zeigt nur die letzten Ergebnisse einer Futtersuche bzw. K&ouml;niginnensuche. Beim Aufruf der jeweiligen Seite wird die angezeigte Tabelle mit der gespeicherten Historie verschmolzen, sodass auch &auml;ltere Treffer erhalten bleiben."],
   "eba_enable_history_compaction"            : [function(){}, "Historien ausd&uuml;nnen, wenn sie zu gro&szlig; werden", "Ohne diese Option wachsen die Historien unbegrenzt (bisheriges Verhalten). Mit der Option wird in einer Reihe ab " + EBA_HIST_MAX_LINES + " Zeilen aus der <b>&auml;lteren H&auml;lfte</b> jede zweite Zeile entfernt. Die j&uuml;ngere H&auml;lfte und die Kopfzeile bleiben unangetastet. <b>Achtung:</b> Das entfernt alte Messpunkte unwiderruflich. Den aktuellen Speicherverbrauch zeigt die Zeile unten. Vertr&auml;gt sich nicht mit dem WebDAV-Abgleich, der ist bei eingeschalteter Kompaktierung gesperrt."],
   "eba_enable_max_points"                    : [showMaxPoints, "Maximale Punktzahl in der Formicarien-&Uuml;bersicht anzeigen", "Hinter den Punkten jedes Formicariums erscheint die maximal erreichbare Punktzahl, z.B. <i>12340 / 50000</i>, dahinter der Punktezuwachs im letzten Tick aus der Formicarien-Statistik, z.B. <i>12340 / 50000 +37</i> (gr&uuml;n, bei Verlust orange mit &minus;, ohne Zuwachs <i>&plusmn;0</i>). Liegen zwischen den beiden j&uuml;ngsten Statistikzeilen mehrere Ticks, steht der Durchschnitt je Tick mit <i>&#8960;</i>. Ohne Statistikdaten erscheint kein Zuwachs. Bei monogynen Arten ist das ein harter Wert, bei polygynen Arten wird der Zuwachs je weiterer K&ouml;nigin eingerechnet (auf dem Speedserver mit anderen Werten als auf dem Normalserver). Der Tooltip zeigt Arbeiterinnen-Maximum, Auslastung in Prozent und die Punkte je Arbeiterin laut Tabelle. Quelle der Werte ist die Spielhilfe; f&uuml;r zwei Arten ist der polygyne Zuwachs auf dem Speedserver dort unbekannt, dann erscheint ab zwei K&ouml;niginnen ein <i>?</i>."],
-  "eba_enable_webdav_sync"                   : [enableWebdavSync, "Historien per WebDAV/Nextcloud zwischen Ger&auml;ten abgleichen", "Jede Zeitreihe (Formicarien, Futter, Geld, Punkte, Tickl&auml;nge, Suchen) liegt als eigene Datei in einem WebDAV-Ordner und wird mit den lokalen Daten verschmolzen, h&ouml;chstens einmal pro Tick und nur f&uuml;r den aktuellen Server. Lokal geht dabei nie etwas verloren. Einrichtung unten unter <i>Abgleich der Historien per WebDAV</i>; der automatische Abgleich startet erst nach einem erfolgreichen <i>Verbindung testen</i> auf diesem Ger&auml;t. Tampermonkey fragt dabei einmal, ob das Skript den Host erreichen darf. Ein Skriptmanager, der stattdessen hart blockt, braucht im Skriptkopf eine Zeile <i>// @connect &lt;host&gt;</i>. Optionen, Filter und Notizen werden nie abgeglichen. Vertr&auml;gt sich nicht mit der Kompaktierung."],
+  "eba_enable_webdav_sync"                   : [enableWebdavSync, "Historien per WebDAV/Nextcloud zwischen Ger&auml;ten abgleichen", "Jede Zeitreihe (Formicarien, Futter, Geld, Punkte, Tickl&auml;nge, Suchen) liegt als eigene Datei in einem WebDAV-Ordner und wird mit den lokalen Daten verschmolzen, h&ouml;chstens einmal pro Tick und nur f&uuml;r den aktuellen Server. Lokal geht dabei nie etwas verloren. Einrichtung unten unter <i>Abgleich der Historien per WebDAV</i>; der automatische Abgleich startet erst nach einem erfolgreichen <i>Verbindung testen</i> auf diesem Ger&auml;t. Tampermonkey fragt dabei einmal, ob das Skript den Host erreichen darf. Ein Skriptmanager, der stattdessen hart blockt, braucht im Skriptkopf eine Zeile <i>// @connect &lt;host&gt;</i>. Optionen, Filter und Notizen werden nie abgeglichen; Ausnahme sind die Kolonie-Markierungen und die gesuchten Arten, aber nur mit dem Haken <i>Markierungen (Kolonien und gesuchte Arten) mit abgleichen</i> (standardm&auml;&szlig;ig aus). Vertr&auml;gt sich nicht mit der Kompaktierung."],
   "eba_enable_search_history_view"          : [showSearchHistory, "Alle gespeicherten Ergebnisse unter draussen.php?cat=3 anzeigen", "Zeigt unter jeder der beiden Ergebnistabellen des Spiels (Ameisensuche, Futtertiersuche; nur die letzten 10) eine einklappbare Tabelle mit den &auml;lteren gespeicherten Ergebnissen, neueste oben, samt kurzen Summen. Die Erfassung wird auf dieser Seite selbst angesto&szlig;en (Option <i>Futter- und Ameisensuchen vollst&auml;ndig historisieren</i> ist nicht n&ouml;tig, aber die Historie w&auml;chst nur, wenn die Seite aufgerufen wird). Wird keine Tabelle erkannt, erscheint ein kleiner Hinweis."],
-  "eba_enable_search_wanted"                 : [ebaSearchWanted, "Gesuchte Ameisenarten in den Suchergebnissen hervorheben", "Im Ergebnis der Ameisensuche unter <i>draussen.php?cat=3</i> wird der Artname der unten gew&auml;hlten Arten fett auf dunklem Hintergrund markiert, die Zeile bleibt sonst unver&auml;ndert. Gilt auch f&uuml;r die &auml;lteren gespeicherten Ergebnisse (Option <i>Alle gespeicherten Ergebnisse ... anzeigen</i>); die Futtertiersuche ist nicht betroffen. Die Auswahl der Arten steht direkt unter dieser Option (einklappbar) und gilt je Server getrennt (Normal-/Speedserver). Es werden keine zus&auml;tzlichen Abrufe an den Spielserver gemacht."],
-  "eba_enable_formi_mark"                    : [ebaFormiMark, "Kolonien im Ameisenzimmer markieren", "Rechts neben dem Artnamen jeder Kolonie (Formicarien-&Uuml;bersicht und Einzelansicht) erscheint ein kleines Symbol. Ein Klick wechselt reihum: leer, Stern (Name gelb hinterlegt), Ausrufezeichen (Name rot hinterlegt), Haken (Name grau ged&auml;mpft). Die Markierung wird je Server lokal gespeichert, in Export/Import mitgenommen und nicht per WebDAV abgeglichen. Beim Vergessen einer Kolonie wird ihre Markierung gel&ouml;scht, beim Kolonie-Umzug geht sie auf die gr&ouml;&szlig;ere ID &uuml;ber."],
+  "eba_enable_search_wanted"                 : [ebaSearchWanted, "Gesuchte Ameisenarten in den Suchergebnissen hervorheben", "Im Ergebnis der Ameisensuche unter <i>draussen.php?cat=3</i> wird der Artname der unten gew&auml;hlten Arten fett auf dunklem Hintergrund markiert, die Zeile bleibt sonst unver&auml;ndert. Gilt auch f&uuml;r die &auml;lteren gespeicherten Ergebnisse (Option <i>Alle gespeicherten Ergebnisse ... anzeigen</i>); die Futtertiersuche ist nicht betroffen. Die Auswahl der Arten steht direkt unter dieser Option (einklappbar) und gilt je Server getrennt (Normal-/Speedserver). Mit dem Haken <i>Markierungen mit abgleichen</i> im WebDAV-Abschnitt wird die Auswahl zwischen Ger&auml;ten abgeglichen. Es werden keine zus&auml;tzlichen Abrufe an den Spielserver gemacht."],
+  "eba_enable_formi_mark"                    : [ebaFormiMark, "Kolonien im Ameisenzimmer markieren", "Rechts neben dem Artnamen jeder Kolonie (Formicarien-&Uuml;bersicht und Einzelansicht) erscheint ein kleines Symbol. Ein Klick wechselt reihum: leer, Stern (Name gelb hinterlegt), Ausrufezeichen (Name rot hinterlegt), Haken (Name grau ged&auml;mpft). Die Markierung wird je Server lokal gespeichert, in Export/Import mitgenommen und, wenn im WebDAV-Abschnitt <i>Markierungen mit abgleichen</i> gesetzt ist, zwischen Ger&auml;ten abgeglichen (je Eintrag z&auml;hlt die j&uuml;ngere &Auml;nderung, auch das Entmarkieren). Beim Vergessen einer Kolonie wird ihre Markierung gel&ouml;scht, beim Kolonie-Umzug geht sie auf die gr&ouml;&szlig;ere ID &uuml;ber."],
   "eba_enable_growth_percent"                : [showGrowthPercent, "Auswachszustand der Kolonien in Prozent anzeigen", "Hinter den Punkten (bei aktivierter maximaler Punktzahl dahinter) steht in Klammern der Auswachszustand, z.B. <i>4998 / 5000 +37 (99,9 %)</i> (ohne maximale Punktzahl <i>4998 +37 (99,9 %)</i>; der Zuwachs im letzten Tick kommt aus der Formicarien-Statistik) in Formicarien-&Uuml;bersicht und Einzelansicht: Arbeiterinnen geteilt durch die maximalen Arbeiterinnen der Art (bei polygynen Arten mit dem Zuwachs je K&ouml;nigin laut Polygynierechner wie bei der maximalen Punktzahl, bei unbekanntem Zuwachs ein <i>?</i>). Die Prozentzahl wird abgeschnitten, nicht gerundet. Die Farbe zeigt die Wachstumsphase: unter 24 % Anlaufphase (blau), 24&ndash;94 % Hauptwachstumsphase (gr&uuml;n), ab 94 % Endphase (gelb), 100 % ausgewachsen (hell, fett). Ist das Nest zu mehr als 75 % belegt, erscheint ein oranges <i>&#9888;</i>, denn das bremst das Wachstum (in der Einzelansicht mit der Belegung des Spiels, in der &Uuml;bersicht nur, wenn schon die Arbeiterinnen allein dar&uuml;ber liegen). Der Tooltip zeigt Phase, ob Nest oder Formicarium zuerst voll ist (z.B. <i>Nest voll bei ca. 5.000 Arbeiterinnen</i>) und die Belegung. Der Platzbedarf der Brut ist nicht eingerechnet."],
   "eba_enable_max_habitat"                   : [showMaxHabitat, "Formicarium-Einzelansicht: h&ouml;chstens ben&ouml;tigtes Formicarium bzw. Nest anzeigen", "In der Formicarium-Detailansicht unter &bdquo;Formicarium wechseln&ldquo; und &bdquo;Nest wechseln&ldquo; anzeigen, welches Formicarium bzw. Nest die Art h&ouml;chstens braucht (Platzbedarf &times; maximale Arbeiterinnen; bei polygynen Arten wird die aktuelle K&ouml;niginnenzahl eingerechnet). Dahinter steht ein Symbol: <i>&uarr;</i> = dein Formicarium/Nest ist kleiner als n&ouml;tig, <i>&#9888;</i> = gr&ouml;&szlig;er als n&ouml;tig (belegt unn&ouml;tig Regalpl&auml;tze), <i>?</i> = bei mehreren K&ouml;niginnen h&auml;ngt der Bedarf von ihrer Zahl ab; passt es genau, steht kein Symbol. Der Tooltip <i>Rechnung</i> zeigt die Rechnung."],
   "eba_enable_history_charts"                : [enableHistoryCharts, "Verlaufsgrafiken f&uuml;r Geld, Punkte und Formicarien", "Beim &Uuml;berfahren von <i>Geld</i> und <i>Punkte</i> in der Kopfzeile erscheint eine kleine Kurve aus den gespeicherten Werten. Ein Klick darauf &ouml;ffnet unter <i>Statistik</i> die Seite <i>openEBA-Verlauf</i> mit gro&szlig;en Diagrammen (Geld, Punkte, Tickl&auml;nge, je Formicarium Arbeiterinnen, Punkte, Brut und Hunger). Die Kurven brauchen die Optionen <i>Geld, Punkte und Tickl&auml;nge historisieren</i> bzw. <i>Formicarien-Statistik</i>."],
@@ -2516,7 +2516,8 @@ function showSearchHistory() {
 // ameisenzimmer.php?cat=9&id=...) ein kleines Symbol, das per Klick reihum
 // wechselt: 0 leer, 1 Stern (gelb), 2 Ausrufezeichen (rot), 3 Haken (grau).
 // Speicherung je Server unter eba_formimark_<srv> als JSON {ID: 1..3}
-// (Zustand 0 = kein Eintrag). Rein lokal: keine Abrufe, kein WebDAV.
+// (Zustand 0 = kein Eintrag). Keine Abrufe an den Spielserver. WebDAV nur mit der
+// Option "Markierungen mit abgleichen" (ebaMarkReconcile/ebaMarkApply).
 // Das Symbol ist ein leeres Element, das Zeichen kommt per CSS (::before):
 // So bleibt der Text der Art-Zelle/Überschrift unverändert, den andere
 // Funktionen (Statistik, Auswachs-%, Max-Punkte) auslesen.
@@ -2627,7 +2628,8 @@ function ebaFormiMark() {
 // Auswahl je Server als JSON-Array von Artnamen unter eba_searchwanted_<srv>list
 // (Auswahl in der openEBA-Einstellungsseite). Markiert wird nur der Artname in
 // Textknoten der Ameisensuche-Tabelle des Spiels und der älteren gespeicherten
-// Ergebnisse (.eba_search_hist). Keine Abrufe, kein WebDAV-Abgleich.
+// Ergebnisse (.eba_search_hist). Keine Abrufe an den Spielserver; WebDAV nur mit der
+// Option "Markierungen mit abgleichen".
 // ---------------------------------------------------------------------------
 function ebaSearchWantedKey() { return "eba_searchwanted_" + srvKey() + "list"; }
 function ebaSearchWantedLoad() {
@@ -2937,12 +2939,13 @@ function ebaCollKey() { return "eba_collection_" + srvKey() + "ants"; }
 function ebaIsCollKey(k) { return typeof k === "string" && /^eba_collection_(speed_)?ants$/.test(k); }
 
 // Zeilen aus text in die Map dict ("k"+Art -> {name, st, ts}) einarbeiten
-function ebaCollParseInto(dict, text) {
+function ebaCollParseInto(dict, text, states) {
   if (typeof text !== "string") { return dict; }
+  states = states || EBA_COLL_STATES;
   var ls = text.replace(/\r/g, "").split("\n");
   for (var i = 0; i < ls.length && i <= EBA_COLL_MAX; i++) {
     var f = ls[i].split("\t");
-    if (f.length !== 3 || !f[0] || f[0].length > 80 || $.inArray(f[1], EBA_COLL_STATES) < 0 || !/^\d{1,15}$/.test(f[2])) { continue; }
+    if (f.length !== 3 || !f[0] || f[0].length > 80 || $.inArray(f[1], states) < 0 || !/^\d{1,15}$/.test(f[2])) { continue; }
     var ts = parseInt(f[2], 10), cur = dict["k" + f[0]];
     if (!cur || ts > cur.ts || (ts === cur.ts && f[1] > cur.st)) { dict["k" + f[0]] = { name: f[0], st: f[1], ts: ts }; }
   }
@@ -2957,7 +2960,7 @@ function ebaCollText(dict) {
   for (var i = 0; i < list.length; i++) { out.push(list[i].name + "\t" + list[i].st + "\t" + list[i].ts); }
   return out.join("\n");
 }
-function ebaCollMerge(a, b) { return ebaCollText(ebaCollParseInto(ebaCollParseInto({}, a), b)); }
+function ebaCollMerge(a, b, states) { return ebaCollText(ebaCollParseInto(ebaCollParseInto({}, a, states), b, states)); }
 // Gespeicherter Stand dieses Servers als Map "k"+Art -> {name, st, ts}
 function ebaCollLoad() { return ebaCollParseInto({}, GM_getValue(ebaCollKey(), "")); }
 // Status je Art: {Art: "open"|...}; fehlende Arten fehlen auch hier
@@ -3462,9 +3465,10 @@ function importHistoryJSON(text) {
     // WebDAV-Abgleichs setzen - sonst ließen sich die Historien umleiten.
     if (davIsOwnKey(k)) { return; }
     if (k.indexOf("eba_formi_active_") === 0) { return; } // Zustand der Übersicht dieses Geräts
-    if (ebaIsCollKey(k) && typeof v === "string") {
-      // Sammlung: je Art gewinnt der spätere Zeitstempel; unplausible Zeitstempel fliegen raus
-      GM_setValue(k, ebaCollMerge(GM_getValue(k, ""), ebaCollClean(v).text));
+    if ((ebaIsCollKey(k) || ebaIsMarkKey(k)) && typeof v === "string") {
+      // Sammlung (und Markierungs-Zustände): je Eintrag gewinnt der spätere Zeitstempel; unplausible Zeitstempel fliegen raus
+      var cst = ebaCollStates(k);
+      GM_setValue(k, ebaCollMerge(GM_getValue(k, ""), ebaCollClean(v, cst).text, cst));
       merged++;
     } else if (isHistoryKey(k) && typeof v === "string") {
       var mine = GM_getValue(k, "");
@@ -5555,7 +5559,8 @@ function showMaxHabitat() {
 //   (davValidate): HTML statt Daten, fremde Kopfzeile, neueres Schema und
 //   Zeitschlüssel außerhalb des plausiblen Bereichs (siehe ebaTimePlausible()).
 // - Nur Zeitreihen werden abgeglichen (isHistoryKey()). Optionen, Filter,
-//   Notizen und die Zugangsdaten selbst nie.
+//   Notizen und die Zugangsdaten selbst nie. Einzige Ausnahme, nur mit dem
+//   Haken eba_dav_marks: Kolonie-Markierungen und gesuchte Arten (siehe ebaMarkKeys).
 // - Der Merge ist kommutativ und kanonisch (siehe mergeSeries()). Deshalb
 //   erkennt der Byte-Vergleich "nichts zu tun" und die Geräte erreichen einen
 //   Fixpunkt. Der Zähler "PUTs ohne inhaltliche Änderung" macht sichtbar, wenn
@@ -5698,7 +5703,7 @@ function davRequest(method, url, body, headers, cb) {
 
 // Welche Merge-Funktion gehört zu einem Schlüssel? Gleiche Zuordnung wie im Import.
 function davKind(key) {
-  if (ebaIsCollKey(key)) { return "coll"; }
+  if (ebaIsCollKey(key) || ebaIsMarkKey(key)) { return "coll"; }
   if (key.indexOf("eba_rowdel_") === 0) { return "rowdel"; }
   if (key.indexOf("eba_statistic_") === 0) { return "formi"; }
   if (key.indexOf("eba_food_") === 0) { return "food"; }
@@ -5707,8 +5712,8 @@ function davKind(key) {
   return "hist";
 }
 // Sammlung bereinigen: Zeilen mit unplausiblem Zeitstempel fliegen raus (Rückgabe kanonischer Text)
-function ebaCollClean(text) {
-  var d = ebaCollParseInto({}, text), good = {}, dropped = 0;
+function ebaCollClean(text, states) {
+  var d = ebaCollParseInto({}, text, states), good = {}, dropped = 0;
   for (var k in d) {
     if (!Object.prototype.hasOwnProperty.call(d, k)) { continue; }
     if (ebaTimePlausible(d[k].ts)) { good[k] = d[k]; } else { dropped++; }
@@ -5718,7 +5723,7 @@ function ebaCollClean(text) {
 function davMerge(key, a, b) {
   var r;
   switch (davKind(key)) {
-    case "coll": return ebaCollMerge(a, b);
+    case "coll": return ebaCollMerge(a, b, ebaCollStates(key));
     case "rowdel": return ebaRowDelMerge(a, b);
     case "formi": r = mergeFormiHistory(a, b); break;
     case "food": r = mergeFoodHistory(a, b); break;
@@ -5747,7 +5752,7 @@ function davValidate(key, text) {
       res.reason = res.newer ? "Sammlung in neuerem Format - bitte openEBA aktualisieren" : "keine Sammlung (Kopfzeile)";
       return res;
     }
-    var cl = ebaCollClean(text);
+    var cl = ebaCollClean(text, ebaCollStates(key));
     res.ok = true; res.dropped = cl.dropped; res.text = cl.text;
     return res;
   }
@@ -5825,6 +5830,7 @@ function syncMergeOne(key, remoteText) {
   var v = davValidate(key, remoteText);
   res.dropped = v.dropped; res.newer = v.newer;
   if (!v.ok) { res.reason = v.reason; return res; }
+  if (ebaIsMarkKey(key)) { ebaMarkReconcile(key); } // lokale Markierungen erst in den Zustand übernehmen
   var mine = GM_getValue(key, "");
   if (typeof mine !== "string") { res.reason = "lokaler Wert ist kein Text"; return res; }
   if (!davLocalReadable(key, mine)) { res.reason = "lokale Reihe unlesbar, wird nicht angefasst"; return res; }
@@ -5832,6 +5838,7 @@ function syncMergeOne(key, remoteText) {
   var body = davBody(key, merged);
   if (body === null) { res.reason = "verschmolzene Reihe ungültig"; return res; }
   if (merged !== mine) { GM_setValue(key, merged); res.changed = true; }
+  if (ebaIsMarkKey(key)) { ebaMarkApply(key, merged); } // Zustand in die Markierungsdaten der Seite zurückschreiben
   // Neue Tombstones von einem anderen Gerät: lokale Reihen sofort bereinigen
   if (res.changed && davKind(key) === "rowdel") { ebaRowDelApplyAll(); }
   res.ok = true; res.local = merged; res.body = body;
@@ -5852,12 +5859,13 @@ function davSetState(key, etag, len) { GM_setValue(davStateKey(key), JSON.string
 // dort Länge plus Prüfsumme.
 function davSig(key, v) {
   if (typeof v !== "string") { return -1; }
-  if (!ebaIsCollKey(key)) { return v.length; }
+  if (!ebaIsCollKey(key) && !ebaIsMarkKey(key)) { return v.length; }
   var h = 5381;
   for (var i = 0; i < v.length; i++) { h = ((h * 33) ^ v.charCodeAt(i)) >>> 0; }
   return v.length * 4294967296 + h;
 }
 function davDirty(key) {
+  if (ebaIsMarkKey(key)) { ebaMarkReconcile(key); }
   return davSig(key, GM_getValue(key, "")) !== davState(key).len;
 }
 
@@ -5869,6 +5877,100 @@ function davSetBad(key, bad) {
   if (bad) { l.push(key); }
   l.sort();
   GM_setValue(davBadKey(), l.join("\n"));
+}
+
+// ---------------------------------------------------------------------------
+// Markierungen abgleichen (Option "Markierungen mit abgleichen", Ausnahme von
+// "Optionen, Filter und Notizen werden nie abgeglichen")
+//
+// Zwei Listen je Server: die Kolonie-Markierungen (eba_formimark_<srv>, JSON
+// {ID: 1..3}) und die gesuchten Arten (eba_searchwanted_<srv>list, JSON-Liste).
+// Beide behalten ihr Speicherformat. Der Abgleich führt je Eintrag einen Zustand
+// mit Zeitstempel in einem Begleitschlüssel, der zugleich der Dateiname ist:
+//   eba_collection_<srv>formimark   Zustände none | star | excl | check
+//   eba_collection_<srv>wanted      Zustände off | on
+// Format wie die Sammlung ("eba_collection<TAB>1", dann "<Name><TAB><Zustand><TAB><Serverzeit>"),
+// last-write-wins je Eintrag, bei Gleichstand gewinnt die Markierung (none/off sind
+// die kleinsten Namen). Entmarkieren ist ein Eintrag mit Zustand none/off (Tombstone).
+//  - ebaMarkReconcile: Unterschiede zwischen Markierungsdaten und Zustand bekommen
+//    den Zeitstempel "jetzt" (so auch die Migration bestehender Markierungen).
+//  - ebaMarkApply: der verschmolzene Zustand wird in die Markierungsdaten geschrieben.
+// Bewusst NICHT in der Index-Datei und nicht in davKeyValid(): Geräte mit 35.5 oder
+// älter verwerfen unbekannte Index-Zeilen und schrieben den Index ohne sie zurück,
+// die Geräte schaukelten sich hoch. Die Dateinamen sind fest; sie werden direkt
+// abgefragt (404 = noch nicht angelegt), ältere Geräte ignorieren die Dateien.
+// ---------------------------------------------------------------------------
+var EBA_MARK_FORMI = ["none", "star", "excl", "check"];
+var EBA_MARK_WANTED = ["off", "on"];
+function ebaIsMarkKey(k) { return typeof k === "string" && /^eba_collection_(speed_)?(formimark|wanted)$/.test(k); }
+function ebaMarkOn() { return !!GM_getValue("eba_dav_marks", false); }
+function ebaMarkKeys() {
+  if (!ebaMarkOn()) { return []; }
+  return ["eba_collection_" + srvKey() + "formimark", "eba_collection_" + srvKey() + "wanted"];
+}
+function ebaCollStates(key) {
+  if (/formimark$/.test(key)) { return EBA_MARK_FORMI; }
+  if (/wanted$/.test(key)) { return EBA_MARK_WANTED; }
+  return EBA_COLL_STATES;
+}
+function ebaMarkNameOk(n) { return typeof n === "string" && n.length >= 1 && n.length <= 80 && !/[\t\r\n]/.test(n); }
+// Markierte Einträge der Seite als {Name: Zustand}
+function ebaMarkDataGet(key) {
+  var out = {}, st = ebaCollStates(key);
+  if (/formimark$/.test(key)) {
+    var m = ebaFormiMarkLoad();
+    for (var id in m) {
+      if (!Object.prototype.hasOwnProperty.call(m, id) || !ebaMarkNameOk(id)) { continue; }
+      var v = parseInt(m[id], 10);
+      if (v >= 1 && v <= 3) { out[id] = st[v]; }
+    }
+  } else {
+    $.each(ebaSearchWantedLoad(), function(i, n) { if (ebaMarkNameOk(n)) { out[n] = "on"; } });
+  }
+  return out;
+}
+function ebaMarkReconcile(key) {
+  var raw = GM_getValue(key, "");
+  if (typeof raw !== "string") { return; }
+  var states = ebaCollStates(key), d = ebaCollParseInto({}, raw, states), data = ebaMarkDataGet(key);
+  var now = davNow(), changed = false, k;
+  for (var name in data) {
+    if (!Object.prototype.hasOwnProperty.call(data, name)) { continue; }
+    var cur = d["k" + name];
+    if (!cur || cur.st !== data[name]) { d["k" + name] = { name: name, st: data[name], ts: Math.max(now, cur ? cur.ts + 1 : 0) }; changed = true; }
+  }
+  for (k in d) {
+    if (!Object.prototype.hasOwnProperty.call(d, k)) { continue; }
+    var e = d[k];
+    if (e.st !== states[0] && !Object.prototype.hasOwnProperty.call(data, e.name)) {
+      d[k] = { name: e.name, st: states[0], ts: Math.max(now, e.ts + 1) }; changed = true; // lokal entmarkiert
+    }
+  }
+  if (changed) { GM_setValue(key, ebaCollText(d)); }
+}
+function ebaMarkApply(key, text) {
+  var states = ebaCollStates(key), d = ebaCollParseInto({}, text, states), k;
+  if (/formimark$/.test(key)) {
+    var m = ebaFormiMarkLoad(), before = JSON.stringify(m);
+    for (k in d) {
+      if (!Object.prototype.hasOwnProperty.call(d, k)) { continue; }
+      var i = $.inArray(d[k].st, states);
+      if (i > 0) { m[d[k].name] = i; } else { delete m[d[k].name]; }
+    }
+    if (JSON.stringify(m) !== before) {
+      GM_setValue(ebaFormiMarkKey(), JSON.stringify(m));
+      try { ebaFormiMarkPaint(m); } catch (err) {}
+    }
+  } else {
+    var cur = ebaSearchWantedLoad(), want = cur.slice();
+    for (k in d) {
+      if (!Object.prototype.hasOwnProperty.call(d, k)) { continue; }
+      var at = $.inArray(d[k].name, want);
+      if (d[k].st === "on") { if (at < 0) { want.push(d[k].name); } } else if (at >= 0) { want.splice(at, 1); }
+    }
+    want = $.grep(want, function(x, j) { return $.inArray(x, want) === j; }).sort();
+    if (JSON.stringify(want) !== JSON.stringify(cur.slice().sort())) { GM_setValue(ebaSearchWantedKey(), JSON.stringify(want)); }
+  }
 }
 
 // Schlüssel, der als Datei im Ordner liegen darf: Zeitreihe des aktuellen Servers.
@@ -5996,7 +6098,9 @@ function davKeys(withRemote) {
   if (at > 0) { out.splice(at, 1); out.unshift(rd); }
   return out;
 }
-function davAllKeys() { return davKeys(true); }
+// Markierungs-Dateien (Kolonien, gesuchte Arten) stehen nie im Inventar und nie in der Index-Datei
+// (siehe ebaMarkKeys); sie hängen hinter den Zeitreihen an.
+function davAllKeys() { return davKeys(true).concat(ebaMarkKeys()); }
 function davInvKey() { return "eba_dav_inv_" + srvKey(); }
 function davInvList() { return $.grep(("" + GM_getValue(davInvKey(), "")).split("\n"), function(k) { return !!k; }); }
 function davHasState(key) { return GM_getValue(davStateKey(key), "") !== ""; }
@@ -6383,7 +6487,7 @@ function davRun(keysArg, budgetArg, manual, done, progress, pre) {
 // unveränderte im Rundlauf, damit auch Daten der anderen Geräte irgendwann
 // ankommen. info.fresh meldet die Zahl der noch nie abgeglichenen.
 function davAutoKeys(info) {
-  var all = davAllKeys(), dirty = [], fresh = [], idle = [];
+  var all = davKeys(true), dirty = [], fresh = [], idle = [], marks = ebaMarkKeys();
   $.each(all, function(i, k) { (!davHasState(k) ? fresh : (davDirty(k) ? dirty : idle)).push(k); });
   if (info) { info.fresh = fresh.length; }
   dirty = dirty.concat(fresh);
@@ -6394,7 +6498,8 @@ function davAutoKeys(info) {
     for (var j = 0; j < n; j++) { dirty.push(idle[(rr + j) % idle.length]); }
     GM_setValue(rrKey, (rr + n) % idle.length);
   }
-  return dirty;
+  // Markierungen sind winzig und stehen in jedem Lauf vorn (unverändert kostet das je einen 304).
+  return marks.concat(dirty);
 }
 
 // Ein Lauf mit Server-Inventar. manual: alle Reihen, ohne Budget. Sonst das
@@ -6404,7 +6509,7 @@ function davStart(manual, done, progress) {
   var info = { fresh: 0 };
   davRun(function() { return manual ? davAllKeys() : davAutoKeys(info); },
     function(keys, stats) {
-      return manual ? Infinity : stats.requests + EBA_DAV_AUTO_BUDGET + (info.fresh ? EBA_DAV_NEW_BUDGET : 0);
+      return manual ? Infinity : stats.requests + EBA_DAV_AUTO_BUDGET + 2 * ebaMarkKeys().length + (info.fresh ? EBA_DAV_NEW_BUDGET : 0);
     },
     manual, done, progress,
     function(stats, next) { if (davInvDue(manual)) { davInventory(manual, stats, next); } else { next(null); } });
@@ -6579,6 +6684,7 @@ function davConfigHTML() {
   h += "Benutzer bzw. Freigabe-Token<br><input type='text' id='eba_dav_user' style='width:45%' autocomplete='off'><br>";
   h += "Passwort bzw. Freigabe-Passwort<br><input type='password' id='eba_dav_pass' style='width:45%' autocomplete='new-password'><br>";
   h += "<label><input type='checkbox' id='eba_dav_food'>Futter-Snapshots mit abgleichen (größter Anteil der Daten)</label>";
+  h += "<label><input type='checkbox' id='eba_dav_marks'>Markierungen (Kolonien und gesuchte Arten) mit abgleichen</label>";
   h += "<div><button id='eba_dav_test' type='button'>Verbindung testen</button> ";
   h += "<button id='eba_dav_sync' type='button'>Jetzt abgleichen</button> ";
   h += "<button id='eba_dav_restore' type='button'>Vergessene Reihen wieder zulassen</button> ";
@@ -6614,6 +6720,9 @@ function davConfigBind() {
   });
   $("#eba_dav_food").prop("checked", GM_getValue("eba_dav_food", true)).on("change", function() {
     GM_setValue("eba_dav_food", $(this).prop("checked"));
+  });
+  $("#eba_dav_marks").prop("checked", GM_getValue("eba_dav_marks", false)).on("change", function() {
+    GM_setValue("eba_dav_marks", $(this).prop("checked"));
   });
   showStatus();
   // Ein noch nicht per change gespeichertes Feld vor jeder Aktion übernehmen
