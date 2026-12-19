@@ -8,7 +8,7 @@
 // @include        https://*.eatenbyants.de/*
 // @exclude        http://forum.eatenbyants.de/*
 // @exclude        https://forum.eatenbyants.de/*
-// @version        35.8
+// @version        35.9
 // @require        http://ajax.googleapis.com/ajax/libs/jquery/1/jquery.min.js
 // @grant          GM_getValue
 // @grant          GM_setValue
@@ -18,7 +18,7 @@
 // ==/UserScript==
 
 // Fallback für die angezeigte Skriptversion, falls GM_info fehlt (bei Versionserhöhung mit @version angleichen).
-const EBA_VERSION_FALLBACK = "35.8";
+const EBA_VERSION_FALLBACK = "35.9";
 function ebaScriptVersion() {
   try { if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) { return String(GM_info.script.version); } } catch (e) { /* ignorieren */ }
   return EBA_VERSION_FALLBACK;
@@ -105,7 +105,7 @@ const configItems = {
   "eba_enable_search_wanted"                 : [ebaSearchWanted, "Gesuchte Ameisenarten in den Suchergebnissen hervorheben", "Im Ergebnis der Ameisensuche unter <i>draussen.php?cat=3</i> wird der Artname der unten gew&auml;hlten Arten fett auf dunklem Hintergrund markiert, die Zeile bleibt sonst unver&auml;ndert. Gilt auch f&uuml;r die &auml;lteren gespeicherten Ergebnisse (Option <i>Alle gespeicherten Ergebnisse ... anzeigen</i>); die Futtertiersuche ist nicht betroffen. Die Auswahl der Arten steht direkt unter dieser Option (einklappbar) und gilt je Server getrennt (Normal-/Speedserver). Mit dem Haken <i>Markierungen mit abgleichen</i> im WebDAV-Abschnitt wird die Auswahl zwischen Ger&auml;ten abgeglichen. Es werden keine zus&auml;tzlichen Abrufe an den Spielserver gemacht."],
   "eba_enable_formi_mark"                    : [ebaFormiMark, "Kolonien im Ameisenzimmer markieren", "Rechts neben dem Artnamen jeder Kolonie (Formicarien-&Uuml;bersicht und Einzelansicht) erscheint ein kleines Symbol. Ein Klick wechselt reihum: leer, Stern (Name gelb hinterlegt), Ausrufezeichen (Name rot hinterlegt), Haken (Name grau ged&auml;mpft). Die Markierung wird je Server lokal gespeichert, in Export/Import mitgenommen und, wenn im WebDAV-Abschnitt <i>Markierungen mit abgleichen</i> gesetzt ist, zwischen Ger&auml;ten abgeglichen (je Eintrag z&auml;hlt die j&uuml;ngere &Auml;nderung, auch das Entmarkieren). Beim Vergessen einer Kolonie wird ihre Markierung gel&ouml;scht, beim Kolonie-Umzug geht sie auf die gr&ouml;&szlig;ere ID &uuml;ber."],
   "eba_enable_growth_percent"                : [showGrowthPercent, "Auswachszustand der Kolonien in Prozent anzeigen", "Hinter den Punkten (bei aktivierter maximaler Punktzahl dahinter) steht in Klammern der Auswachszustand, z.B. <i>4998 / 5000 +37 (99,9 %)</i> (ohne maximale Punktzahl <i>4998 +37 (99,9 %)</i>; der Zuwachs im letzten Tick kommt aus der Formicarien-Statistik) in Formicarien-&Uuml;bersicht und Einzelansicht: Arbeiterinnen geteilt durch die maximalen Arbeiterinnen der Art (bei polygynen Arten mit dem Zuwachs je K&ouml;nigin laut Polygynierechner wie bei der maximalen Punktzahl, bei unbekanntem Zuwachs ein <i>?</i>). Die Prozentzahl wird abgeschnitten, nicht gerundet. Die Farbe zeigt die Wachstumsphase: unter 24 % Anlaufphase (blau), 24&ndash;94 % Hauptwachstumsphase (gr&uuml;n), ab 94 % Endphase (gelb), 100 % ausgewachsen (hell, fett). Ist das Nest zu mehr als 75 % belegt, erscheint ein oranges <i>&#9888;</i>, denn das bremst das Wachstum (in der Einzelansicht mit der Belegung des Spiels, in der &Uuml;bersicht nur, wenn schon die Arbeiterinnen allein dar&uuml;ber liegen). Der Tooltip zeigt Phase, ob Nest oder Formicarium zuerst voll ist (z.B. <i>Nest voll bei ca. 5.000 Arbeiterinnen</i>) und die Belegung. Der Platzbedarf der Brut ist nicht eingerechnet."],
-  "eba_enable_max_habitat"                   : [showMaxHabitat, "Formicarium-Einzelansicht: h&ouml;chstens ben&ouml;tigtes Formicarium bzw. Nest anzeigen", "In der Formicarium-Detailansicht unter &bdquo;Formicarium wechseln&ldquo; und &bdquo;Nest wechseln&ldquo; anzeigen, welches Formicarium bzw. Nest die Art h&ouml;chstens braucht (Platzbedarf &times; maximale Arbeiterinnen, beim Nest mit gesch&auml;tzter Brut: die kleinste Behausung, die die ausgewachsene Kolonie bei h&ouml;chstens 75 % Belegung h&auml;lt; bei polygynen Arten wird die aktuelle K&ouml;niginnenzahl eingerechnet). Dahinter steht ein Symbol: <i>&uarr;</i> = dein Formicarium/Nest ist kleiner als n&ouml;tig, <i>&#9888;</i> = gr&ouml;&szlig;er als n&ouml;tig (belegt unn&ouml;tig Regalpl&auml;tze), <i>?</i> = bei mehreren K&ouml;niginnen h&auml;ngt der Bedarf von ihrer Zahl ab; passt es genau, steht kein Symbol. Der Tooltip <i>Rechnung</i> zeigt die Rechnung."],
+  "eba_enable_max_habitat"                   : [showMaxHabitat, "Formicarium-Einzelansicht: h&ouml;chstens ben&ouml;tigtes Formicarium bzw. Nest anzeigen", "In der Formicarium-Detailansicht unter &bdquo;Formicarium wechseln&ldquo; und &bdquo;Nest wechseln&ldquo; anzeigen, welches Formicarium bzw. Nest die Art h&ouml;chstens braucht (Platzbedarf &times; maximale Arbeiterinnen, beim Nest mit gesch&auml;tzter Brut: die kleinste Behausung, die bei 98&nbsp;% der H&ouml;chstzahl an Arbeiterinnen h&ouml;chstens 100&nbsp;% belegt ist (&uuml;ber 75&nbsp;% nur als Hinweis); bei polygynen Arten wird die aktuelle K&ouml;niginnenzahl eingerechnet). Dahinter steht ein Symbol: <i>&uarr;</i> = dein Formicarium/Nest ist kleiner als empfohlen, <i>75&nbsp;%</i> = passt, ist aber bei 98&nbsp;% der H&ouml;chstzahl &uuml;ber 75&nbsp;% belegt, <i>&#9888;</i> = gr&ouml;&szlig;er als n&ouml;tig (belegt unn&ouml;tig Regalpl&auml;tze), <i>?</i> = bei mehreren K&ouml;niginnen h&auml;ngt der Bedarf von ihrer Zahl ab; passt es genau, steht kein Symbol. Der Tooltip <i>Rechnung</i> zeigt die Rechnung."],
   "eba_enable_history_charts"                : [enableHistoryCharts, "Verlaufsgrafiken f&uuml;r Geld, Punkte und Formicarien", "Beim &Uuml;berfahren von <i>Geld</i> und <i>Punkte</i> in der Kopfzeile erscheint eine kleine Kurve aus den gespeicherten Werten. Ein Klick darauf &ouml;ffnet unter <i>Statistik</i> die Seite <i>openEBA-Verlauf</i> mit gro&szlig;en Diagrammen (Geld, Punkte, Tickl&auml;nge, je Formicarium Arbeiterinnen, Punkte, Brut und Hunger). Die Kurven brauchen die Optionen <i>Geld, Punkte und Tickl&auml;nge historisieren</i> bzw. <i>Formicarien-Statistik</i>."],
   "eba_enable_overview_escape_bar"           : [ebaNoop, "Ausbruchschutz in der &Uuml;bersicht mit Prozentbalken", "Zeigt in der Zeile <i>Ausbruchschutz</i> zus&auml;tzlich einen Prozentbalken vor dem Text. Wirkt nur, wenn die Option <i>Ausbruchschutz in der Formicarien-&Uuml;bersicht anzeigen</i> aktiv ist; ohne diese Option erscheint nur der Text (z.B. <i>97,4 % PTFE</i>)."],
   "eba_enable_overview_escape"               : [showOverviewEscape, "Ausbruchschutz in der Formicarien-&Uuml;bersicht anzeigen", "Unter dem Hunger (Proteine) bzw. dem Pilzstatus jeder Kolonie erscheint eine Zeile <i>Ausbruchschutz</i> mit Balken, Prozentwert (z.B. <i>97,4 %</i>; die Art, z.B. PTFE, steht im Tooltip). Das Spiel zeigt ihn in der &Uuml;bersicht nicht; der Wert stammt aus der zuletzt festgehaltenen Futter-Historie (daf&uuml;r muss die Option <i>Futterbestand und Ausbruchschutz pro Tick festhalten</i> aktiv sein). Stammt der Wert nicht aus dem aktuellen Tick, erscheint er blasser und kursiv, der Tooltip nennt den Zeitpunkt; solange ein Abruf aussteht, erscheint dahinter ein &#9203;. Sobald der Hintergrundabruf den neuen Wert geholt hat, wird die Zeile automatisch normal dargestellt. Den Prozentbalken schaltet die separate Option <i>mit Prozentbalken</i> zu. Unter 20 % orange, unter 10 % rot."],
@@ -5374,7 +5374,7 @@ function ebaGrowthPhase(percent) {
 }
 
 // Nest über 75 % Belegung bremst das Wachstum (Spielhilfe, Polygynierechner).
-// Ob auch ein volles Formicarium bremst, ist nicht belegt; die Regel "höchstens nötig" hält es vorsichtshalber ebenfalls unter 75 %.
+// Ob auch ein volles Formicarium bremst, ist nicht belegt; der Hinweis "über 75 %" im Tooltip gilt vorsichtshalber für beide.
 var EBA_NEST_BRAKE = 75;
 
 function ebaGrowthTip(g, kind, workers, nestLabel, nestName, formiName, srv, space) {
@@ -5538,27 +5538,35 @@ function showMaxHabitat() {
         }
         if (isNest && r.excel) { extra += " (empfohlen: " + r.excel + ")"; }
         var cap = ebaHousingCap(cur, formiFirst), capTarget = ebaHousingCap(target, formiFirst);
-        var lim = EBA_NEST_BRAKE / 100;
-        var occ = (cap != null && cap > 0) ? need / cap * 100 : null; // Belegung bei voller Kolonie in %
+        var occ = (cap != null && cap > 0) ? EBA_HAB_AT * need / cap * 100 : null; // Belegung bei 98 % der Höchstzahl in %
         var what = isNest ? g.nestWord : "Formicarium";
+        var per = isNest ? g.perNest : g.perForm;
+        var w75cur = (cap != null && per > 0) ? Math.floor(cap * EBA_NEST_BRAKE / 100 / per + 1e-9) : null; // ab so vielen Arbeiterinnen über 75 %
+        var hint75 = " Über 75 % Belegung ab ca. " + ebaFmtInt(w75cur) + " Arbeiterinnen: laut Spiel wächst die Kolonie dann langsamer.";
         var sym = null; // {ch, color, tip}
         if (isNest && g.alt && /haselnuss/i.test(cur)) { sym = null; }
         else if (multi) {
           sym = { ch: "?", color: "#999", tip: "Bei mehreren K\u00F6niginnen h\u00E4ngt der Bedarf von ihrer Zahl ab. Vermutlich n\u00F6tig: " + name + " (gerechnet mit " + ebaFmtInt(Math.round(r.ants)) + " max. Arbeiterinnen" + (r.note ? r.note : " bei " + r.q + " K\u00F6niginnen") + ")." };
-        } else if (cap != null && capTarget != null && cap < capTarget && need > cap * lim + 1e-9) {
-          sym = { ch: "\u2191", color: "#6ab0f3", tip: "Dein " + what + " (" + cur + ") w\u00E4re bei voller Kolonie zu " + ebaFmtPct(occ) + " % belegt"
-            + (occ > 100 ? " und reicht dann nicht mehr" : " (\u00FCber 75 % bremst das Wachstum)") + ". Ein Upgrade auf " + target + " wird empfohlen." };
+        } else if (cap != null && capTarget != null && cap < capTarget) {
+          var why = occ > 100 ? " und reicht dann nicht mehr"
+            : (isNest ? (g.lifted ? " (das gr\u00F6\u00DFere Formicarium braucht ein passendes Nest)" : "") : (g.pulled ? " (das gr\u00F6\u00DFere Nest braucht ein passendes Formicarium)" : ""));
+          sym = { ch: "\u2191", color: "#6ab0f3", tip: "Dein " + what + " (" + cur + ") w\u00E4re bei 98 % der H\u00F6chstzahl zu " + ebaFmtPct(occ) + " % belegt" + why + ". Ein Upgrade auf " + target + " wird empfohlen." };
         } else if (cap != null && capTarget != null && cap > capTarget) {
-          sym = { ch: "\u26A0", color: "#f2c230", tip: "Dein " + what + " (" + cur + ") ist gr\u00F6\u00DFer als n\u00F6tig (bei voller Kolonie zu " + ebaFmtPct(occ) + " % belegt)" + (formiFirst ? " und belegt unn\u00F6tig Regalpl\u00E4tze." : ".") };
+          sym = { ch: "\u26A0", color: "#f2c230", tip: "Dein " + what + " (" + cur + ") ist gr\u00F6\u00DFer als n\u00F6tig (bei 98 % der H\u00F6chstzahl zu " + ebaFmtPct(occ) + " % belegt)" + (!isNest ? " und belegt unn\u00F6tig Regalpl\u00E4tze." : ".") };
+        } else if (cap != null && occ > EBA_NEST_BRAKE) {
+          sym = { ch: "75 %", color: "#999", tip: "Dein " + what + " (" + cur + ") passt, ist bei 98 % der H\u00F6chstzahl aber zu " + ebaFmtPct(occ) + " % belegt." + hint75 };
         }
         var reachTxt = isNest ? g.nestReach : g.formReach;
         var tip = what + " " + name + ": " + g.calc + "."
           + (r.poly ? " Polygyn: gerechnet mit " + ebaFmtInt(Math.round(r.ants)) + " max. Arbeiterinnen" + (r.note ? r.note : " bei " + r.q + " K\u00F6niginnen") + "." : "")
-          + (cap != null ? " Aktuell: " + cur + " (Kapazit\u00E4t " + ebaFmtInt(cap) + ", Bedarf " + ebaFmtInt(Math.round(need)) + (isNest ? " mit Brut" : "") + ", bei voller Kolonie " + ebaFmtPct(occ) + " % belegt)." : "")
+          + (cap != null ? " Aktuell: " + cur + " (Kapazit\u00E4t " + ebaFmtInt(cap) + ", Bedarf " + ebaFmtInt(Math.round(need)) + (isNest ? " mit Brut" : "") + ", bei 98 % der H\u00F6chstzahl " + ebaFmtPct(occ) + " % belegt)." : "")
           + (reachTxt ? " N\u00E4chstkleinere Stufe: " + reachTxt + "." : "")
+          + (isNest && g.formNest && g.prevNest ? " Als Nestbecken w\u00E4re " + g.prevNest.name + " bei ca. " + ebaFmtInt(g.prevNest.w100) + " Arbeiterinnen (" + g.prevNest.pctMax + " % der H\u00F6chstzahl) voll." : "")
+          + (isNest && g.formNest ? " Das Nestbecken belegt keine Regalpl\u00E4tze." : "")
+          + ((isNest ? g.nestOcc : g.formOcc) > EBA_NEST_BRAKE ? " Hinweis: " + what + " " + name + " ist ab ca. " + ebaFmtInt(isNest ? g.nestW75 : g.formW75) + " Arbeiterinnen \u00FCber 75 % belegt, laut Spiel wächst die Kolonie dann langsamer." : "")
           + (isNest ? " Brut ca. " + ebaFmtInt(Math.round(g.brut * 100)) + " % der Arbeiterinnen eingerechnet (aus Messungen gesch\u00E4tzt)." : " Brut nicht eingerechnet (zählt im Formicarium nicht).");
         var el = $("<div class='eba_maxhab' style='font-size:0.8em;opacity:0.8;margin-top:0.3em'></div>").append($("<span></span>").text("h\u00F6chstens n\u00F6tig: " + name + extra + (r.note || "")));
-        if (sym) { el.append(" ", $("<span class='eba_maxhab_sym' style='font-weight:bold'></span>").css("color", sym.color).append(ebaTip(sym.ch, sym.tip).css("color", sym.color))); }
+        if (sym) { el.append(" ", $("<span class='eba_maxhab_sym' style='font-weight:bold'></span>").css("color", sym.color).append(ebaTip(sym.ch, sym.tip).css("color", sym.color))); if (sym.ch === "75 %") { el.find(".eba_maxhab_sym").css({"font-weight": "normal", "font-size": "0.9em"}); } }
         el.append(" ", ebaTip("Rechnung", tip));
         form.after(el);
       });
@@ -7850,8 +7858,7 @@ function ebaShAntCard(r, maxP) {
   var platz = "&ndash;", nestImg = "";
   if (n === "Temnothorax nylanderi") { nestImg = " <img class='sh-mini' src='/img/items/item_haselnuss.jpg' data-gal='1' alt=''>"; }
   if (rg) {
-    platz = rg.formNest ? ebaShN(rg.shelf - rg.nestShelf, 1) + " + " + ebaShN(rg.nestShelf, 1) + " (Nestbecken) Regalpl&auml;tze"
-      : ebaShN(rg.shelf, 1) + (rg.shelf === 1 ? " Regalplatz" : " Regalpl&auml;tze");
+    platz = ebaShN(rg.shelf, 1) + (rg.shelf === 1 ? " Regalplatz" : " Regalpl&auml;tze") + (rg.formNest ? " (Nestbecken: 0)" : "");
     platz = "<b>" + platz + "</b>" + (rg.dev.length ? " <sup>&Dagger;</sup>" : "");
   }
   var tags = "<span class='sh-tag c" + r.cat + "'>" + ebaShCatNames[r.cat] + "</span>"
@@ -7946,14 +7953,14 @@ function ebaShAntsTab() {
 // ---- Reiter: Vergleich (alle Arten; Shopameisen mit Verkaufsrechnung) -------
 
 // Regalplätze je Art (alle Arten). Regeln (im Spiel geprüft): Platzbedarf = Platzbedarf je Arbeiterin x max. Arbeiterinnen
-// (antmax.n bzw. antmax.f). Seit 35.8: kleinstes Nest bzw. Formicarium, das die ausgewachsene Kolonie bei höchstens 75 % Belegung
-// hält (darüber bremst das Spiel das Wachstum). Das Nest rechnet die Brut mit (ebaBrutRate, aus Messungen geschätzt), das
+// (antmax.n bzw. antmax.f). Seit 35.9: kleinstes Nest bzw. Formicarium, das bei 98 % der Höchstzahl an Arbeiterinnen höchstens 100 %
+// belegt ist (75 % nur noch als Hinweis, siehe ebaShRegal). Das Nest rechnet die Brut mit (ebaBrutRate, aus Messungen geschätzt), das
 // Formicarium nicht (Kapazitäten: nestCapacity/formiCapacity; Stufenwahl ebaShPickStep). Ein normales Nest steht IM Formicarium: Das Formicarium hat mindestens die Klasse
 // des Nests (Reagenzglas/Mini Arena, kleines Nest/kleines Formi, mittleres Nest/mittleres Formi, großes Nest/großes Formi,
 // mittleres Ytong/mittlere Anlage, großes Ytong/große Anlage, riesiges Ytong/riesige Anlage), sonst zieht es nach (z.B. Lasius flavus).
 // Normale Nester belegen keine Regalplätze, Formicarien ihre eigenen (riesige Anlage: 0, Absicht: braucht eigenen Platz in der Wohnung).
 // Nestbecken (Excel: min. Nest ist ein Formicarium; Acromyrmex spec., A. versicolor, Polyrhachis dives): Das Nest ist ein eigenes
-// Formicarium NEBEN dem Formicarium, seine Größe ist unabhängig davon (kein Nachziehen); Regalplätze = Regal(Formi) + Regal(Nestbecken).
+// Formicarium NEBEN dem Formicarium, seine Größe ist unabhängig davon (kein Nachziehen); es belegt 0 Regalplätze, Regalplätze = nur Formicarium.
 // Temnothorax nylanderi: Normalfall (im Reagenzglas gefunden) kleines Nest + kleines Formi; selten in einer Haselnuss gefunden:
 // Haselnuss in Mini Arena (0,5), dann als Variante (.alt) mitgeführt. Das Excel (Blatt Ameisen: min. Nest / min. Formi von Hand
 // eingetragen, Blatt Shopameisen: Regalplätze) wird nur verglichen; Abweichungen stehen in .dev (‡ + Erklärung im Tooltip).
@@ -7973,94 +7980,107 @@ function ebaShNestIdx(nm) {
   for (var i = 0; i < ebaShNestSteps.length; i++) { if (ebaShNestSteps[i][1] === k) { return i; } }
   return -1;
 }
-// Kleinste Stufe, deren Kapazität den Bedarf bei höchstens 75 % Belegung hält (darüber bremst das Wachstum). Gibt es keine, die
-// kleinste Stufe unter 100 % (brake = true: bremst auch in der größten passenden Stufe). Nichts passt -> idx -1.
+// Auswahlregel seit 35.9 (Entscheidung Chris, Spielwissen vor Messwerten): Maßgeblich ist die Belegung bei 98 % der Höchstzahl an
+// Arbeiterinnen (Abgabezeitpunkt). Gewählt wird die kleinste Stufe, die dann höchstens 100 % belegt ist. 75 % ist keine harte
+// Grenze mehr, sondern nur ein Hinweis im Tooltip (laut Spiel wächst die Kolonie über 75 % Belegung langsamer).
+var EBA_HAB_AT = 0.98;
+// Kleinste Stufe, deren Kapazität den Bedarf bei EBA_HAB_AT der Höchstzahl hält (Belegung <= 100 %). Nichts passt -> -1.
 function ebaShPickStep(capOf, count, need) {
-  var lim = EBA_NEST_BRAKE / 100, i, ok = -1, full = -1;
-  for (i = count - 1; i >= 0; i--) {
-    var c = capOf(i);
-    if (c >= need - 1e-9) { full = i; }
-    if (c * lim >= need - 1e-9) { ok = i; }
-  }
-  return ok >= 0 ? { idx: ok, brake: false } : { idx: full, brake: full >= 0 };
+  for (var i = 0; i < count; i++) { if (capOf(i) >= need * EBA_HAB_AT - 1e-9) { return i; } }
+  return -1;
 }
 // Bis zu wie vielen Arbeiterinnen eine Behausung der Kapazität cap reicht (75 % bzw. 100 % Belegung), bei need je max. Arbeiterinnen m.a
 function ebaShReach(cap, need, a) {
   if (!(need > 0)) { return null; }
   return { w75: Math.floor(cap * EBA_NEST_BRAKE / 100 * a / need + 1e-9), w100: Math.floor(cap * a / need + 1e-9) };
 }
-// Regel "höchstens nötig" (seit 35.8): die kleinste Behausung, die die ausgewachsene Kolonie bei höchstens 75 % Belegung hält.
-// Nest mit Brut (m.n * (1 + br), br = ebaBrutRate), Formicarium ohne Brut. Zeile "höchstens nötig" siehe showMaxHabitat().
+// Regel "höchstens nötig" (seit 35.9): je Behausung die kleinste Stufe, die bei 98 % der Höchstzahl an Arbeiterinnen höchstens 100 %
+// belegt ist (ebaShPickStep). Nest mit Brut (m.n * (1 + br), br = ebaBrutRate), Formicarium ohne Brut. Ein normales Nest braucht ein
+// Formicarium seiner Klasse; zusätzlich wird ein Nest auf die Klasse eines größeren Formicariums angehoben (Chris: "passen sie in die
+// mittlere Anlage? Wenn nicht, dann großes Ytong und große Anlage", z.B. Crematogaster scutellaris), damit beide zusammenpassen.
+// Ein Nestbecken belegt keine Regalplätze und ist vom Formicarium unabhängig. Zeile "höchstens nötig" siehe showMaxHabitat().
 function ebaShRegal(name, fac) {
   var m = antmax[name], a = ebaShAnts[name];
   if (!m || !a || m.n == null || m.f == null) { return null; }
   var br = ebaBrutRate(m);
   // fac: Vielfaches der Koloniegröße (polygyne Arten mit mehreren Königinnen), Platzbedarf wächst linear mit den Arbeiterinnen
   if (fac && fac !== 1) { m = { n: m.n * fac, f: m.f * fac, a: m.a * fac }; }
-  var i, ni = -1, fi = -1, bi = -1, dev = [], nestWork = m.n, nestAll = m.n * (1 + br), brake = false, prevNest = null, prevForm = null;
+  var ni = -1, fi = -1, bi = -1, dev = [], nestWork = m.n, nestAll = m.n * (1 + br), prevNest = null, prevForm = null;
   var xf = ebaShFormiIdx(a[0]), xnF = ebaShFormiIdx(a[1]), xn = ebaShNestIdx(a[1]);
-  var becken = xnF >= 0; // Excel: als min. Nest steht ein Formicarium = Nestbecken (eigenes Formicarium neben dem Formicarium)
+  var becken = xnF >= 0; // Excel: als min. Nest steht ein Formicarium = Nestbecken (eigenes Formicarium, 0 Regalplätze)
   var formiCapAt = function(k) { return formiCapacity[ebaShFormiSteps[k][0].toLowerCase()]; };
   var nestCapAt = function(k) { return nestCapacity[ebaShNestSteps[k][1]]; };
-  var pf = ebaShPickStep(formiCapAt, ebaShFormiSteps.length, m.f); fi = pf.idx; brake = brake || pf.brake;
-  var fiNeed = fi; // Klasse nach Bedarf, vor dem Nachziehen auf die Nestklasse
-  if (becken) { var pb = ebaShPickStep(formiCapAt, ebaShFormiSteps.length, nestAll); bi = pb.idx; brake = brake || pb.brake; }
-  else { var pn = ebaShPickStep(nestCapAt, ebaShNestSteps.length, nestAll); ni = pn.idx; brake = brake || pn.brake; }
+  fi = ebaShPickStep(formiCapAt, ebaShFormiSteps.length, m.f);
+  var fiNeed = fi; // Klasse nach Bedarf, vor dem Nachziehen
+  if (becken) { bi = ebaShPickStep(formiCapAt, ebaShFormiSteps.length, nestAll); }
+  else { ni = ebaShPickStep(nestCapAt, ebaShNestSteps.length, nestAll); }
   if (fi < 0 || (becken ? bi < 0 : ni < 0)) { return null; }
-  var pulled = false;
-  if (!becken) { var pair = ebaShFormiIdx(ebaShNestSteps[ni][2]); pulled = pair > fi; if (pulled) { fi = pair; } }
+  var pulled = false, lifted = false, niNeed = ni;
+  if (!becken) {
+    // Nest und Formicarium derselben Klasse: Stufen von ebaShNestSteps und ebaShFormiSteps laufen paarweise gleich
+    var pair = ebaShFormiIdx(ebaShNestSteps[ni][2]);
+    if (pair > fi) { pulled = true; fi = pair; }
+    else if (fi > pair) { lifted = true; ni = fi; }
+  }
   var nest = becken ? ebaShFormiSteps[bi][0] : ebaShNestSteps[ni][0], form = ebaShFormiSteps[fi][0];
-  var nestShelf = becken ? ebaShFormiSteps[bi][1] : 0, shelf = ebaShFormiSteps[fi][1] + nestShelf;
-  var nestCap = becken ? formiCapAt(bi) : nestCapAt(ni), formCap = formiCapAt(fiNeed);
-  // Nächstkleinere Stufe: bis zu wie vielen Arbeiterinnen sie reicht
+  var nestShelf = 0, shelf = ebaShFormiSteps[fi][1]; // Nestbecken und Nester belegen keine Regalplätze
+  var nestCap = becken ? formiCapAt(bi) : nestCapAt(ni), formCap = formiCapAt(fi);
   var nk = becken ? bi : ni;
   if (nk > 0) {
     var pc = becken ? formiCapAt(nk - 1) : nestCapAt(nk - 1), r = ebaShReach(pc, nestAll, m.a);
-    prevNest = { name: becken ? ebaShFormiSteps[nk - 1][0] : ebaShNestSteps[nk - 1][0], w75: r.w75, w100: r.w100 };
+    prevNest = { name: becken ? ebaShFormiSteps[nk - 1][0] : ebaShNestSteps[nk - 1][0], w75: r.w75, w100: r.w100, pctMax: Math.round(r.w100 / m.a * 100) };
   }
-  if (fiNeed > 0) {
-    var rf = ebaShReach(formiCapAt(fiNeed - 1), m.f, m.a);
-    prevForm = { name: ebaShFormiSteps[fiNeed - 1][0], w75: rf.w75, w100: rf.w100 };
+  if (fi > 0) {
+    var rf = ebaShReach(formiCapAt(fi - 1), m.f, m.a);
+    prevForm = { name: ebaShFormiSteps[fi - 1][0], w75: rf.w75, w100: rf.w100, pctMax: Math.round(rf.w100 / m.a * 100) };
   }
+  // 75-%-Hinweis: ab wie vielen Arbeiterinnen die gewählte Behausung über 75 % belegt ist; occ = Belegung bei 98 % der Höchstzahl
+  var perN = nestAll / m.a, perF = m.f / m.a;
+  var nestW75 = Math.floor(nestCap * EBA_NEST_BRAKE / 100 / perN + 1e-9), formW75 = Math.floor(formCap * EBA_NEST_BRAKE / 100 / perF + 1e-9);
+  var nestOcc = EBA_HAB_AT * nestAll / nestCap * 100, formOcc = EBA_HAB_AT * m.f / formCap * 100;
   var alt = null, s = ebaShShop[name];
-  // Haselnuss-Variante (Excel nennt sie als min. Nest): selten gefunden; das Formicarium folgt derselben Regel
+  // Haselnuss-Variante (Excel nennt sie als min. Nest): wächst in der Mini Arena aus, weil die Haselnuss mehr Platz bietet als das
+  // Reagenzglas, aber in die Arena passt; selten gefunden, das Formicarium folgt derselben Regel
   if (!becken && a[1] === "Haselnuss" && xf >= 0) {
-    var pa = ebaShPickStep(formiCapAt, ebaShFormiSteps.length, m.f), ai = pa.idx >= 0 ? pa.idx : xf;
+    var pa = ebaShPickStep(formiCapAt, ebaShFormiSteps.length, m.f), ai = pa >= 0 ? pa : xf;
     alt = { nest: "Haselnuss", form: ebaShFormiSteps[ai][0], shelf: ebaShFormiSteps[ai][1] };
     dev.push("Excel nennt nur die Haselnuss-Variante (" + ebaShFormiSteps[xf][0] + ", " + ebaShN(ebaShFormiSteps[xf][1], 1) + " Regalplätze); der Normalfall (im Reagenzglas gefunden) braucht " + nest + " + " + form
-      + (ai !== xf ? "; auch bei der Haselnuss wäre nach der 75-%-Regel " + alt.form + " nötig statt " + ebaShFormiSteps[xf][0] : ""));
+      + (ai !== xf ? "; auch bei der Haselnuss wäre nach der Rechnung " + alt.form + " nötig statt " + ebaShFormiSteps[xf][0] : ""));
   } else {
     if (becken ? xnF !== bi : xn !== ni) {
       var exNest = becken ? ebaShFormiSteps[xnF][0] : (xn >= 0 ? ebaShNestSteps[xn][0] : a[1]);
-      var t = "Nest: Rechnung " + nest + " (Bedarf mit Brut " + ebaShN(nestAll, 2) + " = " + ebaShN(100 * nestAll / nestCap, 0) + " % der Kapazität), Excel " + exNest;
-      if (!becken && xn > ni) { t += " – das kleinere Nest reicht, ab 75 % Belegung bremst es aber das Wachstum (bei 100 % am Ende stark); die Spielhilfe empfiehlt hier das größere Nest"; }
-      dev.push(t);
+      dev.push("Nest: Rechnung " + nest + " (Bedarf mit Brut " + ebaShN(nestAll, 2) + " = " + ebaShN(nestOcc, 0) + " % der Kapazität bei 98 % der Höchstzahl), Excel " + exNest);
     }
     if (xf >= 0 && xf !== fi) { dev.push("Formicarium: Rechnung " + form + ", Excel " + ebaShFormiSteps[xf][0]); }
   }
   if (s && s[1] != null && s[1] !== shelf) {
     dev.push("Regalplätze: Spielhilfe-Blatt Shopameisen " + ebaShN(s[1], 1) + ", Rechnung " + ebaShN(shelf, 1)
-      + (becken ? " (das Blatt zählt nur ein Formicarium; das Nestbecken ist ein eigenes Formicarium und belegt zusätzlich Regalplätze)" : ""));
+      + (becken ? " (das Nestbecken belegt keine Regalplätze)" : ""));
   }
   var rn = nestWork / m.a, rfm = m.f / m.a, fm = function(x) { return ebaShN(x, 4); };
   var reach = function(p) { return p ? p.name + " reicht bis " + ebaShN(p.w75) + " Arbeiterinnen (75 %) bzw. " + ebaShN(p.w100) + " (100 %)" : ""; };
   return { nest: nest, form: form, formNest: becken, nestWord: becken ? "Nestbecken" : "Nest", nestShelf: nestShelf, shelf: shelf, alt: alt,
-           dev: dev, pulled: pulled, nestNeed: nestAll, nestWork: nestWork, formNeed: m.f, brut: br, brake: brake,
-           nestCap: nestCap, formCap: formCap, prevNest: prevNest, prevForm: prevForm,
+           dev: dev, pulled: pulled, lifted: lifted, nestNeed: nestAll, nestWork: nestWork, formNeed: m.f, brut: br,
+           nestCap: nestCap, formCap: formCap, nestOcc: nestOcc, formOcc: formOcc, nestW75: nestW75, formW75: formW75, maxAnts: m.a,
+           perNest: perN, perForm: perF, prevNest: prevNest, prevForm: prevForm,
            nestReach: reach(prevNest), formReach: reach(prevForm),
            calc: fm(rn) + " Nest und " + fm(rfm) + " Formicarium je Arbeiterin × " + ebaShN(m.a) + " = Nest " + ebaShN(nestWork, 2)
              + ", mit Brut (+" + ebaShN(br * 100, 0) + " %, aus Messungen geschätzt) " + ebaShN(nestAll, 2) + "; Formicarium " + ebaShN(m.f, 2) + " (ohne Brut)"
-             + "; gewählt wird die kleinste Stufe mit höchstens 75 % Belegung" + (brake ? " (keine Stufe bleibt unter 75 %, genommen ist die kleinste unter 100 %)" : "")
+             + "; gewählt wird die kleinste Stufe, die bei 98 % der Höchstzahl an Arbeiterinnen höchstens 100 % belegt ist"
              + (pulled ? "; Formicarium zieht auf die Klasse des Nests nach" : "")
-             + (becken ? "; Nestbecken ist ein eigenes Formicarium neben dem Formicarium, unabhängig von dessen Größe" : "") };
+             + (lifted ? "; Nest wird auf die Klasse des Formicariums angehoben (Nest und Formicarium passen zusammen)" : "")
+             + (becken ? "; Nestbecken belegt keinen Regalplatz und ist vom Formicarium unabhängig" : "") };
 }
 function ebaShRegalTip(g) {
   var t = g.nestWord + " " + g.nest + ", Formicarium " + g.form + " (Rechnung: " + g.calc + ")."
     + (g.nestReach ? " Nächstkleineres " + g.nestWord + ": " + g.nestReach + "." : "")
     + (g.formReach ? " Nächstkleineres Formicarium: " + g.formReach + "." : "")
-    + " Regalplätze " + ebaShN(g.shelf, 1) + (g.formNest ? " (Formicarium " + ebaShN(g.shelf - g.nestShelf, 1) + " + Nestbecken " + ebaShN(g.nestShelf, 1) + ")" : "") + "; normale Nester belegen keinen Regalplatz."
-    + (g.formNeed <= 200000 && (!g.formNest || g.nestNeed <= 200000) ? " Mit riesiger Anlage (ASW-Aktion: 150 ASW-Punkte + 1 Regal) 0 Regalplätze" + (g.formNest ? " je Formicarium bzw. Nestbecken" : "") + "; sie braucht einen eigenen Platz in der Wohnung (Bedarf " + ebaShN(g.formNeed, 2) + (g.formNest ? " bzw. " + ebaShN(g.nestNeed, 2) : "") + " ≤ 200.000: passt)." : "");
-  if (g.alt) { t += " Sonderfall Haselnuss: Wird die Art selten in einer Haselnuss gefunden (verbraucht dann kein Reagenzglas), bietet sie genug Platz für die ausgewachsene Kolonie und passt in eine " + g.alt.form + ": " + ebaShN(g.alt.shelf, 1) + " Regalplätze."; }
+    + (g.formNest && g.prevNest ? " Als Nestbecken wäre " + g.prevNest.name + " bei ca. " + ebaShN(g.prevNest.w100) + " Arbeiterinnen (" + g.prevNest.pctMax + " % der Höchstzahl) voll." : "")
+    + " Regalplätze " + ebaShN(g.shelf, 1) + (g.formNest ? " (nur das Formicarium; das Nestbecken belegt keine Regalplätze)" : "; Nester belegen keinen Regalplatz") + "."
+    + (g.formNeed <= 200000 ? " Mit riesiger Anlage (ASW-Aktion: 150 ASW-Punkte + 1 Regal) 0 Regalplätze; sie braucht einen eigenen Platz in der Wohnung (Bedarf " + ebaShN(g.formNeed, 2) + " ≤ 200.000: passt)." : "")
+    + (g.nestOcc > EBA_NEST_BRAKE ? " Hinweis: Über 75 % Belegung ab ca. " + ebaShN(g.nestW75) + " Arbeiterinnen (" + g.nestWord + "), laut Spiel wächst die Kolonie dann langsamer." : "")
+    + (g.formOcc > EBA_NEST_BRAKE ? " Hinweis: Über 75 % Belegung ab ca. " + ebaShN(g.formW75) + " Arbeiterinnen (Formicarium), laut Spiel wächst die Kolonie dann langsamer." : "");
+  if (g.alt) { t += " Sonderfall Haselnuss: Wird die Art selten in einer Haselnuss gefunden (verbraucht dann kein Reagenzglas), wächst sie in der " + g.alt.form + " aus, weil die Haselnuss mehr Platz bietet als das Reagenzglas: " + ebaShN(g.alt.shelf, 1) + " Regalplätze."; }
   if (g.dev.length) { t += " ‡ Abweichung zur Spielhilfe: " + g.dev.join("; ") + "."; }
   return t;
 }
@@ -8089,7 +8109,7 @@ var ebaShVCols = [
   ["a", "Kolonie &dagger;", "Maximale Arbeiterinnen bei einer Königin (Blatt Ameisen, alle Arten)", false],
   ["pta", "Pt/A &dagger;", "Punkte je Arbeiterin = Punkte / Kolonie; aus Blatt Ameisen gerechnet, alle Arten", false],
   ["asw", "ASW-Pt &dagger;", "Punkte f\u00FCr die Ameisenschutzwarte (Blatt Ameisen, Spalte ASW Pt; alle Arten)", false],
-  ["shelf", "Regalpl&auml;tze", "Regalplätze = Regalplätze der Formicarien, die die Art bei voller Kolonie braucht (bei Nestbecken Formicarium + Nestbecken; Rechnung im Tooltip der Zeile); &Dagger; = Abweichung zur Spielhilfe", true],
+  ["shelf", "Regalpl&auml;tze", "Regalplätze = Regalplätze der Formicarien, die die Art bei voller Kolonie braucht (nur Formicarien; ein Nestbecken belegt keine; Rechnung im Tooltip der Zeile); &Dagger; = Abweichung zur Spielhilfe", true],
   ["minf", "min. Formi &dagger;", "Mindest-Formicarium (Blatt Ameisen, alle Arten); sortiert nach Kapazität", true],
   ["pmax", "Verkauf (&euro;)", "Erlös einer ausgewachsenen Kolonie im Shop; nur für Shopameisen bekannt", false],
   ["buy", "Ankauf max./Ameise", "Höchster Ankaufspreis je Ameise; nur für Shopameisen bekannt", false],
@@ -8142,7 +8162,7 @@ function ebaShShopTab() {
   h += "</div><p class='sh-note sh-polynote'><b>Polygynie:</b> Die meisten Angaben beziehen sich auf eine K&ouml;nigin; bei polygynen Arten bringt jede K&ouml;nigin denselben Zuwachs an Arbeiterinnen.</p><p class='sh-note'>Vergleich aller Arten. <b>Im Shop kaufbar</b> = die Art wird im Shop angeboten (auch diese Arten lassen sich in der Natur finden), <b>nicht im Shop</b> = kein Shop-Angebot. Fundorte stehen im Steckbrief (Reiter Ameisen). "
     + "<b>Tage</b> (Auswachszeit bei h&ouml;chster Stufe <i>Ameisenwachstum</i>), <b>Verkauf</b> und <b>Ankauf</b> gibt es in der Spielhilfe nur f&uuml;r Shopameisen, "
     + "sonst steht &bdquo;&ndash;&ldquo;; die davon abh&auml;ngigen Spalten (Pkt/Tag, &euro;/Tag, &hellip;) ebenso. "
-    + "<b>Regalpl&auml;tze</b> gibt es f&uuml;r alle Arten: Platzbedarf je Arbeiterin &times; max. Arbeiterinnen, abgebildet auf das kleinste passende Nest bzw. Formicarium; das Formicarium ist mindestens so gro&szlig; wie die Klasse des Nests, nur Formicarien belegen Regalpl&auml;tze; ein <i>Nestbecken</i> (Acromyrmex, Polyrhachis dives) ist ein eigenes Formicarium neben dem Formicarium, unabh&auml;ngig von dessen Gr&ouml;&szlig;e, und z&auml;hlt zus&auml;tzlich. Temnothorax nylanderi: Normalfall kleines Nest + kleines Formicarium, in einer Haselnuss gefunden (selten) Mini Arena. Rechnung im Tooltip. <sup>&Dagger;</sup> = Abweichung zur Spielhilfe (Erkl&auml;rung im Tooltip). "
+    + "<b>Regalpl&auml;tze</b> gibt es f&uuml;r alle Arten: Platzbedarf je Arbeiterin &times; max. Arbeiterinnen, abgebildet auf das kleinste Nest bzw. Formicarium, das bei 98&nbsp;% der H&ouml;chstzahl an Arbeiterinnen h&ouml;chstens 100&nbsp;% belegt ist; Nest und Formicarium haben dieselbe Klasse (das gr&ouml;&szlig;ere zieht das andere mit), nur Formicarien belegen Regalpl&auml;tze; ein <i>Nestbecken</i> (Acromyrmex, Polyrhachis dives) ist ein eigenes Formicarium neben dem Formicarium, unabh&auml;ngig von dessen Gr&ouml;&szlig;e, und belegt keine Regalpl&auml;tze. Temnothorax nylanderi: Normalfall kleines Nest + kleines Formicarium, in einer Haselnuss gefunden (selten) Mini Arena. Rechnung im Tooltip. <sup>&Dagger;</sup> = Abweichung zur Spielhilfe (Erkl&auml;rung im Tooltip). "
     + "Mit der <i>riesigen Anlage</i> (ASW-Aktion, 150 ASW-Punkte + 1 Regal) w&auml;ren es 0 Regalpl&auml;tze, sie braucht aber einen eigenen Platz in der Wohnung (Absicht); sie fasst jede Art. "
     + "<b>&dagger;</b> = f&uuml;r alle Arten aus dem Blatt <i>Ameisen</i> (Pt/A = Punkte je Arbeiterin, gerechnet; ASW-Pt = Punkte f&uuml;r die Ameisenschutzwarte). "
     + "<b>ASW/Tag</b> und <b>ASW/Tag/Platz</b> gibt es nur, wo die Auswachszeit bekannt ist, <b>ASW je &euro; Kauf</b> nur f&uuml;r Arten mit Shop-Kaufpreis. "
@@ -8965,7 +8985,7 @@ function ebaShInfoTab() {
   return (ebaShBildersuche() ? "<div class='sh-card'><details class='sh-det-img'" + (ebaShState.open.imgs ? " open" : "") + "><summary><b>Bildersuche</b> <small>(Forschungsbilder)</small></summary>"
     + "<div class='sh-imgbody'>" + ebaShImgInfoHtml() + "</div></details></div>" : "")
     + "<div class='sh-card'><h4>Hinweise zum Wachstum</h4><ul class='sh-list'>"
-    + "<li><span class='sh-tag warn'>&gt; 75 %</span> Belegung von Nest oder Formicarium bremst das Wachstum.</li>"
+    + "<li><span class='sh-tag warn'>&gt; 75 %</span> Belegung von Nest oder Formicarium bremst das Wachstum (laut Spiel); die Empfehlung h&auml;lt bei 98&nbsp;% der H&ouml;chstzahl nur 100&nbsp;% ein, der Tooltip nennt die Grenze f&uuml;r 75&nbsp;%.</li>"
     + "<li>Hauptwachstumsphase: etwa <b>24&ndash;94&nbsp;%</b> der Koloniegr&ouml;&szlig;e.</li>"
     + "<li>Brut verbraucht nur Platz im <b>Nest</b>, nicht im Formicarium.</li>"
     + "<li>Polygyne Arten: Arbeiterinnen = Basis + (K&ouml;niginnen &minus; 1) &times; Zuwachs (Normal- und Speedserver unterschiedlich); den Rechner gibt es in den Details der polygynen Arten.</li></ul>"
