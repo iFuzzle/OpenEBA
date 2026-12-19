@@ -8,7 +8,7 @@
 // @include        https://*.eatenbyants.de/*
 // @exclude        http://forum.eatenbyants.de/*
 // @exclude        https://forum.eatenbyants.de/*
-// @version        35.6
+// @version        35.7
 // @require        http://ajax.googleapis.com/ajax/libs/jquery/1/jquery.min.js
 // @grant          GM_getValue
 // @grant          GM_setValue
@@ -18,7 +18,7 @@
 // ==/UserScript==
 
 // Fallback für die angezeigte Skriptversion, falls GM_info fehlt (bei Versionserhöhung mit @version angleichen).
-const EBA_VERSION_FALLBACK = "35.6";
+const EBA_VERSION_FALLBACK = "35.7";
 function ebaScriptVersion() {
   try { if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) { return String(GM_info.script.version); } } catch (e) { /* ignorieren */ }
   return EBA_VERSION_FALLBACK;
@@ -6449,7 +6449,12 @@ function davRun(keysArg, budgetArg, manual, done, progress, pre) {
     } else {
       GM_setValue("eba_dav_backoff_lvl", 0);
       GM_setValue("eba_dav_backoff_until", 0);
-      if (manual) { GM_setValue("eba_dav_halt", ""); }
+      if (manual) {
+        GM_setValue("eba_dav_halt", "");
+        // Ein fehlerfreier manueller Lauf mit mindestens einer erfolgreichen Serverantwort
+        // beweist die Verbindung ebenso wie der Verbindungstest.
+        if ((stats.status >= 200 && stats.status < 300) || stats.status === 304) { GM_setValue("eba_dav_ok_ms", davNow()); }
+      }
     }
     stats.left = keys.length - i;
     if (manual && !fail && stats.left === 0) { GM_setValue("eba_dav_full_" + srvKey(), davNow()); }
@@ -6703,19 +6708,27 @@ function davConfigBind() {
     $("#eba_dav_restore").text("Vergessene Reihen wieder zulassen (" + n + ")").prop("disabled", !n);
   };
   showIgnored();
+  // Nur eine tatsächliche Änderung macht einen neuen Verbindungstest nötig (die Felder
+  // lösen vor "Verbindung testen"/"Jetzt abgleichen" auch ohne Änderung change aus).
   $("#eba_dav_url").val(GM_getValue("eba_dav_url", "")).on("change", function() {
-    GM_setValue("eba_dav_url", $.trim($(this).val()));
-    GM_setValue("eba_dav_ok_ms", 0); // neue Adresse: erst wieder testen
+    var v = $.trim($(this).val());
+    if (v !== GM_getValue("eba_dav_url", "")) {
+      GM_setValue("eba_dav_url", v);
+      GM_setValue("eba_dav_ok_ms", 0); // neue Adresse: erst wieder testen
+    }
     if (/^http:/i.test($(this).val())) { $("#eba_dav_info").text("Achtung: http:// überträgt die Zugangsdaten unverschlüsselt."); }
   });
   $("#eba_dav_user").val(GM_getValue("eba_dav_user", "")).on("change", function() {
-    GM_setValue("eba_dav_user", $.trim($(this).val()));
-    GM_setValue("eba_dav_ok_ms", 0);
+    var v = $.trim($(this).val());
+    if (v !== GM_getValue("eba_dav_user", "")) {
+      GM_setValue("eba_dav_user", v);
+      GM_setValue("eba_dav_ok_ms", 0);
+    }
   });
   passHint();
   $("#eba_dav_pass").on("change", function() {
     var v = $(this).val();
-    if (v !== "") { GM_setValue("eba_dav_pass", v); GM_setValue("eba_dav_ok_ms", 0); }
+    if (v !== "" && v !== GM_getValue("eba_dav_pass", "")) { GM_setValue("eba_dav_pass", v); GM_setValue("eba_dav_ok_ms", 0); }
     passHint();
   });
   $("#eba_dav_food").prop("checked", GM_getValue("eba_dav_food", true)).on("change", function() {
