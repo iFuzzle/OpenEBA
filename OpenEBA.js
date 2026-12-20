@@ -8,7 +8,7 @@
 // @include        https://*.eatenbyants.de/*
 // @exclude        http://forum.eatenbyants.de/*
 // @exclude        https://forum.eatenbyants.de/*
-// @version        35.9
+// @version        35.10
 // @require        http://ajax.googleapis.com/ajax/libs/jquery/1/jquery.min.js
 // @grant          GM_getValue
 // @grant          GM_setValue
@@ -18,7 +18,7 @@
 // ==/UserScript==
 
 // Fallback für die angezeigte Skriptversion, falls GM_info fehlt (bei Versionserhöhung mit @version angleichen).
-const EBA_VERSION_FALLBACK = "35.9";
+const EBA_VERSION_FALLBACK = "35.10";
 function ebaScriptVersion() {
   try { if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) { return String(GM_info.script.version); } } catch (e) { /* ignorieren */ }
   return EBA_VERSION_FALLBACK;
@@ -9177,9 +9177,64 @@ function ebaCollFillPx(px, m) {
   }
   return out;
 }
+// Optionen des Profil-Exports (ein GM-Schlüssel, JSON; Geräteeinstellung, kein Abgleich, kein Zeitreihen-/Sammlungsschlüssel)
+var EBA_COLL_OPT_KEY = "eba_coll_export_opt";
+var EBA_COLL_STATES = ["open", "ready", "active", "done"];
+function ebaCollOptDefault() {
+  return {
+    fmt: { open: { b: false, i: false }, ready: { b: true, i: false }, active: { b: true, i: false }, done: { b: false, i: false } },
+    shop: { mode: "st", st: { open: true, ready: true, active: true, done: false } },
+    hid: { mode: "on", st: { open: true, ready: true, active: true, done: true } },
+    disc: true, date: false
+  };
+}
+// gespeicherte Optionen lesen; unbekannte oder kaputte Teile fallen je Feld auf den Standard zurück
+function ebaCollOptGet() {
+  var o = ebaCollOptDefault(), raw;
+  try { raw = JSON.parse(GM_getValue(EBA_COLL_OPT_KEY, "")); } catch (e) { return o; }
+  if (!raw || typeof raw !== "object") { return o; }
+  $.each(EBA_COLL_STATES, function(i, st) {
+    var f = raw.fmt && typeof raw.fmt === "object" ? raw.fmt[st] : null;
+    if (f && typeof f === "object") {
+      if (typeof f.b === "boolean") { o.fmt[st].b = f.b; }
+      if (typeof f.i === "boolean") { o.fmt[st].i = f.i; }
+    }
+  });
+  $.each(["shop", "hid"], function(i, k) {
+    var r = raw[k];
+    if (!r || typeof r !== "object") { return; }
+    if (r.mode === "on" || r.mode === "off" || r.mode === "st") { o[k].mode = r.mode; }
+    if (r.st && typeof r.st === "object") {
+      $.each(EBA_COLL_STATES, function(j, st) { if (typeof r.st[st] === "boolean") { o[k].st[st] = r.st[st]; } });
+    }
+  });
+  if (typeof raw.disc === "boolean") { o.disc = raw.disc; }
+  if (typeof raw.date === "boolean") { o.date = raw.date; }
+  return o;
+}
+function ebaCollOptSave(o) { try { GM_setValue(EBA_COLL_OPT_KEY, JSON.stringify(o)); } catch (e) { /* ignorieren */ } }
+// Shop bzw. Hidden (k = "shop"/"hid") im Zustand st anzeigen?
+function ebaCollOptShow(o, k, st) { return o[k].mode === "on" || (o[k].mode === "st" && !!o[k].st[st]); }
+function ebaCollOptAny(o, k) {
+  var any = false;
+  $.each(EBA_COLL_STATES, function(i, st) { if (ebaCollOptShow(o, k, st)) { any = true; } });
+  return any;
+}
+// Klammerzusatz der Erklärzeile: leer bei allen Zuständen, sonst "(nur bei nicht X)" bzw. "(nur bei a, b)"
+function ebaCollOptWhen(o, k) {
+  if (o[k].mode !== "st") { return ""; }
+  var on = [], off = [];
+  $.each(EBA_COLL_STATES, function(i, st) { (o[k].st[st] ? on : off).push(st); });
+  if (on.length === 4) { return ""; }
+  return " (nur bei " + (on.length === 3 ? "nicht " + off[0] : on.join(", ")) + ")";
+}
+function ebaCollDate() {
+  var d = new Date(), p = function(n) { return (n < 10 ? "0" : "") + n; };
+  return p(d.getDate()) + "." + p(d.getMonth() + 1) + "." + d.getFullYear();
+}
 // Text für das Spielerprofil (BBCode, nur [b] [i] [center]; eine Zeile je Art, keine Tabs)
 function ebaCollExport() {
-  var cur = ebaCollGet(), groups = { 1: [], 2: [], 3: [] }, m = ebaCollMeasurer();
+  var cur = ebaCollGet(), groups = { 1: [], 2: [], 3: [] }, m = ebaCollMeasurer(), o = ebaCollOptGet();
   $.each(antcat, function(name, c) { groups[c].push(name); });
   var out = [], w = 0;
   // eine gemeinsame Spaltenbreite über alle Gruppen, damit die | überall bündig stehen
@@ -9190,23 +9245,50 @@ function ebaCollExport() {
       var st = cur[n] || "open", pad = "";
       if (m) { pad = ebaCollFillPx(w - m(n), m); }
       else { for (var k = n.length; k < w; k++) { pad += EBA_COLL_FILL_FALLBACK; } }
-      var line = n + pad + " | " + (st === "ready" || st === "active" ? "[b]" + st + "[/b]" : st);
-      if ($.inArray(n, ebaShHidden) >= 0) { line += " [i]HIDDEN[/i]"; }
-      if (shopPriceLimits[n] != null && st !== "done") { line += " [i]Shop[/i]"; }
+      var t = st;
+      if (o.fmt[st].i) { t = "[i]" + t + "[/i]"; }
+      if (o.fmt[st].b) { t = "[b]" + t + "[/b]"; }
+      var line = n + pad + " | " + t;
+      if ($.inArray(n, ebaShHidden) >= 0 && ebaCollOptShow(o, "hid", st)) { line += " [i]HIDDEN[/i]"; }
+      if (shopPriceLimits[n] != null && ebaCollOptShow(o, "shop", st)) { line += " [i]Shop[/i]"; }
       out.push(line);
     });
     out.push("");
   });
   out.push("[center][b]open[/b] --[i](Ameise im Lager)[/i]--> [b]ready[/b] --[i](Kolonie aufgestellt)[/i]--> [b]active[/b] --[i](Kolonie ausgewachsen)[/i]--> [b]done[/b][/center]");
-  out.push("");
-  out.push("Hidden: Muss selbst gefangen werden");
-  out.push("Shop: Kann im Shop gekauft werden (nur bei nicht done)");
+  var disc = [];
+  if (o.disc && ebaCollOptAny(o, "hid")) { disc.push("Hidden: Muss selbst gefangen werden" + ebaCollOptWhen(o, "hid")); }
+  if (o.disc && ebaCollOptAny(o, "shop")) { disc.push("Shop: Kann im Shop gekauft werden" + ebaCollOptWhen(o, "shop")); }
+  if (disc.length) { out.push(""); out = out.concat(disc); }
+  if (o.date) { out.push(""); out.push("[center]Stand vom " + ebaCollDate() + "[/center]"); }
   return out.join("\n");
 }
 
+// Optionen-Block des Exports (eingeklappt unter dem Textfeld); data-o = Pfad im Optionsobjekt
+function ebaShCollOptHtml(o) {
+  var ck = function(path, on, dis) { return "<input type='checkbox' class='sh-cl-opt' data-o='" + path + "'" + (on ? " checked" : "") + (dis ? " disabled" : "") + ">"; };
+  var h = "<div class='sh-note'><b>Markierung des Zustands</b> " + ebaShTip("?", "[b] = fett, [i] = kursiv; beide zusammen sind m\u00f6glich.") + "<table class='sh-kv'>";
+  $.each(EBA_COLL_STATES, function(i, st) {
+    h += "<tr><td>" + st + "</td><td><label>" + ck("fmt." + st + ".b", o.fmt[st].b) + " [b]</label> <label>" + ck("fmt." + st + ".i", o.fmt[st].i) + " [i]</label></td></tr>";
+  });
+  h += "</table>";
+  $.each([["shop", "Shop"], ["hid", "Hidden"]], function(i, kv) {
+    var k = kv[0], r = o[k];
+    h += "<p><b>" + kv[1] + " anzeigen</b> <select class='sh-cl-opt' data-o='" + k + ".mode'>"
+      + "<option value='on'" + (r.mode === "on" ? " selected" : "") + ">immer an</option>"
+      + "<option value='off'" + (r.mode === "off" ? " selected" : "") + ">immer aus</option>"
+      + "<option value='st'" + (r.mode === "st" ? " selected" : "") + ">je Zustand</option></select><br>";
+    $.each(EBA_COLL_STATES, function(j, st) { h += "<label>" + ck(k + ".st." + st, r.st[st], r.mode !== "st") + " " + st + "</label> "; });
+    h += "</p>";
+  });
+  h += "<p><label>" + ck("disc", o.disc) + " Erkl&auml;rzeilen zu Shop/Hidden unter dem Text</label><br>"
+    + "<label>" + ck("date", o.date) + " Zeile &bdquo;Stand vom &lt;Datum&gt;&ldquo; unten</label></p>"
+    + "<p><button type='button' class='sh-chip sh-cl-optreset'>Optionen zur&uuml;cksetzen</button></p></div>";
+  return h;
+}
 function ebaShCollTab() {
   var s = ebaShState, cur = ebaCollGet(), sug = ebaCollSuggest();
-  var rank = ebaCollRank;
+  var rank = ebaCollRank, opt = ebaCollOptGet();
   var cnt = { open: 0, ready: 0, active: 0, done: 0 }, groups = { 1: [], 2: [], 3: [] }, total = 0;
   $.each(antcat, function(name, c) {
     cnt[cur[name] || "open"]++; total++;
@@ -9218,7 +9300,7 @@ function ebaShCollTab() {
     + "<div class='sh-bar'><span style='width:" + Math.round(100 * cnt.done / total) + "%'></span></div>"
     + "<p class='sh-note'><span class='sh-cl-st st-open'>open</span> &ndash;(Ameise im Lager)&rarr; <span class='sh-cl-st st-ready'>ready</span> &ndash;(Kolonie aufgestellt)&rarr; "
     + "<span class='sh-cl-st st-active'>active</span> &ndash;(Kolonie ausgewachsen)&rarr; <span class='sh-cl-st st-done'>&#10003; done</span>"
-    + "<br>" + ebaShTip("*", ebaShCollHidTip) + " versteckte Art (Erkl&auml;rung per Klick). <span class='sh-tag shop'>Shop</span> im Shop kaufbar (nur bei nicht done). "
+    + "<br>" + ebaShTip("*", ebaShCollHidTip) + " versteckte Art (Erkl&auml;rung per Klick). <span class='sh-tag shop'>Shop</span> im Shop kaufbar (Anzeige je Zustand unter &bdquo;F&uuml;rs Spielerprofil ausgeben &rsaquo; Optionen&ldquo; einstellbar). "
     + "Klick auf den Status schaltet weiter; gestrichelte Vorschl&auml;ge aus Lager, Kolonien und Statistik werden erst mit einem Klick &uuml;bernommen. "
     + "Gespeichert wird getrennt f&uuml;r " + "den " + srvName(srvKey()) + ".</p>"
     + "<button type='button' class='sh-chip" + (s.cdone ? " on" : "") + "' data-f='cdone'>done ausblenden</button> "
@@ -9236,7 +9318,7 @@ function ebaShCollTab() {
         + "<button type='button' class='sh-cl-st st-" + st + "' title='" + ebaShE(ebaShCollTips[st]) + " - Klick: n&auml;chster Status'>" + (st === "done" ? "&#10003; " : "") + st + "</button> "
         + "<span class='sh-cl-n'>" + ebaShE(n) + "</span>"
         + (hid ? ebaShTip("*", ebaShCollHidTip) : "")
-        + (shopPriceLimits[n] != null && st !== "done" ? " <span class='sh-tag shop'>Shop</span>" : "")
+        + (shopPriceLimits[n] != null && ebaCollOptShow(opt, "shop", st) ? " <span class='sh-tag shop'>Shop</span>" : "")
         + (sg && rank[sg.st] > rank[st] ? " <button type='button' class='sh-cl-sug' data-st='" + sg.st + "' title='Vorschlag &uuml;bernehmen: " + ebaShE(ebaShCollTips[sg.st]) + "'>&rarr; " + sg.st + " (" + ebaShE(sg.why) + ")</button>" : "")
         + "</div>";
     });
@@ -9244,6 +9326,7 @@ function ebaShCollTab() {
   });
   h += "<h4>F&uuml;rs Spielerprofil ausgeben</h4><div class='sh-card'><p class='sh-note'>Text mit BBCode f&uuml;r das Profil (erlaubt sind dort nur <code>[b]</code>, <code>[i]</code> und <code>[center]</code>); eine Zeile je Art. Ausrichtung f&uuml;r die Spielschrift berechnet; in anderen Schriften leicht versetzt.</p>"
     + "<textarea class='sh-cl-txt' rows='10' style='width:98%' readonly placeholder='Hier erscheint der Text'>" + ebaShE(s.collTxt || "") + "</textarea><br>"
+    + "<details class='sh-cl-opts'" + (s.collOptOpen ? " open" : "") + "><summary class='sh-cl-optsum'>Optionen</summary>" + ebaShCollOptHtml(opt) + "</details>"
     + "<button type='button' class='sh-chip sh-cl-exp'>Als Text ausgeben (BBCode)</button></div>";
   return h;
 }
@@ -9402,6 +9485,14 @@ function ebaShBind(root) {
     ebaShCollRefresh(root);
   });
   root.on("click", ".sh-cl-drop", function() { s.collPend = null; s.collMsg = ""; ebaShCollRefresh(root); });
+  root.on("click", ".sh-cl-optsum", function() { s.collOptOpen = !$(this).closest("details").prop("open"); });
+  root.on("change", ".sh-cl-opt", function() {
+    var o = ebaCollOptGet(), path = String($(this).attr("data-o")).split("."), t = o, i;
+    for (i = 0; i < path.length - 1; i++) { t = t[path[i]]; }
+    t[path[path.length - 1]] = this.type === "checkbox" ? !!this.checked : String($(this).val());
+    ebaCollOptSave(o); ebaShCollRefresh(root);
+  });
+  root.on("click", ".sh-cl-optreset", function() { ebaCollOptSave(ebaCollOptDefault()); ebaShCollRefresh(root); });
   root.on("click", ".sh-cl-exp", function() {
     s.collTxt = ebaCollExport(); s.collMsg = "Ausgegeben - zum Kopieren ins Textfeld klicken.";
     ebaShCollRefresh(root);
