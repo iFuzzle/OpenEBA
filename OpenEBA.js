@@ -8,7 +8,7 @@
 // @include        https://*.eatenbyants.de/*
 // @exclude        http://forum.eatenbyants.de/*
 // @exclude        https://forum.eatenbyants.de/*
-// @version        35.12
+// @version        35.13
 // @require        http://ajax.googleapis.com/ajax/libs/jquery/1/jquery.min.js
 // @grant          GM_getValue
 // @grant          GM_setValue
@@ -18,7 +18,7 @@
 // ==/UserScript==
 
 // Fallback für die angezeigte Skriptversion, falls GM_info fehlt (bei Versionserhöhung mit @version angleichen).
-const EBA_VERSION_FALLBACK = "35.12";
+const EBA_VERSION_FALLBACK = "35.13";
 function ebaScriptVersion() {
   try { if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) { return String(GM_info.script.version); } } catch (e) { /* ignorieren */ }
   return EBA_VERSION_FALLBACK;
@@ -62,30 +62,130 @@ function ebaOptionOn(k) { return !!GM_getValue(k, !!EBA_CONFIG_DEFAULT_ON[k]); }
 // Zentraler Hintergrundabruf: ALLE GM_xmlhttpRequest-Aufrufe des Skripts laufen hier durch.
 // Zählt laufende Abrufe für den optionalen Hinweis (Option eba_enable_bg_indicator,
 // Standard aus): eine kleine feste Plakette unten rechts, ein einziges DOM-Element, das nur
-// umgeschaltet wird (Text/Sichtbarkeit). Keine Timer, keine Animation; im Leerlauf passiert nichts.
-// kind "dav" = WebDAV-Abgleich ("openEBA: Abgleich …"), sonst "openEBA: lädt … (n/m)".
+// umgeschaltet wird (Text/Sichtbarkeit). Keine Animation, im Leerlauf kein Timer.
+// kind "dav" = WebDAV-Abgleich.
+//
+// Aufgabenliste (ebaTask*): Jede Hintergrundaufgabe dieses Seitenaufrufs meldet sich an, sobald
+// feststeht, dass sie läuft (ebaTaskPlan, "geplant"), dann ebaTaskStart ("läuft"), dann
+// ebaTaskEnd ("fertig"/"Fehler"). Fortschritt in Einheiten: ebaTaskProgress (Dateien/Schritte) bzw.
+// ebaTaskStep (Warteschlange). Die Plakette zeigt daraus eine Zeile, z. B.
+//   "openEBA 2/4 · Zucht … · noch: Shop-Preise, WebDAV"   /   "openEBA 3/4 · WebDAV 3/12"
+// und nach Abschluss ~3 s "openEBA: fertig" (mit Fehlern "openEBA: fertig · 1 Fehler"), dann weg.
+// Ohne die Option wird nur mitgezählt (kleine Objekte), nie ein Timer gesetzt oder das DOM berührt.
+// Ohne angemeldete Aufgabe (z. B. Verbindungstest) bleibt der alte Text "lädt … (n/m)" / "Abgleich …".
 // ---------------------------------------------------------------------------
-var ebaBg = { active: 0, total: 0, done: 0, dav: 0, el: null, text: "" };
+var ebaBg = { active: 0, total: 0, done: 0, dav: 0, el: null, text: "", title: "", tasks: [], fin: false, timer: null };
+var EBA_BG_FIN_MS = 3000;
+function ebaTaskFind(id) {
+  for (var i = 0; i < ebaBg.tasks.length; i++) { if (ebaBg.tasks[i].id === id) { return ebaBg.tasks[i]; } }
+  return null;
+}
+function ebaTaskOpen(t) { return t.st === "plan" || t.st === "run"; }
+function ebaTaskAnyOpen() {
+  for (var i = 0; i < ebaBg.tasks.length; i++) { if (ebaTaskOpen(ebaBg.tasks[i])) { return true; } }
+  return false;
+}
+// Anmelden. n = Zahl der Einheiten (optional). Läuft die Aufgabe schon, kommen nur Einheiten dazu.
+function ebaTaskPlan(id, label, n) {
+  try {
+    var t = ebaTaskFind(id);
+    if (t && ebaTaskOpen(t)) { t.total += n || 0; ebaBgRender(); return; }
+    if (!ebaTaskAnyOpen()) { ebaBg.tasks = []; t = null; } // neue Runde: die abgeschlossene Liste verwerfen
+    if (ebaBg.timer) { clearTimeout(ebaBg.timer); ebaBg.timer = null; }
+    ebaBg.fin = false;
+    if (!t) { t = { id: id, label: label }; ebaBg.tasks.push(t); }
+    t.st = "plan"; t.done = 0; t.total = n || 0; t.err = 0;
+    ebaBgRender();
+  } catch (err) { /* Anzeige darf nie stören */ }
+}
+function ebaTaskStart(id) {
+  try { var t = ebaTaskFind(id); if (t && t.st === "plan") { t.st = "run"; ebaBgRender(); } } catch (err) {}
+}
+function ebaTaskProgress(id, done, total) {
+  try {
+    var t = ebaTaskFind(id);
+    if (!t || !ebaTaskOpen(t)) { return; }
+    t.done = done; if (total !== undefined) { t.total = total; }
+    ebaBgRender();
+  } catch (err) {}
+}
+// Eine Einheit erledigt (ok = false zählt als Fehler der Aufgabe).
+function ebaTaskStep(id, ok) {
+  try {
+    var t = ebaTaskFind(id);
+    if (!t || !ebaTaskOpen(t)) { return; }
+    t.done++; if (ok === false) { t.err++; }
+    ebaBgRender();
+  } catch (err) {}
+}
+// Ende. ok weggelassen: Fehler nur, wenn Einheiten fehlschlugen. Mehrfachaufruf schadet nicht.
+function ebaTaskEnd(id, ok) {
+  try {
+    var t = ebaTaskFind(id);
+    if (!t || !ebaTaskOpen(t)) { return; }
+    if (ok === false) { t.err++; }
+    t.st = t.err > 0 ? "err" : "ok";
+    if (!ebaTaskAnyOpen()) {
+      ebaBg.fin = true;
+      if (ebaOptionOn("eba_enable_bg_indicator")) {
+        if (ebaBg.timer) { clearTimeout(ebaBg.timer); }
+        ebaBg.timer = setTimeout(function() {
+          ebaBg.timer = null;
+          if (!ebaTaskAnyOpen()) { ebaBg.fin = false; ebaBg.tasks = []; ebaBgRender(); }
+        }, EBA_BG_FIN_MS);
+      }
+    }
+    ebaBgRender();
+  } catch (err) {}
+}
+function ebaTaskCount(t) { return t.total > 0 ? t.label + " " + t.done + "/" + t.total : t.label; }
+// Text und title der Plakette aus dem Zustand; null = nichts anzuzeigen.
+function ebaBgCompose() {
+  var tasks = ebaBg.tasks, i, t, fin = 0, errs = 0, run = [], wait = [], lines = [];
+  for (i = 0; i < tasks.length; i++) {
+    t = tasks[i];
+    if (t.st === "run") { run.push(t.total > 0 ? ebaTaskCount(t) : t.label + " …"); }
+    else if (t.st === "plan") { wait.push(t.label); }
+    else { fin++; if (t.st === "err") { errs++; } }
+    lines.push(t.label + ": " + (t.st === "plan" ? "geplant" : t.st === "run" ? "läuft" + (t.total > 0 ? " (" + t.done + "/" + t.total + ")" : "") : t.st === "ok" ? "fertig" : "Fehler"));
+  }
+  var title = lines.join("\n");
+  if (run.length || wait.length) {
+    var txt = "openEBA " + fin + "/" + tasks.length;
+    if (run.length) { txt += " · " + run.join(", "); }
+    if (wait.length) { txt += " · noch: " + wait.join(", "); }
+    return { text: txt, title: title };
+  }
+  if (ebaBg.active > 0) {
+    return { text: ebaBg.dav > 0 ? "openEBA: Abgleich …" : "openEBA: lädt … (" + Math.min(ebaBg.done + 1, ebaBg.total) + "/" + ebaBg.total + ")", title: "" };
+  }
+  if (ebaBg.fin && tasks.length) {
+    return { text: "openEBA: fertig" + (errs ? " · " + errs + " Fehler" : ""), title: title };
+  }
+  return null;
+}
 function ebaBgRender() {
   try {
-    var show = ebaBg.active > 0 && ebaOptionOn("eba_enable_bg_indicator");
+    var on = ebaOptionOn("eba_enable_bg_indicator");
+    var c = on ? ebaBgCompose() : null;
+    var show = !!c;
     if (!show && !ebaBg.el) { return; }
     if (!ebaBg.el) {
       if (!document.body) { return; }
       var el = document.createElement("div");
       el.id = "eba_bg_indicator";
       el.setAttribute("style", "position:fixed;right:8px;bottom:8px;z-index:99999;display:none;padding:2px 8px;" +
-        "font:11px/1.4 sans-serif;color:#fff;background:rgba(0,0,0,0.65);border-radius:3px;pointer-events:none");
+        "font:11px/1.4 sans-serif;color:#fff;background:rgba(0,0,0,0.65);border-radius:3px");
       document.body.appendChild(el);
       ebaBg.el = el;
     }
     if (show) {
-      var t = ebaBg.dav > 0 ? "openEBA: Abgleich …" : "openEBA: lädt … (" + Math.min(ebaBg.done + 1, ebaBg.total) + "/" + ebaBg.total + ")";
-      if (t !== ebaBg.text) { ebaBg.text = t; ebaBg.el.textContent = t; }
+      if (c.text !== ebaBg.text) { ebaBg.text = c.text; ebaBg.el.textContent = c.text; }
+      if (c.title !== ebaBg.title) { ebaBg.title = c.title; if (c.title) { ebaBg.el.setAttribute("title", c.title); } else { ebaBg.el.removeAttribute("title"); } }
       if (ebaBg.el.style.display !== "block") { ebaBg.el.style.display = "block"; }
     } else if (ebaBg.el.style.display !== "none") {
       ebaBg.el.style.display = "none";
-      ebaBg.text = "";
+      ebaBg.text = ""; ebaBg.title = "";
     }
   } catch (err) { /* Hinweis darf nie einen Abruf stören */ }
 }
@@ -144,7 +244,7 @@ const configItems = {
   "eba_enable_food_snapshot"                 : [ebaFoodSnapshotDetail, "Futterbestand, Ausbruchschutz und Belegung pro Tick festhalten", "Beim ersten Aufruf der Formicarien-&Uuml;bersicht nach einem Tick wird die Futtertabelle jedes Formicariums samt Ausbruchschutz (Typ und Prozent, z.B. <i>PTFE 97,4</i>) im Hintergrund aus der Detailansicht geholt und in der Formicarien-Statistik erg&auml;nzt. Aus derselben Seite werden die Nummer jedes Futterpostens (hinter dem Zustand, z.B. <i>69% #118115885</i>) und die Belegung von Formicarium und Nest in Prozent (z.B. <i>48,8 / 29</i>) mitgeschrieben; die Belegung steht in der Tabelle und im CSV in zwei zus&auml;tzlichen Spalten. Es gibt keine zus&auml;tzlichen Abrufe. Wird die Detailansicht des Formicariums vorher aufgerufen, wird der Bestand direkt beim Laden bzw. unmittelbar vor dem F&uuml;ttern erfasst (Zustand vor dem F&uuml;ttern). Funktioniert nur zusammen mit der Formicarien-Statistik."],
   "eba_enable_feed_log"                      : [ebaFeedLog, "F&uuml;tterungen mitschreiben", "Jede vom Spiel best&auml;tigte F&uuml;tterung (Meldung <i>1g gemixtes Zuckerwasser gef&uuml;ttert</i>) wird als eine Zeile festgehalten: Tick, Formicarium, Sorte, Gramm, Nummer des neuen Futterpostens (falls eindeutig erkennbar) und Zeitpunkt. Eine gemeinsame Reihe f&uuml;r alle Kolonien; in der Tabelle einer Kolonie (Link <i>Tabelle</i>) stehen darunter ihre letzten F&uuml;tterungen. Ohne Best&auml;tigung des Spiels (Fehlermeldung, zu wenig Vorrat) wird nichts geschrieben. Es gibt keine zus&auml;tzlichen Abrufe; erfasst wird nur, was du selbst &uuml;ber die Detailansicht f&uuml;tterst (Button oder Taste z/p)."],
   "eba_enable_zucht_log"                     : [ebaZuchtLog, "Futtertierzucht protokollieren", "Beim Aufruf der Seite <i>Futtertierzucht</i> (<i>ameisenzimmer.php?cat=8</i>) wird je Zuchtbox eine Zeile festgehalten: Tick, Box, Art, Beh&auml;ltergr&ouml;&szlig;e (800/400), Anzahl, Platzverbrauch %, Status %, Lagerbestand der Art und Zeitpunkt. Eine gemeinsame Reihe f&uuml;r alle Boxen. Identische Werte werden im selben Tick nicht doppelt geschrieben; &auml;ndern sie sich (z.B. nach Versorgen oder +/-), kommt eine neue Zeile hinzu, bei der die ausl&ouml;sende Aktion (+/-) mitgeschrieben wird. Erfasst wird beim eigenen Aufruf der Seite und zus&auml;tzlich durch einen einzigen Hintergrundabruf der Seite <i>ameisenzimmer.php?cat=8</i> je Tick (nach Tickende, wie beim Lagerbestand; auch ohne Zucht wird je Tick einmal abgerufen, damit Daten ab dem ersten Tick mit aufgestellter Zucht erfasst werden). Die Reihe wird wie die anderen Historien exportiert und per WebDAV abgeglichen."],
-  "eba_enable_bg_indicator"                  : [ebaBgIndicatorInit, "Hinweis bei Hintergrund-Abrufen anzeigen", "Solange openEBA im Hintergrund Seiten abruft (Statistik, Lager, Futtertierzucht, Preise ...) oder den WebDAV-Abgleich ausf&uuml;hrt, erscheint unten rechts eine kleine Plakette (<i>openEBA: l&auml;dt &hellip; (2/5)</i> bzw. <i>openEBA: Abgleich &hellip;</i>), die danach wieder verschwindet. Es ist ein einziges Element ohne Animation und ohne Zeitgeber; im Leerlauf kostet es nichts."],
+  "eba_enable_bg_indicator"                  : [ebaBgIndicatorInit, "Hinweis bei Hintergrund-Abrufen anzeigen", "Solange openEBA im Hintergrund arbeitet (Tick-Dauer, Lager, Futtertierzucht, Futter-Warteschlange, Shop-Preise, Sammlung, WebDAV-Abgleich), erscheint unten rechts eine kleine Plakette mit Fortschritt und Warteschlange, z.&nbsp;B. <i>openEBA 2/4 &middot; Zucht &hellip; &middot; noch: Shop-Preise, WebDAV</i> oder <i>openEBA 3/4 &middot; WebDAV 3/12</i>. Danach steht ca. 3&nbsp;Sekunden <i>openEBA: fertig</i> (bzw. mit Fehleranzahl) da, dann verschwindet sie. Beim Dar&uuml;berfahren zeigt sie die Liste mit dem Status je Aufgabe. Es ist ein einziges Element ohne Animation; im Leerlauf kostet es nichts (nur ein einmaliger Zeitgeber f&uuml;r das Ausblenden)."],
   "eba_enable_mark_shop_messages"            : [enableMarkShopMessages, "Option zum Markieren von Kleinanzeigen-Nachrichten einblenden"],
   "eba_enable_sum_multiple_messages"         : [sumMultipleMessages, "Gleichartige Nachrichten zusammenfassen", "Nachrichten desselben Benutzers mit demselben Betreff werden zusammengefasst. Der Haken zum L&ouml;schen bezieht sich auf alle zusammengefassten Nachrichten!"],
   "eba_enable_message_filter"                : [enableMessageFilter, "Nachrichten nach Absendern filtern", "Pflege der Suchbegriffe in der Liste unten. In den Nachrichten wird der Absender gepr&uuml;ft, ob er einen der Suchbegriffe enth&auml;lt. Falls ja, wird die Zeile ausgeblendet.<br>Z.B. blendet der Eintrag <i>Pepper</i> alle Nachrichten von Pepper aus, aber auch die Nachrichten eines Spielers namens \"Pepperoni\"."],
@@ -524,17 +624,25 @@ function alwaysShowShopPrices() {
   // PC-Stunde passt fast nie dazu (Vergleich per !=) und wird einmalig neu geladen.
   var hours = Math.floor(getServerNow()/3600000);
   if (hours!=storedData[0]) {
+    ebaTaskPlan("shop", "Shop-Preise"); ebaTaskStart("shop");
+    var shopFail = function() { ebaTaskEnd("shop", false); };
     ebaBgXhr({
       method: "GET",
       url: document.URL.substring(0, document.URL.indexOf("/", 9))+"/shop.php?cat=99",
       onload: function(response) {
-        //find "<table class=liste>...</table>"
-        var regexp = /<table class=liste>(.*?)<\/table>/g;
-        var rows = regexp.exec(response.responseText)[1];
-        doInsert(rows);
-        try { ebaShopPriceRecord(response.responseText); } catch (err) { /* Erfassung darf die Anzeige nicht stören */ }
-        GM_setValue(priceKey, ""+hours+"\n"+rows);
-      }
+        var shopOk = false;
+        try {
+          //find "<table class=liste>...</table>"
+          var regexp = /<table class=liste>(.*?)<\/table>/g;
+          var rows = regexp.exec(response.responseText)[1];
+          doInsert(rows);
+          try { ebaShopPriceRecord(response.responseText); } catch (err) { /* Erfassung darf die Anzeige nicht stören */ }
+          GM_setValue(priceKey, ""+hours+"\n"+rows);
+          shopOk = true;
+        } finally { ebaTaskEnd("shop", shopOk); }
+      },
+      onerror: shopFail,
+      ontimeout: shopFail
     });
   } else {
     doInsert(storedData[1]);
@@ -741,11 +849,16 @@ function refreshTickDuration() {
   var tick = Math.floor(getServerNow() / tickMs);
   var k = "eba_tickdur_" + srvKey();
   if (GM_getValue(k + "tick", 0) == tick) { return; }
+  var tdFail = function() { ebaTaskEnd("tickdur", false); };
+  ebaTaskPlan("tickdur", "Tick-Dauer"); ebaTaskStart("tickdur");
   ebaBgXhr({
     method: "GET",
     url: location.origin + "/stats.php?s=serverstats",
+    onerror: tdFail,
+    ontimeout: tdFail,
     onload: function(response) {
       var m = /Dauer des letzten Tick\s*<\/td>\s*<td[^>]*>\s*([\d.,]+)\s*s/.exec(response.responseText);
+      ebaTaskEnd("tickdur", !!m);
       if (m) {
         var ms = Math.round(parseFloat(m[1].replace(",", ".")) * 1000);
         GM_setValue(k + "ms", ms);
@@ -1383,7 +1496,9 @@ function ebaZuchtBgRun() {
     var mine = tickMin + "|" + (count + 1) + "|" + now + "|" + now + "." + Math.random();
     GM_setValue(lockKey, mine);
     if (GM_getValue(lockKey, "") !== mine) { return; }
-    var fail = function() { /* Zähler bleibt: Wiederholung frühestens nach 10 Minuten */ };
+    // Zähler bleibt: Wiederholung frühestens nach 10 Minuten
+    var fail = function() { ebaTaskEnd("zucht", false); };
+    ebaTaskPlan("zucht", "Zucht"); ebaTaskStart("zucht");
     ebaBgXhr({
       method: "GET",
       url: location.origin + "/ameisenzimmer.php?cat=8",
@@ -1398,7 +1513,7 @@ function ebaZuchtBgRun() {
           var boxes = $(doc).find("h3:contains('Futtertierzucht')").length ? ebaZuchtParse($(doc)) : [];
           GM_setValue(ebaZuchtScanKey(), tickMin);
           if (boxes.length) { ebaZuchtStore(boxes, null); } // ohne Box: erledigt, nichts schreiben
-        } catch (err) { fail(); }
+        } catch (err) { fail(); } finally { ebaTaskEnd("zucht", true); }
       },
       onerror: fail,
       ontimeout: fail
@@ -1437,15 +1552,21 @@ function queueFoodSnapshot(id, url, tickMin) {
   foodQueued[k] = true;
   foodPending[k] = true;
   foodQueue.push({id: id, url: url, tickMin: tickMin, qk: k});
+  ebaTaskPlan("food", "Futter", 1);
   ebaFoodChanged();
   if (!foodQueueRunning) { runFoodQueue(); }
 }
 function runFoodQueue() {
   var job = foodQueue.shift();
-  if (!job) { foodQueueRunning = false; return; }
+  if (!job) { foodQueueRunning = false; ebaTaskEnd("food"); return; }
   foodQueueRunning = true;
-  var next = function() { delete foodPending[job.qk]; ebaFoodChanged(); setTimeout(runFoodQueue, 300); };
-  var fail = function() { delete foodQueued[job.qk]; next(); }; // Retry beim nächsten Aufruf erlauben
+  ebaTaskStart("food");
+  var stepped = false;
+  var next = function(ok) {
+    if (!stepped) { stepped = true; ebaTaskStep("food", ok !== false); }
+    delete foodPending[job.qk]; ebaFoodChanged(); setTimeout(runFoodQueue, 300);
+  };
+  var fail = function() { delete foodQueued[job.qk]; next(false); }; // Retry beim nächsten Aufruf erlauben
   ebaBgXhr({
     method: "GET",
     url: job.url,
@@ -2385,7 +2506,8 @@ function ebaStockFetch(tickMin) {
   var mine = tickMin + "|" + (count + 1) + "|" + now + "|" + token;
   GM_setValue(lockKey, mine);
   if (GM_getValue(lockKey, "") !== mine) { return; }
-  var fail = function() { /* Zähler bleibt: Wiederholung frühestens nach 10 Minuten */ };
+  var fail = function() { ebaTaskEnd("stock", false); }; // Zähler bleibt: Wiederholung frühestens nach 10 Minuten
+  ebaTaskPlan("stock", "Lager"); ebaTaskStart("stock");
   try {
     ebaBgXhr({
       method: "GET",
@@ -2402,7 +2524,7 @@ function ebaStockFetch(tickMin) {
           if (ebaStockScanned(tickMin) || getTickInfo().nowTick / 60000 !== tickMin) { return; }
           GM_setValue(ebaStockScanKey(), tickMin);
           ebaStockApply(stock);
-        } catch (err) { fail(); }
+        } catch (err) { fail(); } finally { ebaTaskEnd("stock", true); }
       },
       onerror: fail,
       ontimeout: fail
@@ -6751,8 +6873,10 @@ function davStatusText() {
 function davRun(keysArg, budgetArg, manual, done, progress, pre) {
   var stats = { keys: 0, requests: 0, status: 0, unchanged: 0, equal: 0, pulled: 0, pushed: 0,
                 conflicts: 0, failed: 0, dropped: 0, noChange: 0, skipped: [], big: [], uncond: [], error: "", left: 0, manual: !!manual, inv: "" };
-  var i = 0, keys = [], budget = 0;
+  var i = 0, keys = [], budget = 0, total = 0;
+  ebaTaskPlan("dav", "WebDAV"); ebaTaskStart("dav"); // läuft bis zum Ende des Abgleichs, auch in den Pausen zwischen den Abrufen
   var finish = function(fail) {
+    ebaTaskEnd("dav", !fail && stats.failed === 0);
     if (fail) {
       stats.error = fail.msg;
       if (fail.kind === "auth") { GM_setValue("eba_dav_halt", fail.msg); }
@@ -6784,6 +6908,7 @@ function davRun(keysArg, budgetArg, manual, done, progress, pre) {
     var key = keys[i++];
     stats.keys++;
     davSyncKey(key, stats, function(fail) {
+      ebaTaskProgress("dav", i, total);
       if (progress) { try { progress(stats); } catch (err) {} }
       // 412 und "other" betreffen nur diese Reihe: melden, mit den anderen weitermachen
       if (fail && fail.kind !== "other" && fail.kind !== "412") { return finish(fail); }
@@ -6797,6 +6922,9 @@ function davRun(keysArg, budgetArg, manual, done, progress, pre) {
     if (fail) { stats.skipped.push(fail.msg); }
     keys = typeof keysArg === "function" ? keysArg() : keysArg;
     budget = typeof budgetArg === "function" ? budgetArg(keys, stats) : budgetArg;
+    // Gesamtzahl für die Plakette: alle Reihen, beim Autoabgleich höchstens so viele wie das Budget (je Reihe mindestens ein Request)
+    total = Math.max(0, Math.min(keys.length, budget - stats.requests));
+    ebaTaskProgress("dav", 0, total);
     step();
   };
   if (pre) { pre(stats, start); } else { start(null); }
@@ -9367,9 +9495,11 @@ function ebaCollStockFresh() {
 }
 // Alle Stati einlesen: Profil und (wenn nicht frisch) Lager abrufen, daraus Vorschau ableiten.
 // cb({err} | {pend: {Art: Status}, why: {Art: Grund}, notes: [Text]}). Setzt nichts.
-function ebaCollReadAll(cb) {
+function ebaCollReadAll(cb0) {
   var id = ebaCollOwnId(), notes = [];
-  if (!id) { cb({ err: "Eigene Spieler-ID nicht gefunden (Link zum Profil im Seitenkopf)." }); return; }
+  if (!id) { cb0({ err: "Eigene Spieler-ID nicht gefunden (Link zum Profil im Seitenkopf)." }); return; }
+  ebaTaskPlan("coll", "Sammlung"); ebaTaskStart("coll");
+  var cb = function(res) { ebaTaskEnd("coll", !(res && res.err)); cb0(res); };
   ebaCollGetPage("profil.php?id=" + id, function(html) {
     var prof = html ? ebaCollParseProfile(html) : null;
     if (!prof) { cb({ err: "Das eigene Profil konnte nicht gelesen werden (nicht angemeldet oder keine Verbindung)." }); return; }
