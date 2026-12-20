@@ -8,7 +8,7 @@
 // @include        https://*.eatenbyants.de/*
 // @exclude        http://forum.eatenbyants.de/*
 // @exclude        https://forum.eatenbyants.de/*
-// @version        35.10
+// @version        35.11
 // @require        http://ajax.googleapis.com/ajax/libs/jquery/1/jquery.min.js
 // @grant          GM_getValue
 // @grant          GM_setValue
@@ -18,7 +18,7 @@
 // ==/UserScript==
 
 // Fallback für die angezeigte Skriptversion, falls GM_info fehlt (bei Versionserhöhung mit @version angleichen).
-const EBA_VERSION_FALLBACK = "35.10";
+const EBA_VERSION_FALLBACK = "35.11";
 function ebaScriptVersion() {
   try { if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) { return String(GM_info.script.version); } } catch (e) { /* ignorieren */ }
   return EBA_VERSION_FALLBACK;
@@ -53,9 +53,68 @@ var EBA_SRV_PREFIXES = [
 ];
 
 const EBA_CONFIG_SUB = { "eba_enable_spielhilfe_everywhere": true };
-// Optionen, die ohne gespeicherte Wahl eingeschaltet sind (alle anderen: aus).
-const EBA_CONFIG_DEFAULT_ON = { "eba_enable_shop_price_minmax": true };
+// Optionen, die ohne gespeicherte Wahl eingeschaltet sind (derzeit keine, neue Funktionen sind standardmäßig aus).
+// Ein gespeicherter Wert (auch true) gilt immer; der Standard greift nur ohne gespeicherten Wert.
+const EBA_CONFIG_DEFAULT_ON = {};
 function ebaOptionOn(k) { return !!GM_getValue(k, !!EBA_CONFIG_DEFAULT_ON[k]); }
+
+// ---------------------------------------------------------------------------
+// Zentraler Hintergrundabruf: ALLE GM_xmlhttpRequest-Aufrufe des Skripts laufen hier durch.
+// Zählt laufende Abrufe für den optionalen Hinweis (Option eba_enable_bg_indicator,
+// Standard aus): eine kleine feste Plakette unten rechts, ein einziges DOM-Element, das nur
+// umgeschaltet wird (Text/Sichtbarkeit). Keine Timer, keine Animation; im Leerlauf passiert nichts.
+// kind "dav" = WebDAV-Abgleich ("openEBA: Abgleich …"), sonst "openEBA: lädt … (n/m)".
+// ---------------------------------------------------------------------------
+var ebaBg = { active: 0, total: 0, done: 0, dav: 0, el: null, text: "" };
+function ebaBgRender() {
+  try {
+    var show = ebaBg.active > 0 && ebaOptionOn("eba_enable_bg_indicator");
+    if (!show && !ebaBg.el) { return; }
+    if (!ebaBg.el) {
+      if (!document.body) { return; }
+      var el = document.createElement("div");
+      el.id = "eba_bg_indicator";
+      el.setAttribute("style", "position:fixed;right:8px;bottom:8px;z-index:99999;display:none;padding:2px 8px;" +
+        "font:11px/1.4 sans-serif;color:#fff;background:rgba(0,0,0,0.65);border-radius:3px;pointer-events:none");
+      document.body.appendChild(el);
+      ebaBg.el = el;
+    }
+    if (show) {
+      var t = ebaBg.dav > 0 ? "openEBA: Abgleich …" : "openEBA: lädt … (" + Math.min(ebaBg.done + 1, ebaBg.total) + "/" + ebaBg.total + ")";
+      if (t !== ebaBg.text) { ebaBg.text = t; ebaBg.el.textContent = t; }
+      if (ebaBg.el.style.display !== "block") { ebaBg.el.style.display = "block"; }
+    } else if (ebaBg.el.style.display !== "none") {
+      ebaBg.el.style.display = "none";
+      ebaBg.text = "";
+    }
+  } catch (err) { /* Hinweis darf nie einen Abruf stören */ }
+}
+function ebaBgBegin(kind) {
+  if (ebaBg.active === 0) { ebaBg.total = 0; ebaBg.done = 0; }
+  ebaBg.active++; ebaBg.total++;
+  if (kind === "dav") { ebaBg.dav++; }
+  ebaBgRender();
+}
+function ebaBgEnd(kind) {
+  ebaBg.active = Math.max(0, ebaBg.active - 1); ebaBg.done++;
+  if (kind === "dav") { ebaBg.dav = Math.max(0, ebaBg.dav - 1); }
+  ebaBgRender();
+}
+// Wie GM_xmlhttpRequest(req). Der Zähler sinkt erst NACH dem Rückruf des Aufrufers, damit ein dort
+// gestarteter Folgeabruf die Anzeige ohne Lücke weiterführt.
+function ebaBgXhr(req, kind) {
+  var o = {}, ended = false, k;
+  for (k in req) { if (Object.prototype.hasOwnProperty.call(req, k)) { o[k] = req[k]; } }
+  var finish = function() { if (!ended) { ended = true; ebaBgEnd(kind); } };
+  $.each(["onload", "onerror", "ontimeout", "onabort"], function(i, name) {
+    var orig = req[name];
+    o[name] = function() {
+      try { if (orig) { return orig.apply(this, arguments); } } finally { finish(); }
+    };
+  });
+  ebaBgBegin(kind);
+  try { return GM_xmlhttpRequest(o); } catch (err) { finish(); throw err; }
+}
 const configItems = {
   "eba_disable_reload"                       : [disableReloadOnFinish, "Auto-Reload ausschalten", "Nach Ende eines Jobs, einer Forschung usw. wird die Seite nicht mehr neu geladen."],
   "eba_enable_sound_on_job_end"              : [enableSoundOnJobEnd, "Am Ende des Countdowns einen Sound abspielen"],
@@ -84,6 +143,8 @@ const configItems = {
   "eba_enable_formi_statistic"               : [updateFormiStatistic, "Formicarien-Statistik", "Wird aktualisiert bei jedem Aufruf der Formicarien-&Uuml;bersicht. Aufzurufen dort mit dem Link <i>Statistik</i> bei jedem Formicarium. Optimiert zum Kopieren und Einf&uuml;gen in Excel und Co. Die Werte werden auch genutzt, um die Entwicklung von Eiern, Larven, Puppen, Ameisen und Punkten pro Stunde als jeweiligen Tooltip anzuzeigen. In der Formicarium-Einzelansicht stehen die Links <i>Verlauf | CSV | Tabelle</i> unter den Hungerleisten."],
   "eba_enable_food_snapshot"                 : [ebaFoodSnapshotDetail, "Futterbestand, Ausbruchschutz und Belegung pro Tick festhalten", "Beim ersten Aufruf der Formicarien-&Uuml;bersicht nach einem Tick wird die Futtertabelle jedes Formicariums samt Ausbruchschutz (Typ und Prozent, z.B. <i>PTFE 97,4</i>) im Hintergrund aus der Detailansicht geholt und in der Formicarien-Statistik erg&auml;nzt. Aus derselben Seite werden die Nummer jedes Futterpostens (hinter dem Zustand, z.B. <i>69% #118115885</i>) und die Belegung von Formicarium und Nest in Prozent (z.B. <i>48,8 / 29</i>) mitgeschrieben; die Belegung steht in der Tabelle und im CSV in zwei zus&auml;tzlichen Spalten. Es gibt keine zus&auml;tzlichen Abrufe. Wird die Detailansicht des Formicariums vorher aufgerufen, wird der Bestand direkt beim Laden bzw. unmittelbar vor dem F&uuml;ttern erfasst (Zustand vor dem F&uuml;ttern). Funktioniert nur zusammen mit der Formicarien-Statistik."],
   "eba_enable_feed_log"                      : [ebaFeedLog, "F&uuml;tterungen mitschreiben", "Jede vom Spiel best&auml;tigte F&uuml;tterung (Meldung <i>1g gemixtes Zuckerwasser gef&uuml;ttert</i>) wird als eine Zeile festgehalten: Tick, Formicarium, Sorte, Gramm, Nummer des neuen Futterpostens (falls eindeutig erkennbar) und Zeitpunkt. Eine gemeinsame Reihe f&uuml;r alle Kolonien; in der Tabelle einer Kolonie (Link <i>Tabelle</i>) stehen darunter ihre letzten F&uuml;tterungen. Ohne Best&auml;tigung des Spiels (Fehlermeldung, zu wenig Vorrat) wird nichts geschrieben. Es gibt keine zus&auml;tzlichen Abrufe; erfasst wird nur, was du selbst &uuml;ber die Detailansicht f&uuml;tterst (Button oder Taste z/p)."],
+  "eba_enable_zucht_log"                     : [ebaZuchtLog, "Futtertierzucht protokollieren", "Beim Aufruf der Seite <i>Futtertierzucht</i> (<i>ameisenzimmer.php?cat=8</i>) wird je Zuchtbox eine Zeile festgehalten: Tick, Box, Art, Beh&auml;ltergr&ouml;&szlig;e (800/400), Anzahl, Platzverbrauch %, Status %, Lagerbestand der Art und Zeitpunkt. Eine gemeinsame Reihe f&uuml;r alle Boxen. Identische Werte werden im selben Tick nicht doppelt geschrieben; &auml;ndern sie sich (z.B. nach Versorgen oder +/-), kommt eine neue Zeile hinzu, bei der die ausl&ouml;sende Aktion (+/-) mitgeschrieben wird. Erfasst wird beim eigenen Aufruf der Seite und zus&auml;tzlich durch einen einzigen Hintergrundabruf der Seite <i>ameisenzimmer.php?cat=8</i> je Tick (nach Tickende, wie beim Lagerbestand; fehlt die Zucht-Seite oder gibt es keine Box, wird an diesem Tag nicht erneut abgerufen). Die Reihe wird wie die anderen Historien exportiert und per WebDAV abgeglichen."],
+  "eba_enable_bg_indicator"                  : [ebaBgIndicatorInit, "Hinweis bei Hintergrund-Abrufen anzeigen", "Solange openEBA im Hintergrund Seiten abruft (Statistik, Lager, Futtertierzucht, Preise ...) oder den WebDAV-Abgleich ausf&uuml;hrt, erscheint unten rechts eine kleine Plakette (<i>openEBA: l&auml;dt &hellip; (2/5)</i> bzw. <i>openEBA: Abgleich &hellip;</i>), die danach wieder verschwindet. Es ist ein einziges Element ohne Animation und ohne Zeitgeber; im Leerlauf kostet es nichts."],
   "eba_enable_mark_shop_messages"            : [enableMarkShopMessages, "Option zum Markieren von Kleinanzeigen-Nachrichten einblenden"],
   "eba_enable_sum_multiple_messages"         : [sumMultipleMessages, "Gleichartige Nachrichten zusammenfassen", "Nachrichten desselben Benutzers mit demselben Betreff werden zusammengefasst. Der Haken zum L&ouml;schen bezieht sich auf alle zusammengefassten Nachrichten!"],
   "eba_enable_message_filter"                : [enableMessageFilter, "Nachrichten nach Absendern filtern", "Pflege der Suchbegriffe in der Liste unten. In den Nachrichten wird der Absender gepr&uuml;ft, ob er einen der Suchbegriffe enth&auml;lt. Falls ja, wird die Zeile ausgeblendet.<br>Z.B. blendet der Eintrag <i>Pepper</i> alle Nachrichten von Pepper aus, aber auch die Nachrichten eines Spielers namens \"Pepperoni\"."],
@@ -463,7 +524,7 @@ function alwaysShowShopPrices() {
   // PC-Stunde passt fast nie dazu (Vergleich per !=) und wird einmalig neu geladen.
   var hours = Math.floor(getServerNow()/3600000);
   if (hours!=storedData[0]) {
-    GM_xmlhttpRequest({
+    ebaBgXhr({
       method: "GET",
       url: document.URL.substring(0, document.URL.indexOf("/", 9))+"/shop.php?cat=99",
       onload: function(response) {
@@ -680,7 +741,7 @@ function refreshTickDuration() {
   var tick = Math.floor(getServerNow() / tickMs);
   var k = "eba_tickdur_" + srvKey();
   if (GM_getValue(k + "tick", 0) == tick) { return; }
-  GM_xmlhttpRequest({
+  ebaBgXhr({
     method: "GET",
     url: location.origin + "/stats.php?s=serverstats",
     onload: function(response) {
@@ -1152,6 +1213,226 @@ function ebaFeedRows(id) {
   return out;
 }
 
+// ---------------------------------------------------------------------------
+// Futtertierzucht-Log (eba_hist_zucht): eine Zeile je Zuchtbox und Änderung
+//   Seite      ameisenzimmer.php?cat=8 (Überschrift "Futtertierzucht"), je Box ein div#shopitem
+//   Kopfzeile  2<TAB>zucht<TAB>stueck<TAB><Ticklänge min>
+//   Zeile      Tick<TAB>Box-ID<TAB>Art<TAB>Kapazität<TAB>Anzahl<TAB>Platz %<TAB>Status %<TAB>Lager<TAB>Zeit<TAB>Aktion
+//   Beispiel   29892120<TAB>4649261<TAB>Mehlwürmer<TAB>800<TAB>587<TAB>73<TAB>99<TAB>118123<TAB>1795046321<TAB>plus:10
+//   Tick       Beginn des Ticks in Minuten seit Epoch (wie die anderen Reihen)
+//   Kapazität  800 (großer Zuchtbehälter) / 400 (kleiner); leer, wenn der Behälter nicht erkannt wird
+//   Platz/Status  Prozent wie angezeigt, Lager = "auf Lager" der Art (ohne Tausenderpunkt)
+//   Zeit       Serverzeit in Sekunden seit Epoch (Schätzung der Serveruhr), trennt Änderungen im selben Tick
+//   Aktion     was zur Seite geführt hat (nur +/-: plus:<Menge> / minus:<Menge>), leer sonst (bloßer Aufruf,
+//              Hintergrundabruf, Versorgen und Zurück ins Lager werden nicht erfasst: Versorgen zeigt der
+//              Status-Sprung auf 100 %, Zurück ins Lager das Verschwinden der Box-ID). Wird beim Absenden in
+//              sessionStorage gemerkt und beim nächsten Seitenaufbau genau einmal verbraucht
+//              (nur für diese Box, höchstens 2 min alt).
+// Eine gemeinsame Reihe für alle Boxen. Allgemeine eba_hist_*-Reihe (Vereinigung ganzer Zeilen);
+// keine Kompaktierung (mehrere Zeilen je Tick). Je Box und Tick wird nur geschrieben, wenn sich
+// Art, Behälter, Anzahl, Platz, Status oder Lager gegenüber der letzten Zeile dieser Box im selben Tick
+// geändert haben.
+var EBA_ZUCHT_SESSION_KEY = "eba_zuchtintent";
+var EBA_ZUCHT_INTENT_MAX_MS = 120000;
+var ebaZuchtListening = false;
+
+// Zellentext ohne Skripte und Formulare, Leerzeichen zusammengezogen
+function ebaZuchtCellText(cell) {
+  return $.trim(cell.clone().find("script,form").remove().end().text().replace(/[\s\u00A0]+/g, " "));
+}
+// erste Zahl ("118.123") ohne Tausenderpunkte; leer, wenn keine Zahl
+function ebaZuchtInt(s) {
+  var m = /\d[\d.]*/.exec(String(s || ""));
+  return m ? m[0].replace(/\./g, "") : "";
+}
+// Parser: $root = Dokument oder jQuery-Element der Seite. Liefert je Zuchtbox (div#shopitem mit
+// Eingabe boxid) {boxId, art, kap, anzahl, platz, status, lager} (alles Strings, leer = unbekannt;
+// kap = 800/400). "neue Futtertierzucht einrichten" ist keine Box und fehlt im Ergebnis.
+function ebaZuchtParse($root) {
+  var out = [];
+  $($root).find("div[id=shopitem]").each(function() {
+    var box = $(this), bid = $.trim(box.find("input[name=boxid]").first().val() || "");
+    if (!/^\d+$/.test(bid)) { return; }
+    var art = "", lager = "", kap = "";
+    box.find("td").each(function() {
+      var td = $(this), label = $.trim(td.text());
+      if (/^Art\b/.test(label) && !art) {
+        var val = td.next("td"), b = val.find("b").first();
+        art = $.trim((b.length ? b : val).text().replace(/[\s\u00A0]+/g, " "));
+        var m = /auf Lager:\s*([\d.]+)/i.exec(val.text());
+        lager = m ? ebaZuchtInt(m[1]) : "";
+      } else if (/^Beh(ä|ae|&auml;)lter\b/i.test(label) && !kap) {
+        var t = td.next("td").text();
+        kap = /klein/i.test(t) ? "400" : (/gro(ß|ss)/i.test(t) ? "800" : "");
+      }
+    });
+    var fa = box.find("input[name=action][value=changeamount]").first().closest("form");
+    var anzahl = fa.length ? ebaZuchtInt(ebaZuchtCellText(fa.closest("td"))) : "";
+    var pct = function(id) {
+      var sp = box.find("[id='" + id + bid + "']").first();
+      if (!sp.length) { return ""; }
+      var m = /(\d+(?:[.,]\d+)?)\s*%\s*$/.exec(ebaZuchtCellText(sp.closest("td")));
+      return m ? m[1] : "";
+    };
+    out.push({ boxId: bid, art: art, kap: kap, anzahl: anzahl, platz: pct("stats2"), status: pct("stats"), lager: lager });
+  });
+  return out;
+}
+// Zeile für eine Box; Tabs und Zeilenumbrüche werden in den Werten ersetzt
+function ebaZuchtRow(tickMin, b, aktion) {
+  var clean = function(x) { return String(x == null ? "" : x).replace(/[\t\r\n]+/g, " "); };
+  return [tickMin, clean(b.boxId), clean(b.art), clean(b.kap), clean(b.anzahl), clean(b.platz), clean(b.status), clean(b.lager),
+          Math.floor(getServerNow() / 1000), clean(aktion)].join("\t");
+}
+// Neueste Zeile dieser Box im Tick (Felder), sonst null
+function ebaZuchtLastInTick(saved, boxId, tickMin) {
+  if (!saved) { return null; }
+  var ls = saved.split("\n"), best = null, bestZ = -1;
+  for (var i = ls.length - 1; i >= 1; i--) {
+    var f = ls[i].split("\t"), t = parseFloat(f[0]);
+    if (isNaN(t)) { continue; }
+    if (t < tickMin) { break; }
+    if (t === tickMin && f[1] === "" + boxId) {
+      var z = parseFloat(f[8]); if (isNaN(z)) { z = 0; }
+      if (z >= bestZ) { best = f; bestZ = z; }
+    }
+  }
+  return best;
+}
+// Geparste Boxen schreiben (Dubletten unterdrückt). Gibt die Zahl neuer Zeilen zurück.
+// intent: {boxid, aktion} oder null.
+function ebaZuchtStore(boxes, intent) {
+  var tickMin = getTickInfo().nowTick / 60000, key = histKey("zucht"), n = 0;
+  if (ebaRowDelHas(key, "" + tickMin)) { return 0; }
+  $.each(boxes, function(i, b) {
+    var last = ebaZuchtLastInTick(GM_getValue(key, ""), b.boxId, tickMin);
+    if (last && last.slice(2, 8).join("\t") === [b.art, b.kap, b.anzahl, b.platz, b.status, b.lager].join("\t")) { return; }
+    ebaHistAppendRow("zucht", "stueck", tickMin, ebaZuchtRow(tickMin, b, intent && intent.boxid === b.boxId ? intent.aktion : ""));
+    n++;
+  });
+  return n;
+}
+// Aktion eines Formulars der Box beschreiben (beim Absenden). null bei fremden Formularen.
+function ebaZuchtIntentFrom(form, submitter) {
+  var f = $(form), act = $.trim(f.find("input[name='action']").val() || "");
+  var bid = $.trim(f.find("input[name=boxid]").first().val() || f.closest("div[id=shopitem]").find("input[name=boxid]").first().val() || "");
+  if (!act || !/^\d+$/.test(bid)) { return null; }
+  // Nur +/-: Formular changeamount, Knopf name=add (+) bzw. name=remove (-). Alles andere (Versorgen,
+  // Zurück ins Lager, unbekannter Knopf) wird nicht erfasst.
+  if (act !== "changeamount") { return null; }
+  var btn = submitter ? $(submitter).attr("name") : "";
+  if (btn !== "add" && btn !== "remove") { return null; }
+  var amt = $.trim(f.find("input[name=amount]").first().val() || "").replace(/[\s:]+/g, "");
+  var parts = [btn === "add" ? "plus" : "minus"];
+  if (amt) { parts.push(amt); }
+  return { boxid: bid, aktion: parts.join(":"), t: new Date().getTime() };
+}
+function ebaZuchtNote(form, submitter) {
+  try {
+    if (!ebaOptionOn("eba_enable_zucht_log")) { return; }
+    var intent = ebaZuchtIntentFrom(form, submitter);
+    if (intent) { sessionStorage.setItem(EBA_ZUCHT_SESSION_KEY, JSON.stringify(intent)); }
+    else { sessionStorage.removeItem(EBA_ZUCHT_SESSION_KEY); } // eine andere Aktion (z.B. Versorgen) löscht eine liegengebliebene +/- 
+  } catch (err) {}
+}
+// Gemerkte Aktion genau einmal verbrauchen (null, wenn keine oder zu alt)
+function ebaZuchtTakeIntent() {
+  var raw = null, intent = null;
+  try { raw = sessionStorage.getItem(EBA_ZUCHT_SESSION_KEY); sessionStorage.removeItem(EBA_ZUCHT_SESSION_KEY); } catch (e) { return null; }
+  if (!raw) { return null; }
+  try { intent = JSON.parse(raw); } catch (e) { return null; }
+  var age = new Date().getTime() - (intent && intent.t);
+  if (!intent || !intent.boxid || isNaN(age) || age < 0 || age > EBA_ZUCHT_INTENT_MAX_MS) { return null; }
+  return intent;
+}
+// Option eba_enable_zucht_log: läuft auf jeder Seite, wirkt nur auf der Futtertierzucht-Seite.
+function ebaZuchtOnPage() {
+  return /\/ameisenzimmer\.php$/.test(location.pathname) && $("h3:contains('Futtertierzucht')").length > 0;
+}
+// Ergebnis am <html>-Element für das Helferskript: data-eba-zucht = ok | leer | aus | fehler, data-eba-zucht-n = Zahl erkannter Boxen.
+// Nur auf der Zucht-Seite.
+function ebaZuchtMark(state, n) {
+  try {
+    if (!ebaZuchtOnPage()) { return; }
+    document.documentElement.setAttribute("data-eba-zucht", state);
+    document.documentElement.setAttribute("data-eba-zucht-n", "" + (n || 0));
+  } catch (err) {}
+}
+// Hintergrunderfassung: höchstens EIN Abruf von ameisenzimmer.php?cat=8 je Tick und Server, nur nach
+// Tickende (wie das Lager, ebaStockFetch) und nur, wenn der Tick noch nicht erfasst ist (eigener Aufruf
+// der Seite nach Tickende zählt). Versuchszähler "<Tick>|<Versuche>|<Serverzeit ms>|<Kennung>" wie beim
+// Lager (alle Tabs, höchstens EBA_STOCK_MAX_TRIES Versuche, 10 min Abstand). Fehlt die Zucht (Seite ohne
+// Überschrift "Futtertierzucht" oder ohne Box), wird am selben Serverkalendertag nicht erneut abgerufen.
+// Ausgeloggt (Seite ohne div#status) zählt als Fehlversuch, nicht als "keine Zucht".
+function ebaZuchtScanKey() { return "eba_inventory_" + srvKey() + "zuchtscan"; }
+function ebaZuchtLockKey() { return "eba_inventory_" + srvKey() + "zuchtlock"; }
+function ebaZuchtNoKey() { return "eba_inventory_" + srvKey() + "zuchtno"; }
+function ebaZuchtDay() { return Math.floor(getServerNow() / 86400000); }
+function ebaZuchtScanned(tickMin) { return parseFloat(GM_getValue(ebaZuchtScanKey(), 0)) === tickMin; }
+function ebaZuchtBgRun() {
+  try {
+    if (!$("div#status").length) { return; }
+    var tk = getTickInfo(), tickMin = tk.nowTick / 60000;
+    if (!tk.done || ebaZuchtScanned(tickMin)) { return; }
+    if (parseFloat(GM_getValue(ebaZuchtNoKey(), -1)) === ebaZuchtDay()) { return; }
+    var lockKey = ebaZuchtLockKey(), now = getServerNow(), count = 0;
+    var p = ("" + GM_getValue(lockKey, "")).split("|");
+    if (p.length >= 4 && parseFloat(p[0]) === tickMin) {
+      var last = parseFloat(p[2]);
+      count = parseInt(p[1], 10) || 0;
+      if (count >= EBA_STOCK_MAX_TRIES) { return; }
+      if (!isNaN(last) && Math.abs(now - last) < EBA_STOCK_RETRY_MS) { return; }
+    }
+    var mine = tickMin + "|" + (count + 1) + "|" + now + "|" + now + "." + Math.random();
+    GM_setValue(lockKey, mine);
+    if (GM_getValue(lockKey, "") !== mine) { return; }
+    var fail = function() { /* Zähler bleibt: Wiederholung frühestens nach 10 Minuten */ };
+    ebaBgXhr({
+      method: "GET",
+      url: location.origin + "/ameisenzimmer.php?cat=8",
+      overrideMimeType: "text/html; charset=windows-1252",
+      timeout: 20000,
+      onload: function(response) {
+        try {
+          if (response.status && response.status !== 200) { fail(); return; }
+          var doc = new DOMParser().parseFromString(response.responseText, "text/html");
+          if (!$(doc).find("div#status").length) { fail(); return; } // ausgeloggt o. ä.
+          if (ebaZuchtScanned(tickMin) || getTickInfo().nowTick / 60000 !== tickMin) { return; }
+          var boxes = $(doc).find("h3:contains('Futtertierzucht')").length ? ebaZuchtParse($(doc)) : [];
+          if (!boxes.length) { GM_setValue(ebaZuchtNoKey(), ebaZuchtDay()); return; } // still nichts schreiben
+          GM_setValue(ebaZuchtScanKey(), tickMin);
+          ebaZuchtStore(boxes, null);
+        } catch (err) { fail(); }
+      },
+      onerror: fail,
+      ontimeout: fail
+    });
+  } catch (err) { /* Hintergrunderfassung darf nie eine Seite stören */ }
+}
+// Option eba_enable_bg_indicator: die Anzeige selbst hängt am zentralen Abruf (ebaBgXhr); hier nichts zu tun.
+function ebaBgIndicatorInit() {}
+function ebaZuchtLog() {
+  if (!ebaOptionOn("eba_enable_zucht_log")) { ebaZuchtMark("aus", 0); return; }
+  if (!ebaZuchtOnPage()) { ebaZuchtBgRun(); return; }
+  var intent = ebaZuchtTakeIntent();
+  try {
+    var boxes = ebaZuchtParse($(document));
+    ebaZuchtStore(boxes, intent);
+    if (boxes.length && getTickInfo().done) { GM_setValue(ebaZuchtScanKey(), getTickInfo().nowTick / 60000); } // Hintergrundabruf dieses Tick überflüssig
+    ebaZuchtMark(boxes.length ? "ok" : "leer", boxes.length);
+  } catch (err) { ebaZuchtMark("fehler", 0); }
+  if (ebaZuchtListening) { return; }
+  ebaZuchtListening = true;
+  var guard = function(e) {
+    var t = e.target, f = t && t.closest ? t.closest("form") : null;
+    if (!f) { return; }
+    if (e.type === "click" && !(t.type === "submit" || t.type === "image")) { return; }
+    ebaZuchtNote(f, e.type === "click" ? t : e.submitter);
+  };
+  document.addEventListener("click", guard, true);
+  document.addEventListener("submit", guard, true);
+}
+
 // Futter-Snapshots im Hintergrund holen (sequentiell, um den Server zu schonen)
 function queueFoodSnapshot(id, url, tickMin) {
   var k = srvKey() + id + "_" + tickMin;
@@ -1169,7 +1450,7 @@ function runFoodQueue() {
   foodQueueRunning = true;
   var next = function() { delete foodPending[job.qk]; ebaFoodChanged(); setTimeout(runFoodQueue, 300); };
   var fail = function() { delete foodQueued[job.qk]; next(); }; // Retry beim nächsten Aufruf erlauben
-  GM_xmlhttpRequest({
+  ebaBgXhr({
     method: "GET",
     url: job.url,
     overrideMimeType: "text/html; charset=windows-1252",
@@ -2110,7 +2391,7 @@ function ebaStockFetch(tickMin) {
   if (GM_getValue(lockKey, "") !== mine) { return; }
   var fail = function() { /* Zähler bleibt: Wiederholung frühestens nach 10 Minuten */ };
   try {
-    GM_xmlhttpRequest({
+    ebaBgXhr({
       method: "GET",
       url: location.origin + "/ameisenzimmer.php?cat=2",
       overrideMimeType: "text/html; charset=windows-1252",
@@ -3199,7 +3480,7 @@ function ebaRowDelLabel(key) {
   var rest = key.replace(/^eba_(hist|statistic|food)_(speed_)?/, "");
   if (key.indexOf("eba_hist_") === 0) {
     var names = { money: "Geld", points: "Punkte", tickdur: "Ticklänge", foodsearch: "Futtersuchen", antsearch: "Ameisensuchen",
-      stock_food: "Lager Futter", stock_acc: "Lager Zubehör", stock_nest: "Lager Nester", stock_furn: "Lager Möbel", stock_ants: "Lager Ameisen", shopprice: "Ankaufspreise" };
+      stock_food: "Lager Futter", stock_acc: "Lager Zubehör", stock_nest: "Lager Nester", stock_furn: "Lager Möbel", stock_ants: "Lager Ameisen", shopprice: "Ankaufspreise", zucht: "Futtertierzucht" };
     return names[rest] || rest;
   }
   if (/^\d+$/.test(rest)) { return (key.indexOf("eba_food_") === 0 ? "Futter " : "") + "Kolonie " + rest; }
@@ -5715,7 +5996,7 @@ function davRequest(method, url, body, headers, cb) {
   var called = false;
   var done = function(res) { if (called) { return; } called = true; cb(res); };
   try {
-    GM_xmlhttpRequest({
+    ebaBgXhr({
       method: method,
       url: url,
       headers: h,
@@ -5734,7 +6015,7 @@ function davRequest(method, url, body, headers, cb) {
       },
       onerror: function(r) { done({ ok: false, status: (r && r.status) || 0, body: "", etag: "", err: "network" }); },
       ontimeout: function() { done({ ok: false, status: 0, body: "", etag: "", err: "timeout" }); }
-    });
+    }, "dav");
   } catch (err) {
     done({ ok: false, status: 0, body: "", etag: "", err: "exception: " + err.message });
   }
@@ -9074,7 +9355,7 @@ function ebaCollParseProfile(html) {
 function ebaCollGetPage(path, cb) {
   var fin = false, end = function(h) { if (!fin) { fin = true; cb(h); } };
   try {
-    GM_xmlhttpRequest({
+    ebaBgXhr({
       method: "GET", url: location.origin + "/" + path,
       overrideMimeType: "text/html; charset=windows-1252", timeout: 20000,
       onload: function(r) { end(r.status && r.status !== 200 ? null : r.responseText); },
@@ -9599,4 +9880,5 @@ if (EBA_HOST_OK) {
     ebaOptionOn(k) && v[0]();
     var time = new Date().getTime()-timer;
   });
+  if (!ebaOptionOn("eba_enable_zucht_log")) { ebaZuchtMark("aus", 0); }
 }
