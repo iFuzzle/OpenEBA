@@ -8,7 +8,7 @@
 // @include        https://*.eatenbyants.de/*
 // @exclude        http://forum.eatenbyants.de/*
 // @exclude        https://forum.eatenbyants.de/*
-// @version        35.11
+// @version        35.12
 // @require        http://ajax.googleapis.com/ajax/libs/jquery/1/jquery.min.js
 // @grant          GM_getValue
 // @grant          GM_setValue
@@ -18,7 +18,7 @@
 // ==/UserScript==
 
 // Fallback für die angezeigte Skriptversion, falls GM_info fehlt (bei Versionserhöhung mit @version angleichen).
-const EBA_VERSION_FALLBACK = "35.11";
+const EBA_VERSION_FALLBACK = "35.12";
 function ebaScriptVersion() {
   try { if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) { return String(GM_info.script.version); } } catch (e) { /* ignorieren */ }
   return EBA_VERSION_FALLBACK;
@@ -143,7 +143,7 @@ const configItems = {
   "eba_enable_formi_statistic"               : [updateFormiStatistic, "Formicarien-Statistik", "Wird aktualisiert bei jedem Aufruf der Formicarien-&Uuml;bersicht. Aufzurufen dort mit dem Link <i>Statistik</i> bei jedem Formicarium. Optimiert zum Kopieren und Einf&uuml;gen in Excel und Co. Die Werte werden auch genutzt, um die Entwicklung von Eiern, Larven, Puppen, Ameisen und Punkten pro Stunde als jeweiligen Tooltip anzuzeigen. In der Formicarium-Einzelansicht stehen die Links <i>Verlauf | CSV | Tabelle</i> unter den Hungerleisten."],
   "eba_enable_food_snapshot"                 : [ebaFoodSnapshotDetail, "Futterbestand, Ausbruchschutz und Belegung pro Tick festhalten", "Beim ersten Aufruf der Formicarien-&Uuml;bersicht nach einem Tick wird die Futtertabelle jedes Formicariums samt Ausbruchschutz (Typ und Prozent, z.B. <i>PTFE 97,4</i>) im Hintergrund aus der Detailansicht geholt und in der Formicarien-Statistik erg&auml;nzt. Aus derselben Seite werden die Nummer jedes Futterpostens (hinter dem Zustand, z.B. <i>69% #118115885</i>) und die Belegung von Formicarium und Nest in Prozent (z.B. <i>48,8 / 29</i>) mitgeschrieben; die Belegung steht in der Tabelle und im CSV in zwei zus&auml;tzlichen Spalten. Es gibt keine zus&auml;tzlichen Abrufe. Wird die Detailansicht des Formicariums vorher aufgerufen, wird der Bestand direkt beim Laden bzw. unmittelbar vor dem F&uuml;ttern erfasst (Zustand vor dem F&uuml;ttern). Funktioniert nur zusammen mit der Formicarien-Statistik."],
   "eba_enable_feed_log"                      : [ebaFeedLog, "F&uuml;tterungen mitschreiben", "Jede vom Spiel best&auml;tigte F&uuml;tterung (Meldung <i>1g gemixtes Zuckerwasser gef&uuml;ttert</i>) wird als eine Zeile festgehalten: Tick, Formicarium, Sorte, Gramm, Nummer des neuen Futterpostens (falls eindeutig erkennbar) und Zeitpunkt. Eine gemeinsame Reihe f&uuml;r alle Kolonien; in der Tabelle einer Kolonie (Link <i>Tabelle</i>) stehen darunter ihre letzten F&uuml;tterungen. Ohne Best&auml;tigung des Spiels (Fehlermeldung, zu wenig Vorrat) wird nichts geschrieben. Es gibt keine zus&auml;tzlichen Abrufe; erfasst wird nur, was du selbst &uuml;ber die Detailansicht f&uuml;tterst (Button oder Taste z/p)."],
-  "eba_enable_zucht_log"                     : [ebaZuchtLog, "Futtertierzucht protokollieren", "Beim Aufruf der Seite <i>Futtertierzucht</i> (<i>ameisenzimmer.php?cat=8</i>) wird je Zuchtbox eine Zeile festgehalten: Tick, Box, Art, Beh&auml;ltergr&ouml;&szlig;e (800/400), Anzahl, Platzverbrauch %, Status %, Lagerbestand der Art und Zeitpunkt. Eine gemeinsame Reihe f&uuml;r alle Boxen. Identische Werte werden im selben Tick nicht doppelt geschrieben; &auml;ndern sie sich (z.B. nach Versorgen oder +/-), kommt eine neue Zeile hinzu, bei der die ausl&ouml;sende Aktion (+/-) mitgeschrieben wird. Erfasst wird beim eigenen Aufruf der Seite und zus&auml;tzlich durch einen einzigen Hintergrundabruf der Seite <i>ameisenzimmer.php?cat=8</i> je Tick (nach Tickende, wie beim Lagerbestand; fehlt die Zucht-Seite oder gibt es keine Box, wird an diesem Tag nicht erneut abgerufen). Die Reihe wird wie die anderen Historien exportiert und per WebDAV abgeglichen."],
+  "eba_enable_zucht_log"                     : [ebaZuchtLog, "Futtertierzucht protokollieren", "Beim Aufruf der Seite <i>Futtertierzucht</i> (<i>ameisenzimmer.php?cat=8</i>) wird je Zuchtbox eine Zeile festgehalten: Tick, Box, Art, Beh&auml;ltergr&ouml;&szlig;e (800/400), Anzahl, Platzverbrauch %, Status %, Lagerbestand der Art und Zeitpunkt. Eine gemeinsame Reihe f&uuml;r alle Boxen. Identische Werte werden im selben Tick nicht doppelt geschrieben; &auml;ndern sie sich (z.B. nach Versorgen oder +/-), kommt eine neue Zeile hinzu, bei der die ausl&ouml;sende Aktion (+/-) mitgeschrieben wird. Erfasst wird beim eigenen Aufruf der Seite und zus&auml;tzlich durch einen einzigen Hintergrundabruf der Seite <i>ameisenzimmer.php?cat=8</i> je Tick (nach Tickende, wie beim Lagerbestand; auch ohne Zucht wird je Tick einmal abgerufen, damit Daten ab dem ersten Tick mit aufgestellter Zucht erfasst werden). Die Reihe wird wie die anderen Historien exportiert und per WebDAV abgeglichen."],
   "eba_enable_bg_indicator"                  : [ebaBgIndicatorInit, "Hinweis bei Hintergrund-Abrufen anzeigen", "Solange openEBA im Hintergrund Seiten abruft (Statistik, Lager, Futtertierzucht, Preise ...) oder den WebDAV-Abgleich ausf&uuml;hrt, erscheint unten rechts eine kleine Plakette (<i>openEBA: l&auml;dt &hellip; (2/5)</i> bzw. <i>openEBA: Abgleich &hellip;</i>), die danach wieder verschwindet. Es ist ein einziges Element ohne Animation und ohne Zeitgeber; im Leerlauf kostet es nichts."],
   "eba_enable_mark_shop_messages"            : [enableMarkShopMessages, "Option zum Markieren von Kleinanzeigen-Nachrichten einblenden"],
   "eba_enable_sum_multiple_messages"         : [sumMultipleMessages, "Gleichartige Nachrichten zusammenfassen", "Nachrichten desselben Benutzers mit demselben Betreff werden zusammengefasst. Der Haken zum L&ouml;schen bezieht sich auf alle zusammengefassten Nachrichten!"],
@@ -1361,20 +1361,17 @@ function ebaZuchtMark(state, n) {
 // Hintergrunderfassung: höchstens EIN Abruf von ameisenzimmer.php?cat=8 je Tick und Server, nur nach
 // Tickende (wie das Lager, ebaStockFetch) und nur, wenn der Tick noch nicht erfasst ist (eigener Aufruf
 // der Seite nach Tickende zählt). Versuchszähler "<Tick>|<Versuche>|<Serverzeit ms>|<Kennung>" wie beim
-// Lager (alle Tabs, höchstens EBA_STOCK_MAX_TRIES Versuche, 10 min Abstand). Fehlt die Zucht (Seite ohne
-// Überschrift "Futtertierzucht" oder ohne Box), wird am selben Serverkalendertag nicht erneut abgerufen.
-// Ausgeloggt (Seite ohne div#status) zählt als Fehlversuch, nicht als "keine Zucht".
+// Lager (alle Tabs, höchstens EBA_STOCK_MAX_TRIES Versuche, 10 min Abstand). Eine Seite ohne Überschrift
+// "Futtertierzucht" oder ohne Box ist ein erfolgreicher Abruf ohne Zeilen (Tick erledigt, im nächsten Tick
+// wieder Abruf). Ausgeloggt (Seite ohne div#status) zählt als Fehlversuch.
 function ebaZuchtScanKey() { return "eba_inventory_" + srvKey() + "zuchtscan"; }
 function ebaZuchtLockKey() { return "eba_inventory_" + srvKey() + "zuchtlock"; }
-function ebaZuchtNoKey() { return "eba_inventory_" + srvKey() + "zuchtno"; }
-function ebaZuchtDay() { return Math.floor(getServerNow() / 86400000); }
 function ebaZuchtScanned(tickMin) { return parseFloat(GM_getValue(ebaZuchtScanKey(), 0)) === tickMin; }
 function ebaZuchtBgRun() {
   try {
     if (!$("div#status").length) { return; }
     var tk = getTickInfo(), tickMin = tk.nowTick / 60000;
     if (!tk.done || ebaZuchtScanned(tickMin)) { return; }
-    if (parseFloat(GM_getValue(ebaZuchtNoKey(), -1)) === ebaZuchtDay()) { return; }
     var lockKey = ebaZuchtLockKey(), now = getServerNow(), count = 0;
     var p = ("" + GM_getValue(lockKey, "")).split("|");
     if (p.length >= 4 && parseFloat(p[0]) === tickMin) {
@@ -1399,9 +1396,8 @@ function ebaZuchtBgRun() {
           if (!$(doc).find("div#status").length) { fail(); return; } // ausgeloggt o. ä.
           if (ebaZuchtScanned(tickMin) || getTickInfo().nowTick / 60000 !== tickMin) { return; }
           var boxes = $(doc).find("h3:contains('Futtertierzucht')").length ? ebaZuchtParse($(doc)) : [];
-          if (!boxes.length) { GM_setValue(ebaZuchtNoKey(), ebaZuchtDay()); return; } // still nichts schreiben
           GM_setValue(ebaZuchtScanKey(), tickMin);
-          ebaZuchtStore(boxes, null);
+          if (boxes.length) { ebaZuchtStore(boxes, null); } // ohne Box: erledigt, nichts schreiben
         } catch (err) { fail(); }
       },
       onerror: fail,
