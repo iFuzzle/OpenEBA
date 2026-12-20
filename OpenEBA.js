@@ -8,7 +8,7 @@
 // @include        https://*.eatenbyants.de/*
 // @exclude        http://forum.eatenbyants.de/*
 // @exclude        https://forum.eatenbyants.de/*
-// @version        35.13
+// @version        35.14
 // @require        http://ajax.googleapis.com/ajax/libs/jquery/1/jquery.min.js
 // @grant          GM_getValue
 // @grant          GM_setValue
@@ -18,7 +18,7 @@
 // ==/UserScript==
 
 // Fallback für die angezeigte Skriptversion, falls GM_info fehlt (bei Versionserhöhung mit @version angleichen).
-const EBA_VERSION_FALLBACK = "35.13";
+const EBA_VERSION_FALLBACK = "35.14";
 function ebaScriptVersion() {
   try { if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) { return String(GM_info.script.version); } } catch (e) { /* ignorieren */ }
   return EBA_VERSION_FALLBACK;
@@ -1380,7 +1380,12 @@ function ebaZuchtParse($root) {
       }
     });
     var fa = box.find("input[name=action][value=changeamount]").first().closest("form");
-    var anzahl = fa.length ? ebaZuchtInt(ebaZuchtCellText(fa.closest("td"))) : "";
+    // Spielseite: Anzahl steht als Textknoten direkt im <form> vor dem Eingabefeld ("587 &nbsp;..."), nicht daneben
+    var anzahl = "";
+    if (fa.length) {
+      var ft = fa.contents().filter(function() { return this.nodeType === 3; }).text();
+      anzahl = ebaZuchtInt(ft) || ebaZuchtInt(ebaZuchtCellText(fa.closest("td")));
+    }
     var pct = function(id) {
       var sp = box.find("[id='" + id + bid + "']").first();
       if (!sp.length) { return ""; }
