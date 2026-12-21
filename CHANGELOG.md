@@ -4,6 +4,10 @@ Alle Änderungen an openEBA seit dem Fork des Skripts von Pepper (Version 31, si
 
 ## Seit dem Fork
 
+- **35.16 Zucht-Rechner nur noch „nach dem Aufstellen nicht versorgt“:** Die Auswahl „Variante nur beim Aufstellen / stündlich versorgt“ ist entfernt. Wer stündlich da ist, stellt ohnehin jede Stunde 600 bei 100 % auf; der Rechner ist für „ich bin X Stunden weg, kein Versorgen dazwischen“. Es gilt immer die frühere Variante A.
+  - `EBA_ZUCHT_OPT` ist schlanker (nur noch `[Art][Behälter]`, Variante-B-Daten entfernt), `ebaZuchtOptLookup(art, kap, h)` ohne Variantenparameter. Alte gespeicherte Werte mit Variantenfeld werden ignoriert.
+  - Tooltip und Optionstext: Annahme Box frisch aufgestellt bzw. versorgt (Status 100 %) und danach nicht angefasst; für 1 h ist das Optimum immer 75 % Auslastung (600 bzw. 300).
+  - Test `core_zucht_rechner.js` angepasst (kein Varianten-Element, alter Speicher mit `v:"B"`).
 - **35.15 Zucht-Rechner „Optimum für X Stunden“:** Neue Option `eba_enable_zucht_rechner` (standardmäßig aus). Auf der Futtertierzucht-Seite (`ameisenzimmer.php?cat=8`) sitzt unter der Überschrift ein kleiner Rechner: Schieberegler 1–24 h, drei Buttons (Waldschaben, Mehlwürmer, Heimchen), Behälter groß (800) / klein (400), Variante „nur beim Aufstellen versorgt“ / „stündlich versorgt“ (Tooltip erklärt, dass Versorgen kostenlos ist und den Status auf 100 % setzt). Ausgabe: empfohlene Startmenge (bei Plateau von–bis, sonst eine Zahl) und erwarteter Zuwachs.
   - Feste Tabelle `EBA_ZUCHT_OPT` (Stand 22.12.2026, Herkunft und Modell im Kommentar im Skript), keine Laufzeitsimulation, keine Abrufe. Stichproben: 1 h Waldschaben groß → 600, +36; 24 h A → 268–281, +458; B → 209–216, +538.
   - Die Auswahl (Stunden, Art, Behälter, Variante) liegt lokal unter `eba_zuchtrechner_ui` (kein Server-Präfix, kein Verlaufsschlüssel): kein WebDAV-Abgleich, auch nicht im JSON-Export/-Import.
