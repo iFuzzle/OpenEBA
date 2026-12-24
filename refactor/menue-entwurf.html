@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>openEBA Menü-Entwurf</title>
+<meta name="claude:search" content="Klickbarer Entwurf für das neue openEBA-Menü: alle 59 Optionen in Reitern nach Spielbereichen, mit Suche, Unteroptionen und Kennzeichen für Abrufe und Speicherbedarf. Dunkelgrüner Stil wie die openEBA-Spielhilfe. Nichts wird gespeichert.">
+<style>
+/* Farben = Werte der heutigen Spielhilfe, hier als Variablen (Vorschlag für den gemeinsamen Stil) */
+:root{color-scheme:dark;
+  --e-grund:#0e2415;--e-tief:#0b1c11;--e-flaeche:#14391f;--e-flaeche2:#103018;--e-linie:#2a6a3a;
+  --e-akzent:#3cac56;--e-auf-akzent:#06200d;--e-text:#e6f5ea;--e-leise:#9cc9a8;--e-link:#8fe3a4;
+  --e-gut:#8fe3a4;--e-warn:#e8963c;--e-schlecht:#ff8a7a;--e-merk:#ffd75e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#07140b;color:var(--e-text);font:14px/1.4 Verdana,Arial,sans-serif}
+.huelle{max-width:900px;margin:0 auto;padding:12px;display:grid;grid-template-columns:150px minmax(0,700px);gap:12px;align-items:start}
+.vorspann{grid-column:1/-1;margin:0;color:var(--e-leise);font-size:13px}
+nav.links{background:var(--e-grund);border:1px solid var(--e-linie);border-radius:6px;padding:8px}
+nav.links .spiel{color:#5f8a6b;font-size:12px;border-bottom:1px solid var(--e-linie);padding-bottom:8px;margin-bottom:8px}
+nav.links b{display:block;margin-bottom:4px}
+nav.links button{display:block;width:100%;text-align:left;background:none;border:0;border-left:3px solid transparent;color:var(--e-link);font:inherit;padding:7px 6px;cursor:pointer}
+nav.links button.an{border-left-color:var(--e-akzent);background:var(--e-flaeche);color:#fff}
+main{background:var(--e-grund);border:1px solid var(--e-akzent);border-radius:6px;padding:10px 12px}
+.kopf{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline}
+h1{font-size:18px;margin:0;color:#fff}
+.kopf small{color:var(--e-leise)}
+.suche{margin-left:auto;width:210px}
+input[type=text],textarea,select{background:var(--e-tief);color:var(--e-text);border:1px solid var(--e-linie);border-radius:3px;padding:5px 7px;font:inherit}
+textarea{width:100%;height:64px;resize:vertical}
+.reiter{display:flex;flex-wrap:wrap;gap:3px;margin:10px 0;border-bottom:2px solid var(--e-akzent)}
+.reiter button{background:var(--e-flaeche);color:var(--e-text);border:1px solid var(--e-linie);border-bottom:0;border-radius:5px 5px 0 0;padding:6px 9px;cursor:pointer;font:inherit;font-size:13px}
+.reiter button.an{background:var(--e-akzent);color:var(--e-auf-akzent);font-weight:bold}
+.reiter i{font-style:normal;opacity:.75;font-size:11px}
+h2{font-size:14px;margin:14px 0 6px;color:var(--e-link);border-bottom:1px solid var(--e-linie);padding-bottom:2px}
+.zeile{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:2px 9px;padding:7px 8px;background:var(--e-flaeche);border:1px solid var(--e-linie);border-radius:5px;margin-bottom:5px;align-items:start}
+.zeile.unter{margin-left:26px;background:var(--e-flaeche2)}
+.zeile.zu{opacity:.55}
+.zeile label{cursor:pointer;font-weight:bold}
+.zeile p{margin:1px 0 0;color:var(--e-leise);font-size:12px}
+.feld{grid-column:2/-1;margin-top:5px}
+.feld span{display:block;font-size:12px;color:var(--e-leise);margin-bottom:2px}
+.schalter{appearance:none;width:36px;height:20px;border-radius:10px;background:var(--e-tief);border:1px solid var(--e-linie);position:relative;margin:0;cursor:pointer}
+.schalter::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:var(--e-leise)}
+.schalter:checked{background:var(--e-akzent);border-color:var(--e-akzent)}
+.schalter:checked::after{left:18px;background:var(--e-auf-akzent)}
+.marken{display:flex;flex-wrap:wrap;gap:3px;justify-content:flex-end;max-width:190px}
+.marke{font-size:11px;border-radius:3px;padding:1px 5px;border:1px solid var(--e-linie);color:var(--e-leise);white-space:nowrap}
+.marke.abruf{border-color:var(--e-warn);color:var(--e-warn)}
+.marke.daten{border-color:var(--e-merk);color:var(--e-merk)}
+button.knopf{background:var(--e-flaeche);color:var(--e-text);border:1px solid var(--e-akzent);border-radius:4px;padding:6px 11px;font:inherit;cursor:pointer;margin:0 4px 5px 0}
+button.knopf.ernst{border-color:var(--e-schlecht);color:var(--e-schlecht)}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{border:1px solid #1d4a2a;padding:3px 6px;text-align:left}
+th{background:#1c5a2d;color:#fff}td{background:var(--e-flaeche)}
+.rolle{overflow-x:auto}
+.hinweis{background:var(--e-flaeche);border:1px dashed var(--e-warn);border-radius:4px;padding:6px 9px;font-size:13px;margin:0 0 8px}
+.gut{color:var(--e-gut)}.warn{color:var(--e-warn)}
+mark{background:var(--e-merk);color:#222}
+:focus-visible{outline:2px solid var(--e-merk);outline-offset:2px}
+@media(max-width:760px){.huelle{grid-template-columns:minmax(0,1fr);padding:8px}nav.links{display:flex;flex-wrap:wrap;gap:4px;align-items:center}nav.links .spiel{display:none}nav.links b{margin:0 6px 0 0}nav.links button{width:auto;border-left:0;min-height:44px}
+ .suche{margin-left:0;width:100%;font-size:16px}.reiter button{min-height:40px}.zeile{grid-template-columns:40px minmax(0,1fr)}.marken{grid-column:2;justify-content:flex-start;max-width:none}.zeile.unter{margin-left:14px}}
+</style>
+</head>
+<body>
+<div class="huelle">
+<p class="vorspann">Entwurf zum Durchklicken. Zahlen im Reiter „Start“ sind Beispiele, gespeichert wird nichts. Links steht der openEBA-Block, wie er im Spielmenü jeder Seite aussehen soll.</p>
+<nav class="links" id="links"></nav>
+<main>
+  <div class="kopf"><h1 id="titel">openEBA: Einstellungen</h1><small id="fuss"></small><input type="text" class="suche" id="suche" placeholder="Option suchen …" aria-label="Option suchen"></div>
+  <div class="reiter" id="reiter"></div>
+  <div id="inhalt"></div>
+</main>
+</div>
+<script>
+{
+// Zeile: [Schlüssel, Titel, Kurztext, {m:[[Art,Text]], u:[Unterzeilen], f:Feldbeschriftung, frei:1 = gehört optisch dazu, läuft aber allein}]
+const A = (t) => ["abruf", t], D = (t) => ["daten", t], N = (t) => ["", t];
+const GRUPPEN = [
+ ["ameisenzimmer","Ameisenzimmer",[["Übersicht und Einzelansicht",[
+  ["eba_enable_max_points","Maximale Punkte und Zuwachs","12340 / 50000 +37 hinter den Punkten jeder Kolonie",{u:[
+    ["eba_enable_growth_percent","Auswachszustand in Prozent","(99,9 %) mit Wachstumsphase und Warnung bei vollem Nest",{frei:1}]]}],
+  ["eba_enable_overview_escape","Ausbruchschutz in der Übersicht","Prozentwert aus dem letzten Tick",{m:[N("braucht Futter und Belegung")],u:[
+    ["eba_enable_overview_escape_bar","mit Balken","Balken vor dem Wert"]]}],
+  ["eba_enable_copy_percentages","Hunger mit Nachkommastelle","genauer Wert statt gerundeter Prozente"],
+  ["eba_enable_max_habitat","Höchstens nötige Behausung","zeigt bei „wechseln“, welches Nest und Formicarium reicht"],
+  ["eba_enable_formi_mark","Kolonien markieren","Stern, Ausrufezeichen oder Haken neben dem Namen"]]],
+  ["Bedienung",[
+  ["eba_enable_key_navi","Tastatur","v / n blättert zwischen Formicarien, z / p füttert"],
+  ["eba_enable_formi_move_form","Fütterformular über die Futtertabelle",""],
+  ["eba_enable_form_move_form","„Formicarium einrichten“ nach oben",""]]]]],
+ ["lager","Lager & Zucht",[["Lager",[
+  ["eba_enable_stock_filter","Ameisen im Lager zusammenfassen",""],
+  ["eba_enable_stock_sort","Nester und Formicarien nach Größe ordnen","statt alphabetisch"],
+  ["eba_enable_show_inventory","Inventar in der Seitenleiste","ausgewählte Bestände links im Menü",{m:[A("1 Abruf je Tick")],f:"Begriffe, einer pro Zeile (Ameisen mit @Art)"}]]],
+  ["Futtertierzucht",[
+  ["eba_enable_zucht_rechner","Zucht-Rechner","beste Startmenge für 1 bis 24 Stunden"],
+  ["eba_enable_food_move_form","„Futtertierzucht einrichten“ nach oben",""]]]]],
+ ["markt","Markt",[["Ameisenshop",[
+  ["eba_enable_always_show_shop_prices","Ankaufspreise im Menü","neben dem Eintrag Ameisenshop",{m:[A("1 Abruf je Stunde")],u:[
+    ["eba_enable_highlight_shop_prices","Preise färben","ab 95, 98 und 100 % des Höchstpreises",{frei:1}]]}],
+  ["eba_enable_shop_price_minmax","Gemessenes Min./Max. im Ankauf","eigene Spalte in der Kurstabelle",{m:[N("braucht Ankaufspreise")]}]]],
+  ["Kleinanzeigen",[
+  ["eba_enable_shop_filter","Angebote ausblenden","nach Ware oder Anbieter",{f:"Suchbegriffe, einer pro Zeile"}],
+  ["eba_enable_shop_sumMultipleShopLines","Gleiche Angebote zusammenfassen","(3x) vor dem Verkäufer",{u:[
+    ["eba_enable_shop_filterAdditionalShopLines","nur das erste je Verkäufer","auch bei anderem Preis, nach Sortierung",{frei:1}]]}],
+  ["eba_enable_shop_filter_by_category","Auswahlliste nach Kategorie",""],
+  ["eba_enable_shop_move_selection","Gewählte Ware nach oben",""],
+  ["eba_enable_shop_remember_prices","Preise und Mengen merken","für das nächste eigene Angebot"],
+  ["eba_enable_shop_separator","Trennlinien zwischen Waren",""],
+  ["eba_enable_shop_move_form","Formular über die Tabelle",""]]]]],
+ ["draussen","Draußen & Arbeit",[["Ameisen und Futter suchen",[
+  ["eba_enable_search_species","Findbare Arten je Suchort","Community-Daten"],
+  ["eba_enable_search_wanted","Gesuchte Arten hervorheben","im Suchergebnis",{f:"Arten auswählen (Liste wie heute, je Server)"}],
+  ["eba_enable_search_history_view","Ältere Suchergebnisse zeigen","unter den letzten 10 des Spiels",{m:[D("speichert")]}]]],
+  ["Jobs und Forschung",[
+  ["eba_enable_process_jobs","Stundenlohn und Endzeit","bei Jobs, Forschung und Suchen"],
+  ["eba_enable_research_level","Tatsächlich erforschte Stufe","angezeigte Stufe um 1 verringern"]]]]],
+ ["post","Nachrichten & Profil",[["Nachrichten",[
+  ["eba_enable_sum_multiple_messages","Gleichartige Nachrichten zusammenfassen","gleicher Absender und Betreff"],
+  ["eba_enable_message_filter","Absender ausblenden","",{f:"Absender, einer pro Zeile (heute dieselbe Liste wie bei den Kleinanzeigen)"}],
+  ["eba_enable_mark_shop_messages","Kleinanzeigen-Nachrichten markieren",""]]],
+  ["Spielerprofile",[
+  ["eba_enable_profile_nav","Zur vorherigen / nächsten ID blättern","Links neben dem Namen",{u:[
+    ["eba_enable_profile_hotkeys","auch mit Q / E","",{frei:1}]]}]]]]],
+ ["aufzeichnung","Aufzeichnung",[["Was openEBA je Tick mitschreibt",[
+  ["eba_enable_formi_statistic","Kolonien","Arbeiterinnen, Brut, Punkte, Hunger; beim Öffnen der Übersicht",{m:[D("ca. 80 B je Kolonie und Tick")],u:[
+    ["eba_enable_food_snapshot","Futter, Ausbruchschutz, Belegung","aus der Detailansicht",{m:[A("1 Abruf je Kolonie und Tick"),D("größter Anteil")]}]]}],
+  ["eba_enable_global_statistic","Geld, Punkte, Ticklänge","von jeder Seite",{m:[A("1 Abruf je Tick")]}],
+  ["eba_enable_stock_history","Lagerbestand","Futter, Zubehör, Behausungen, Möbel, Ameisen",{m:[A("1 Abruf je Tick")]}],
+  ["eba_enable_shop_price_history","Ankaufspreise","mit Diagrammen im Ankauf",{m:[N("nutzt Abruf der Menüpreise")]}],
+  ["eba_enable_zucht_log","Futtertierzucht","Anzahl und Status je Box",{m:[A("1 Abruf je Tick")]}],
+  ["eba_enable_feed_log","Fütterungen","was du selbst fütterst"],
+  ["eba_enable_search_statistic","Suchergebnisse","Futter- und Ameisensuchen"]]],
+  ["Anzeige",[
+  ["eba_enable_history_charts","Verlauf mit Diagrammen","Kurven bei Geld und Punkten, Seite „Verlauf“"],
+  ["eba_enable_bg_indicator","Hinweis bei Hintergrund-Abrufen","kleine Plakette unten rechts"]]]]],
+ ["allgemein","Allgemein",[["Oberfläche",[
+  ["eba_modify_gui","Layout anpassen","Breiten, Umbrüche, Meldungen im Kopf"],
+  ["eba_sort_filter_options","Auswahllisten sortieren und zusammenfassen",""],
+  ["eba_enable_stat_beautify","Statistik lesbarer","1.000er-Punkte, Abstand zu den eigenen Punkten"],
+  ["eba_enableBookmarks","Eigene Links im Menü","",{f:"Text;Link, einer pro Zeile"}],
+  ["eba_enable_note","Notizblock","nur auf diesem Gerät"],
+  ["eba_snow","Schnee",""]]],
+  ["Countdown",[
+  ["eba_disable_reload","Kein automatisches Neuladen","nach Ende von Job oder Forschung"],
+  ["eba_enable_sound_on_job_end","Ton am Ende",""]]],
+  ["Spielhilfe",[
+  ["eba_enable_spielhilfe","Spielhilfe","Arten, Wohnungen, Forschung, Jobs (Community-Daten)",{u:[
+    ["eba_enable_spielhilfe_everywhere","Link auf jeder Seite","entfällt, wenn der openEBA-Block überall steht"]]}],
+  ["eba_enable_lexikon_food_life","Haltbarkeit im Futter-Lexikon",""]]]]],
+ ["daten","Daten & Abgleich",[["Zwischen Geräten",[
+  ["eba_enable_webdav_sync","Abgleich per WebDAV / Nextcloud","höchstens einmal je Tick",{f:"Ordner-URL, Benutzer, Passwort · Haken: Futter mit abgleichen, Markierungen mit abgleichen"}]]],
+  ["Speicher",[
+  ["eba_enable_history_compaction","Alte Messpunkte ausdünnen","löscht unwiderruflich, nicht zusammen mit WebDAV"]]]]]
+];
+const an = new Set(["eba_enable_max_points","eba_enable_formi_statistic","eba_enable_food_snapshot","eba_enable_overview_escape","eba_enable_history_charts","eba_enable_spielhilfe"]);
+let bereich = "Einstellungen", reiter = "start", q = "";
+const $ = (id) => document.getElementById(id);
+const e = (s) => String(s).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
+const flach = (liste, eltern) => liste.flatMap((z) => [{ z, eltern }, ...flach((z[3] || {}).u || [], z[0])]);
+const alle = GRUPPEN.flatMap((g) => g[2].flatMap((a) => flach(a[1]).map((x) => ({ ...x, g: g[0] }))));
+const zeile = ({ z, eltern }) => {
+  const o = z[3] || {}, zu = eltern && !o.frei && !an.has(eltern);
+  return `<div class="zeile${eltern ? " unter" : ""}${zu ? " zu" : ""}"><input type="checkbox" class="schalter" id="${z[0]}"${an.has(z[0]) ? " checked" : ""}>
+   <div><label for="${z[0]}">${e(z[1])}</label>${z[2] ? `<p>${e(z[2])}</p>` : ""}</div>
+   <div class="marken">${(o.m || []).map((m) => `<span class="marke ${m[0]}">${e(m[1])}</span>`).join("")}</div>
+   ${o.f && an.has(z[0]) ? `<div class="feld"><span>${e(o.f)}</span><textarea aria-label="${e(o.f)}"></textarea></div>` : ""}</div>`;
+};
+const START = () => `<p class="hinweis"><b>${an.size} von ${alle.length} Optionen sind an.</b> Alles ist ab Werk aus. Neu hier? <button class="knopf" id="grund">Grundausstattung einschalten</button></p>
+ <h2>Aufzeichnung auf einen Blick</h2><div class="rolle"><table><tr><th>Reihe</th><th>Letzter Tick</th><th>Messungen</th><th>Größe</th></tr>
+ <tr><td>Kolonien (12)</td><td class="gut">20:00</td><td>13.700</td><td>1.000 kB</td></tr><tr><td>Futter und Belegung</td><td class="gut">20:00</td><td>13.500</td><td>3.000 kB</td></tr>
+ <tr><td>Lager</td><td class="warn">18:00</td><td>1.100</td><td>800 kB</td></tr><tr><td>Fütterungen</td><td>aus</td><td>–</td><td>–</td></tr></table></div>
+ <h2>Zustand</h2><p>WebDAV: <span class="gut">zuletzt 20:04, ohne Fehler</span><br>Fehler in dieser Sitzung: keine</p>`;
+const DATEN = `<h2>Sichern und übertragen</h2><button class="knopf">Exportieren</button><button class="knopf">Importieren</button>
+ <h2>Kolonie umziehen</h2><p>Zwei Historien zusammenführen, wenn das Spiel eine neue ID vergeben hat (Formular wie heute).</p>
+ <h2>Löschen</h2><button class="knopf ernst">Nur dieser Server</button><button class="knopf ernst">Alles löschen</button>`;
+const ANDERE = {
+ Verlauf: ["Reiter: Allgemein (Geld, Punkte, Ticklänge) · Kolonien · Lager · Zucht · Preise · Suchen", "Gleicher Rahmen und gleiche Bausteine. Der alte Link #eba-verlauf-<ID> öffnet weiter direkt die Kolonie."],
+ Spielhilfe: ["Reiter bleiben, wie sie sind: Ameisen, Vergleich, Wohnungen, Forschungsbaum, Ziele & Bonus, Jobs, ASW, Futter, Sammlung, Abzeichen, Info", "Sie ist die Vorlage für diesen Entwurf und wandert nur in den gemeinsamen Rahmen."]
+};
+function zeichne() {
+  $("links").innerHTML = `<div class="spiel">Spielmenü der jeweiligen Seite</div><b>openEBA</b>` + ["Einstellungen", "Verlauf", "Spielhilfe"].map((b) => `<button data-b="${b}" class="${b === bereich ? "an" : ""}">${b}</button>`).join("");
+  $("titel").textContent = "openEBA: " + bereich;
+  $("fuss").textContent = bereich === "Einstellungen" ? "Version x.y · Normalserver" : "";
+  $("suche").hidden = bereich !== "Einstellungen";
+  if (bereich !== "Einstellungen") { $("reiter").innerHTML = ""; $("inhalt").innerHTML = ANDERE[bereich].map((t) => `<p class="hinweis">${e(t)}</p>`).join(""); return; }
+  $("reiter").innerHTML = [["start", "Start"], ...GRUPPEN].map((g) => { const n = alle.filter((x) => x.g === g[0]); return `<button data-r="${g[0]}" class="${!q && g[0] === reiter ? "an" : ""}">${e(g[1])}${n.length ? ` <i>${n.filter((x) => an.has(x.z[0])).length}/${n.length}</i>` : ""}</button>`; }).join("");
+  if (q) {
+    const t = alle.filter((x) => (x.z[1] + " " + x.z[2]).toLowerCase().includes(q));
+    $("inhalt").innerHTML = t.length ? t.map((x) => zeile({ z: x.z })).join("") : `<p>Nichts gefunden.</p>`;
+  } else if (reiter === "start") { $("inhalt").innerHTML = START(); }
+  else {
+    const g = GRUPPEN.find((x) => x[0] === reiter);
+    $("inhalt").innerHTML = g[2].map((a) => `<h2>${e(a[0])}</h2>` + flach(a[1]).map(zeile).join("")).join("") + (reiter === "daten" ? DATEN : "");
+  }
+}
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest("button"); if (!b) return;
+  if (b.dataset.b) { bereich = b.dataset.b; zeichne(); }
+  if (b.dataset.r) { reiter = b.dataset.r; q = ""; $("suche").value = ""; zeichne(); }
+  if (b.id === "grund") { ["eba_enable_max_points","eba_enable_growth_percent","eba_enable_copy_percentages","eba_enable_process_jobs","eba_enable_formi_statistic","eba_enable_global_statistic","eba_enable_history_charts"].forEach((k) => an.add(k)); zeichne(); }
+});
+document.addEventListener("change", (ev) => {
+  const k = ev.target.id; if (!ev.target.classList.contains("schalter")) return;
+  const x = alle.find((y) => y.z[0] === k);
+  if (ev.target.checked) { an.add(k); if (x.eltern && !(x.z[3] || {}).frei) an.add(x.eltern); }
+  else { an.delete(k); flach((x.z[3] || {}).u || []).forEach((u) => { if (!(u.z[3] || {}).frei) an.delete(u.z[0]); }); }
+  zeichne(); const n = $(k); if (n) n.focus();
+});
+$("suche").addEventListener("input", (ev) => { q = ev.target.value.trim().toLowerCase(); zeichne(); });
+zeichne();
+}
+</script>
+</body>
+</html>

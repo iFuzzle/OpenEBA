@@ -1,5 +1,7 @@
 # v35 „Refactor“ – Plan und ToDo-Liste
 
+> **Aktueller Plan (24.12.2026):** [refactor/PLAN.md](refactor/PLAN.md). Diese Datei bleibt als Checkliste je Bereich; bei Widersprüchen gilt der neue Plan.
+
 **Status: NICHT gestartet.** Wird erst auf ausdrücklichen Befehl des Nutzers abgearbeitet (nach Merge von PR #8, beta → main). Die Major-Version 35 setzt der Nutzer selbst (siehe CLAUDE.md).
 
 ## Ziele
