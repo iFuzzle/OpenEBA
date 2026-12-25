@@ -1,6 +1,6 @@
 # openEBA-Statistik
 
-Zweites, eigenständiges Userskript (`OpenEBA-Statistik.user.js`, Stand 0.1). Es sammelt **spielweite** Statistikdaten, nicht die eigenen Kolonien. Gedacht für einen dauerhaft laufenden Remote-Chromium (eba.ifuzzle.de, Tampermonkey), in dem das eba-browser-Helferskript stündlich um hh:05 Seiten öffnet. `OpenEBA.js` wird nicht verändert.
+Zweites, eigenständiges Userskript (`OpenEBA-Statistik.user.js`, Stand 0.1). Es sammelt **spielweite** Statistikdaten, nicht die eigenen Kolonien. Gedacht für einen dauerhaft laufenden Remote-Chromium (Tampermonkey), in dem das eba-browser-Helferskript stündlich um hh:05 Seiten öffnet. `OpenEBA.js` wird nicht verändert.
 
 Installation: Datei als Userskript installieren (Install-URL endet auf `.user.js`). `@match` ist nur `https://www.eatenbyants.de/*` (Normalserver). Der Code kennt auch `speed.` (Dateien `…_speed`, Tick 12 min); dafür müsste ein `@match` ergänzt werden.
 
