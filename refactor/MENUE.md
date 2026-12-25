@@ -21,6 +21,8 @@ Vorschlag. Zum Durchklicken: [menue-entwurf.html](menue-entwurf.html) (Datei her
 | Verlauf | `stats.php#eba-verlauf[-<id>]` (wie bisher) |
 | Spielhilfe | `lexikon.php#eba-spielhilfe[:<reiter>]` (wie bisher), nur bei eingeschalteter Spielhilfe |
 
+Der Block nimmt auch auf, was openEBA heute einzeln in die linke Spalte hängt: eigene Links, Inventar und Notizblock (zugeklappt). Fünf Funktionen suchen sich dort bisher jede selbst einen Platz.
+
 Alle drei nutzen denselben Rahmen: Titel, Reiter, Inhalt. Die bisherigen Links funktionieren weiter.
 
 **Reiter der Einstellungen:** nach den Bereichen des Spiels, nicht nach der Technik.
@@ -28,14 +30,21 @@ Alle drei nutzen denselben Rahmen: Titel, Reiter, Inhalt. Die bisherigen Links f
 | Reiter | Inhalt | Optionen |
 |---|---|---|
 | Start | Was zeichnet openEBA auf, wann zuletzt, wie groß; Zustand des Abgleichs; Fehler; Grundausstattung | – |
-| Ameisenzimmer | Übersicht, Einzelansicht, Tastatur | 10 |
-| Lager & Zucht | Lager, Inventar, Zucht-Rechner | 5 |
-| Markt | Ameisenshop, Kleinanzeigen | 11 |
-| Draußen & Arbeit | Suchen, Jobs, Forschung | 5 |
-| Nachrichten & Profil | Nachrichten, Spielerprofile | 5 |
-| Aufzeichnung | alles, was je Tick gespeichert wird | 10 |
-| Allgemein | Layout, Countdown, Notizen, Spielhilfe | 11 |
-| Daten & Abgleich | WebDAV, Export/Import, Kolonie umziehen, Löschen | 1 |
+| Ameisenzimmer | Formicarien, Lager, Futtertierzucht (wie das gleichnamige Spielmenü) | 12 |
+| Markt | Ameisenshop, Kleinanzeigen, selbst verkaufen | 10 |
+| Aktionen | Suchen, Jobs, Forschung und was am Ende des Countdowns passiert | 7 |
+| Spieler | Nachrichten, Profile, Statistik | 6 |
+| Daten | aufzeichnen, ansehen, abgleichen, Export/Import, Kolonie umziehen, Löschen | 11 |
+| Oberfläche | Aussehen, Formulare nach oben, openEBA-Block, Spielhilfe | 12 |
+
+**Änderungen gegenüber dem ersten Entwurf** (neun Reiter):
+
+- „Lager & Zucht“ gehört im Spiel zum Ameisenzimmer und hatte nur fünf Optionen.
+- „Aufzeichnung“ und „Daten & Abgleich“ sind ein Thema. Der zweite Reiter hatte nur noch eine Option.
+- Die Countdown-Optionen stehen bei den Aktionen, die Statistik bei den Spielern. Beide lagen unter „Allgemein“, dem Sammelbecken.
+- Die vier Optionen „Formular nach oben“ waren auf drei Reiter verteilt und stehen jetzt zusammen.
+- Sieben Reiter passen am PC in eine Zeile und am Handy in drei statt vier.
+- Hängt eine Option an einem anderen Reiter, führt ihre Marke direkt dorthin.
 
 ## 3 Eine Zeile je Option
 
@@ -79,4 +88,6 @@ Die Farben der Spielhilfe werden zu benannten Variablen und gelten für alle dre
 
 **Einfügungen in Spielseiten** (Punktezuwachs, Ausbruchschutz, Markierungen) behalten Schrift und Hintergrund des Spiels und übernehmen nur die vier Zustandsfarben.
 
-**Handy:** ab 959 px Breite abwärts, wie im Spiel. Reiter brechen um, Marken rutschen unter den Text, Tooltips öffnen per Antippen.
+**Ankaufspreise im Menü am Handy:** Die auf 15 % verkleinerte Tabelle ist dort nicht lesbar und verdeckt den Nachbarknopf. Am Handy bleibt der Knopf „Ameisenshop“ unverändert, die Preise stehen zugeklappt im openEBA-Block.
+
+**Handy:** ab 959 px Breite abwärts, wie im Spiel. Beim Öffnen springt die Seite zum openEBA-Rahmen, weil darüber sonst Kopf und Spielmenü den ganzen Bildschirm füllen. Reiter brechen um, Marken rutschen unter den Text, Tooltips öffnen per Antippen.

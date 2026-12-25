@@ -46,6 +46,7 @@ h2{font-size:14px;margin:14px 0 6px;color:var(--e-link);border-bottom:1px solid 
 .marken{display:flex;flex-wrap:wrap;gap:3px;justify-content:flex-end;max-width:190px}
 .marke{font-size:11px;border-radius:3px;padding:1px 5px;border:1px solid var(--e-linie);color:var(--e-leise);white-space:nowrap}
 .marke.abruf{border-color:var(--e-warn);color:var(--e-warn)}
+.marke.zu{background:none;font-family:inherit;cursor:pointer;color:var(--e-link)}
 .marke.daten{border-color:var(--e-merk);color:var(--e-merk)}
 button.knopf{background:var(--e-flaeche);color:var(--e-text);border:1px solid var(--e-akzent);border-radius:4px;padding:6px 11px;font:inherit;cursor:pointer;margin:0 4px 5px 0}
 button.knopf.ernst{border-color:var(--e-schlecht);color:var(--e-schlecht)}
@@ -73,83 +74,86 @@ mark{background:var(--e-merk);color:#222}
 </div>
 <script>
 {
-// Zeile: [Schlüssel, Titel, Kurztext, {m:[[Art,Text]], u:[Unterzeilen], f:Feldbeschriftung, frei:1 = gehört optisch dazu, läuft aber allein}]
-const A = (t) => ["abruf", t], D = (t) => ["daten", t], N = (t) => ["", t];
+// Zeile: [Schlüssel, Titel, Kurztext, {m:[[Art,Text,Reiter]], u:[Unterzeilen], f:Feldbeschriftung, frei:1 = gehört optisch dazu, läuft aber allein}]
+const A = (t) => ["abruf", t], D = (t) => ["daten", t], Z = (t, r) => ["zu", t, r];
 const GRUPPEN = [
- ["ameisenzimmer","Ameisenzimmer",[["Übersicht und Einzelansicht",[
+ ["ameisenzimmer","Ameisenzimmer",[["Formicarien",[
   ["eba_enable_max_points","Maximale Punkte und Zuwachs","12340 / 50000 +37 hinter den Punkten jeder Kolonie",{u:[
     ["eba_enable_growth_percent","Auswachszustand in Prozent","(99,9 %) mit Wachstumsphase und Warnung bei vollem Nest",{frei:1}]]}],
-  ["eba_enable_overview_escape","Ausbruchschutz in der Übersicht","Prozentwert aus dem letzten Tick",{m:[N("braucht Futter und Belegung")],u:[
+  ["eba_enable_overview_escape","Ausbruchschutz in der Übersicht","Prozentwert aus dem letzten Tick",{m:[Z("braucht Futter-Aufzeichnung","daten")],u:[
     ["eba_enable_overview_escape_bar","mit Balken","Balken vor dem Wert"]]}],
   ["eba_enable_copy_percentages","Hunger mit Nachkommastelle","genauer Wert statt gerundeter Prozente"],
   ["eba_enable_max_habitat","Höchstens nötige Behausung","zeigt bei „wechseln“, welches Nest und Formicarium reicht"],
-  ["eba_enable_formi_mark","Kolonien markieren","Stern, Ausrufezeichen oder Haken neben dem Namen"]]],
-  ["Bedienung",[
-  ["eba_enable_key_navi","Tastatur","v / n blättert zwischen Formicarien, z / p füttert"],
-  ["eba_enable_formi_move_form","Fütterformular über die Futtertabelle",""],
-  ["eba_enable_form_move_form","„Formicarium einrichten“ nach oben",""]]]]],
- ["lager","Lager & Zucht",[["Lager",[
+  ["eba_enable_formi_mark","Kolonien markieren","Stern, Ausrufezeichen oder Haken neben dem Namen"],
+  ["eba_enable_key_navi","Tastatur","v / n blättert zwischen Formicarien, z / p füttert"]]],
+  ["Lager",[
   ["eba_enable_stock_filter","Ameisen im Lager zusammenfassen",""],
   ["eba_enable_stock_sort","Nester und Formicarien nach Größe ordnen","statt alphabetisch"],
-  ["eba_enable_show_inventory","Inventar in der Seitenleiste","ausgewählte Bestände links im Menü",{m:[A("1 Abruf je Tick")],f:"Begriffe, einer pro Zeile (Ameisen mit @Art)"}]]],
+  ["eba_enable_show_inventory","Inventar in der Seitenleiste","ausgewählte Bestände im openEBA-Block",{m:[A("1 Abruf je Tick")],f:"Begriffe, einer pro Zeile (Ameisen mit @Art)"}]]],
   ["Futtertierzucht",[
-  ["eba_enable_zucht_rechner","Zucht-Rechner","beste Startmenge für 1 bis 24 Stunden"],
-  ["eba_enable_food_move_form","„Futtertierzucht einrichten“ nach oben",""]]]]],
+  ["eba_enable_zucht_rechner","Zucht-Rechner","beste Startmenge für 1 bis 24 Stunden"]]]]],
  ["markt","Markt",[["Ameisenshop",[
   ["eba_enable_always_show_shop_prices","Ankaufspreise im Menü","neben dem Eintrag Ameisenshop",{m:[A("1 Abruf je Stunde")],u:[
     ["eba_enable_highlight_shop_prices","Preise färben","ab 95, 98 und 100 % des Höchstpreises",{frei:1}]]}],
-  ["eba_enable_shop_price_minmax","Gemessenes Min./Max. im Ankauf","eigene Spalte in der Kurstabelle",{m:[N("braucht Ankaufspreise")]}]]],
+  ["eba_enable_shop_price_minmax","Gemessenes Min./Max. im Ankauf","eigene Spalte in der Kurstabelle",{m:[Z("braucht Preis-Aufzeichnung","daten")]}]]],
   ["Kleinanzeigen",[
   ["eba_enable_shop_filter","Angebote ausblenden","nach Ware oder Anbieter",{f:"Suchbegriffe, einer pro Zeile"}],
   ["eba_enable_shop_sumMultipleShopLines","Gleiche Angebote zusammenfassen","(3x) vor dem Verkäufer",{u:[
     ["eba_enable_shop_filterAdditionalShopLines","nur das erste je Verkäufer","auch bei anderem Preis, nach Sortierung",{frei:1}]]}],
+  ["eba_enable_shop_separator","Trennlinien zwischen Waren",""]]],
+  ["Selbst verkaufen",[
   ["eba_enable_shop_filter_by_category","Auswahlliste nach Kategorie",""],
   ["eba_enable_shop_move_selection","Gewählte Ware nach oben",""],
-  ["eba_enable_shop_remember_prices","Preise und Mengen merken","für das nächste eigene Angebot"],
-  ["eba_enable_shop_separator","Trennlinien zwischen Waren",""],
-  ["eba_enable_shop_move_form","Formular über die Tabelle",""]]]]],
- ["draussen","Draußen & Arbeit",[["Ameisen und Futter suchen",[
+  ["eba_enable_shop_remember_prices","Preise und Mengen merken","für das nächste eigene Angebot"]]]]],
+ ["aktionen","Aktionen",[["Ameisen und Futter suchen",[
   ["eba_enable_search_species","Findbare Arten je Suchort","Community-Daten"],
   ["eba_enable_search_wanted","Gesuchte Arten hervorheben","im Suchergebnis",{f:"Arten auswählen (Liste wie heute, je Server)"}],
   ["eba_enable_search_history_view","Ältere Suchergebnisse zeigen","unter den letzten 10 des Spiels",{m:[D("speichert")]}]]],
   ["Jobs und Forschung",[
   ["eba_enable_process_jobs","Stundenlohn und Endzeit","bei Jobs, Forschung und Suchen"],
-  ["eba_enable_research_level","Tatsächlich erforschte Stufe","angezeigte Stufe um 1 verringern"]]]]],
- ["post","Nachrichten & Profil",[["Nachrichten",[
+  ["eba_enable_research_level","Tatsächlich erforschte Stufe","angezeigte Stufe um 1 verringern"]]],
+  ["Wenn die Aktion fertig ist",[
+  ["eba_disable_reload","Kein automatisches Neuladen",""],
+  ["eba_enable_sound_on_job_end","Ton abspielen",""]]]]],
+ ["spieler","Spieler",[["Nachrichten",[
   ["eba_enable_sum_multiple_messages","Gleichartige Nachrichten zusammenfassen","gleicher Absender und Betreff"],
   ["eba_enable_message_filter","Absender ausblenden","",{f:"Absender, einer pro Zeile (eigene Liste)"}],
   ["eba_enable_mark_shop_messages","Kleinanzeigen-Nachrichten markieren",""]]],
-  ["Spielerprofile",[
+  ["Profile und Statistik",[
   ["eba_enable_profile_nav","Zur vorherigen / nächsten ID blättern","Links neben dem Namen",{u:[
-    ["eba_enable_profile_hotkeys","auch mit Q / E","",{frei:1}]]}]]]]],
- ["aufzeichnung","Aufzeichnung",[["Was openEBA je Tick mitschreibt",[
+    ["eba_enable_profile_hotkeys","auch mit Q / E","",{frei:1}]]}],
+  ["eba_enable_stat_beautify","Statistik lesbarer","1.000er-Punkte, Abstand zu den eigenen Punkten"]]]]],
+ ["daten","Daten",[["Je Tick aufzeichnen",[
   ["eba_enable_formi_statistic","Kolonien","Arbeiterinnen, Brut, Punkte, Hunger; beim Öffnen der Übersicht",{m:[D("ca. 80 B je Kolonie und Tick")],u:[
     ["eba_enable_food_snapshot","Futter, Ausbruchschutz, Belegung","aus der Detailansicht",{m:[A("1 Abruf je Kolonie und Tick"),D("größter Anteil")]}]]}],
   ["eba_enable_global_statistic","Geld, Punkte, Ticklänge","von jeder Seite",{m:[A("1 Abruf je Tick")]}],
   ["eba_enable_stock_history","Lagerbestand","Futter, Zubehör, Behausungen, Möbel, Ameisen",{m:[A("1 Abruf je Tick")]}],
-  ["eba_enable_shop_price_history","Ankaufspreise","mit Diagrammen im Ankauf",{m:[N("nutzt Abruf der Menüpreise")]}],
-  ["eba_enable_zucht_log","Futtertierzucht","Anzahl und Status je Box",{m:[A("1 Abruf je Tick")]}],
+  ["eba_enable_shop_price_history","Ankaufspreise","mit Diagrammen im Ankauf",{m:[Z("nutzt Abruf der Menüpreise","markt")]}],
+  ["eba_enable_zucht_log","Futtertierzucht","Anzahl und Status je Box",{m:[A("1 Abruf je Tick")]}]]],
+  ["Bei Gelegenheit aufzeichnen",[
   ["eba_enable_feed_log","Fütterungen","was du selbst fütterst"],
   ["eba_enable_search_statistic","Suchergebnisse","Futter- und Ameisensuchen"]]],
-  ["Anzeige",[
+  ["Ansehen",[
   ["eba_enable_history_charts","Verlauf mit Diagrammen","Kurven bei Geld und Punkten, Seite „Verlauf“"],
-  ["eba_enable_bg_indicator","Hinweis bei Hintergrund-Abrufen","kleine Plakette unten rechts"]]]]],
- ["allgemein","Allgemein",[["Oberfläche",[
+  ["eba_enable_bg_indicator","Hinweis bei Hintergrund-Abrufen","kleine Plakette unten rechts"]]],
+  ["Zwischen Geräten abgleichen",[
+  ["eba_enable_webdav_sync","WebDAV / Nextcloud","höchstens einmal je Tick",{f:"Ordner-URL, Benutzer, Passwort · Haken: Futter mit abgleichen, Markierungen mit abgleichen"}]]]]],
+ ["oberflaeche","Oberfläche",[["Aussehen",[
   ["eba_modify_gui","Layout anpassen","Breiten, Umbrüche, Meldungen im Kopf"],
   ["eba_sort_filter_options","Auswahllisten sortieren und zusammenfassen",""],
-  ["eba_enable_stat_beautify","Statistik lesbarer","1.000er-Punkte, Abstand zu den eigenen Punkten"],
-  ["eba_enableBookmarks","Eigene Links im Menü","",{f:"Text;Link, einer pro Zeile"}],
-  ["eba_enable_note","Notizblock","nur auf diesem Gerät"],
   ["eba_snow","Schnee",""]]],
-  ["Countdown",[
-  ["eba_disable_reload","Kein automatisches Neuladen","nach Ende von Job oder Forschung"],
-  ["eba_enable_sound_on_job_end","Ton am Ende",""]]],
+  ["Formulare nach oben schieben",[
+  ["eba_enable_formi_move_form","Füttern","über die Futtertabelle"],
+  ["eba_enable_form_move_form","Formicarium einrichten",""],
+  ["eba_enable_food_move_form","Futtertierzucht einrichten",""],
+  ["eba_enable_shop_move_form","Kleinanzeigen","Verkaufsformular über die Tabelle"]]],
+  ["openEBA-Block im Menü",[
+  ["eba_enableBookmarks","Eigene Links","",{f:"Text;Link, einer pro Zeile"}],
+  ["eba_enable_note","Notizblock","nur auf diesem Gerät"]]],
   ["Spielhilfe",[
   ["eba_enable_spielhilfe","Spielhilfe","Arten, Wohnungen, Forschung, Jobs (Community-Daten)",{u:[
     ["eba_enable_spielhilfe_everywhere","Link auf jeder Seite","entfällt, wenn der openEBA-Block überall steht"]]}],
-  ["eba_enable_lexikon_food_life","Haltbarkeit im Futter-Lexikon",""]]]]],
- ["daten","Daten & Abgleich",[["Zwischen Geräten",[
-  ["eba_enable_webdav_sync","Abgleich per WebDAV / Nextcloud","höchstens einmal je Tick",{f:"Ordner-URL, Benutzer, Passwort · Haken: Futter mit abgleichen, Markierungen mit abgleichen"}]]]]]
+  ["eba_enable_lexikon_food_life","Haltbarkeit im Futter-Lexikon",""]]]]]
 ];
 const an = new Set(["eba_enable_max_points","eba_enable_formi_statistic","eba_enable_food_snapshot","eba_enable_overview_escape","eba_enable_history_charts","eba_enable_spielhilfe"]);
 let bereich = "Einstellungen", reiter = "start", q = "";
@@ -161,7 +165,7 @@ const zeile = ({ z, eltern }) => {
   const o = z[3] || {}, zu = eltern && !o.frei && !an.has(eltern);
   return `<div class="zeile${eltern ? " unter" : ""}${zu ? " zu" : ""}"><input type="checkbox" class="schalter" id="${z[0]}"${an.has(z[0]) ? " checked" : ""}>
    <div><label for="${z[0]}">${e(z[1])}</label>${z[2] ? `<p>${e(z[2])}</p>` : ""}</div>
-   <div class="marken">${(o.m || []).map((m) => `<span class="marke ${m[0]}">${e(m[1])}</span>`).join("")}</div>
+   <div class="marken">${(o.m || []).map((m) => m[2] ? `<button class="marke zu" data-r="${m[2]}">${e(m[1])} →</button>` : `<span class="marke ${m[0]}">${e(m[1])}</span>`).join("")}</div>
    ${o.f && an.has(z[0]) ? `<div class="feld"><span>${e(o.f)}</span><textarea aria-label="${e(o.f)}"></textarea></div>` : ""}</div>`;
 };
 const START = () => `<p class="hinweis"><b>${an.size} von ${alle.length} Optionen sind an.</b> Alles ist ab Werk aus. Neu hier? <button class="knopf" id="grund">Grundausstattung einschalten</button></p>
@@ -173,7 +177,7 @@ const DATEN = `<h2>Sichern und übertragen</h2><button class="knopf">Exportieren
  <h2>Kolonie umziehen</h2><p>Zwei Historien zusammenführen, wenn das Spiel eine neue ID vergeben hat (Formular wie heute).</p>
  <h2>Löschen</h2><button class="knopf ernst">Nur dieser Server</button><button class="knopf ernst">Alles löschen</button>`;
 const ANDERE = {
- Verlauf: ["Reiter: Allgemein (Geld, Punkte, Ticklänge) · Kolonien · Lager · Zucht · Preise · Suchen", "Gleicher Rahmen und gleiche Bausteine. Der alte Link #eba-verlauf-<ID> öffnet weiter direkt die Kolonie."],
+ Verlauf: ["Reiter: Überblick (Geld, Punkte, Ticklänge) · Kolonien · Lager · Zucht · Preise · Suchen", "Gleicher Rahmen und gleiche Bausteine. Der alte Link #eba-verlauf-<ID> öffnet weiter direkt die Kolonie."],
  Spielhilfe: ["Reiter bleiben, wie sie sind: Ameisen, Vergleich, Wohnungen, Forschungsbaum, Ziele & Bonus, Jobs, ASW, Futter, Sammlung, Abzeichen, Info", "Sie ist die Vorlage für diesen Entwurf und wandert nur in den gemeinsamen Rahmen."]
 };
 function zeichne() {

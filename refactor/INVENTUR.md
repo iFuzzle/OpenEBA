@@ -117,5 +117,10 @@ Gemessen in Node/jsdom auf einem PC, nicht im Browser und nicht auf dem Handy. D
 | `EBA_COLL_STATES` ist zweimal definiert | Z. 3408, 9648 | eine Definition |
 | `ebaShRegalTxt`, `ebaShCollLegend` werden nirgends benutzt | Z. 8551, 9473 | entfernen |
 | Kleinanzeigen- und Nachrichtenfilter teilen sich eine Liste | `eba_shopfilter` | zwei Listen, vorhandene Einträge in beide übernehmen |
-| „Ton am Countdown-Ende“ kann nicht mehr funktionieren: Die Option wartet auf das Ereignis `DOMNodeInserted`, das aktuelles Chromium nicht mehr auslöst (nachgemessen). Die Tondatei liegt zudem auf einer fremden `http://`-Adresse | Z. 4241 | auf den gemeinsamen Beobachter umstellen, kurzer eingebauter Ton |
+| Ankaufspreise im Menü verdecken am Handy den Knopf „nach Draußen“ (Screenshot vom 25.12.2026). Ursache: `width:auto; min-width:max-content` in einer Rasterzelle fester Breite; die Preise selbst sind mit `zoom:0.15` nicht lesbar | `alwaysShowShopPrices` | am Handy nicht in den Knopf setzen, siehe MENUE, Abschnitt 6 |
+| „Historien ausdünnen“ sperrt an vier Stellen den WebDAV-Abgleich. Fällt nur der Schalter weg, bleibt der Abgleich bei allen gesperrt, die ihn anhatten | Z. 6904, 7032, 7082, 7254 | Prüfungen mit entfernen, gespeicherten Wert ignorieren, eigener Test |
+| Die Tests laufen mit jQuery 1.12.4, ausgeliefert wird 1.11.1 (nachgesehen: die Adresse `jquery/1` liefert diese Fassung) | Kopf, Testsatz | 1.11.1 fest eintragen und damit testen |
+| Jedes Gerät mit eingeschalteter Aufzeichnung ruft selbst ab, auch wenn ein anderes den Tick schon hat: Der Abgleich startet erst 2 s nach dem Laden, die Abrufe sofort | `davAutoRun`, Hintergrundabrufe | Aufzeichnung nur auf einem Gerät (PLAN, Abschnitt 3) |
+| Der Abgleich läuft je Tick nur einmal. Wer die Seite öffnet, bevor das aufzeichnende Gerät hochgeladen hat, sieht dessen Werte erst nach dem nächsten Tick | `davAutoRun` | später erneut versuchen, solange der aktuelle Tick fehlt |
+| „Ton am Countdown-Ende“ kann nicht mehr funktionieren: Die Option wartet auf das Ereignis `DOMNodeInserted`, das aktuelles Chromium nicht mehr auslöst (nachgemessen). Die Tondatei liegt zudem auf einer fremden `http://`-Adresse | Z. 4241 | Chris: reparieren. Auf den gemeinsamen Beobachter umstellen, kurzer eingebauter Ton |
 | Tests decken Einstellungsseite und Spielseiten kaum ab | Testsatz | Schritt 0 |

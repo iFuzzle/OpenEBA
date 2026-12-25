@@ -39,6 +39,8 @@ Bei jedem Push, der `src/` oder `bauen.js` ändert, baut eine GitHub Action die 
 - Nach einem Push ist der Branch auf GitHub einen Commit weiter: vor dem nächsten Push erst `git pull`.
 - Geprüft wird dort nur, was ohne echte Daten geht: Syntax und „gebaut = Quelltext“. Der Testsatz arbeitet mit echten Spieldaten und läuft deshalb weiter lokal vor dem Push.
 - Schlägt das Bauen fehl, bleibt die letzte funktionierende Datei liegen.
+- `OpenEBA.js` ist ab dann eine erzeugte Datei. Änderungen gehören nach `src/`; von Hand ändert man dort nur noch die Version.
+- Eine Fehlerbehebung auf `beta` steckt weiter in der großen Datei. Sie lässt sich nach Schritt 1 nicht mehr einfach mergen, sondern wird von Hand nach `src/` übertragen. Deshalb auf `beta` nur das Nötigste.
 
 ```text
 src/
@@ -94,7 +96,7 @@ Das Helferskript ist nur für die Dauer-Instanz gedacht und erfasst dort jede St
 | | openEBA (für alle) | Helferskript (nur Dauer-Instanz) |
 |---|---|---|
 | Aufzeichnen | bleibt vollständig, wie heute als Optionen: Kolonien, Futter, Lager, Zucht, Preise, Geld und Punkte | dieselben Reihen, aber in einem festen stündlichen Durchlauf, unabhängig von der offenen Seite |
-| Spielweite Daten | keine | Top 100 (heute `OpenEBA-Statistik.user.js` 0.1), später Kleinanzeigen |
+| Spielweite Daten | keine | Punkte **aller** angezeigten Spieler: Rangliste Seite für Seite bis zur letzten, derzeit zwei Seiten (heute nur Top 100 in `OpenEBA-Statistik.user.js` 0.1). Später Kleinanzeigen |
 | Anzeige, Menü, Spielhilfe | ja | nein, nur ein kleiner Status |
 | Abgleich per WebDAV | ja | ja, dieselben Dateien |
 | Abgleich auf Zuruf (`openeba:sync`) | bleibt, bis der Helfer ihn übernommen hat | übernimmt Ereignis und Rückmeldung unverändert |
@@ -104,6 +106,15 @@ Das Helferskript ist nur für die Dauer-Instanz gedacht und erfasst dort jede St
 
 **Was das bringt:** Die Aufzeichnung hängt nicht mehr an `beta`, und ein Fehler in der Oberfläche kann keine Messlücke mehr erzeugen. openEBA wird dadurch **kaum kürzer** (geschätzt 5 kB): Fast alles, was der Helfer braucht, brauchen auch Spieler ohne Helfer.
 
+**Der Helfer übernimmt die Aufzeichnung ganz** (Chris, 25.12.2026). Er fragt auf Dauer mehr ab, als openEBA speichert. Daraus folgt:
+
+- **Die anderen Geräte lesen nur mit.** Zuwachs, Auswachszustand, Ausbruchschutz und Verlauf arbeiten mit den gespeicherten Reihen und brauchen die Aufzeichnungs-Optionen nicht (geprüft). Auf PC und Handy können sie aus; nötig ist der Abgleich, für den Ausbruchschutz mit „Futter mit abgleichen“.
+- **Der Abgleich muss dafür nachfassen**, solange die Werte des aktuellen Ticks fehlen (Inventur, Abschnitt 6). Bis das neue openEBA freigegeben ist, bleiben PC und Handy deshalb wie heute eingestellt.
+- **Eine Datei je Monat** für spielweite Daten. Eine Ranglistenseite sind rund 1,3 kB je Tick, zwei also bis zu 2 MB im Monat; heute wird die ganze Datei je Tick herunter- und hochgeladen.
+- **openEBA lädt diese Reihen nie.** Sie stehen unter eigenem Namen (`ebs_`) und enthalten fremde Spielernamen, also nur im privaten Ordner.
+- **Ein ausgefallener Durchlauf muss auffallen.** Der Helfer meldet je Stunde, welche Reihen vollständig sind.
+- **Eigene Version.** Sie steigt nur bewusst; sonst zieht sich die Dauer-Instanz jeden Zwischenstand.
+
 **Umstieg:** Der Helfer läuft zuerst in einen eigenen WebDAV-Ordner. Stimmen seine Reihen einen Tag lang mit denen von openEBA überein, übernimmt er; die Aufzeichnungs-Optionen von openEBA werden auf dieser Instanz ausgeschaltet. So wird nichts doppelt abgerufen. Zugangsdaten und Adressen stehen nur im Speicher des Skripts, nie im Quelltext.
 
 ## 4 Schritte
@@ -112,21 +123,28 @@ Jeder Schritt ist einzeln testbar und endet mit grünem Testsatz. Heute: 579 Pr�
 
 | Schritt | Inhalt | Fertig, wenn |
 |---|---|---|
-| **0 Absichern** | Seitenvorlagen (Abschnitt 5). Für jede Option das heutige Ergebnis auf der Seite als Vergleich festhalten. Ladezeit mit vollem und leerem Speicher im Browser und am Handy messen. | jede Option hat mindestens einen Vergleichstest; Messwerte stehen in der Inventur |
+| **0 Absichern** | Seitenvorlagen (Abschnitt 5). Automatischer Vergleich altes gegen neues Skript: jede Option einzeln und alle zusammen auf jeder Vorlage, Normal- und Speedserver; verglichen werden Seite, Speicher und Abrufe. Ein Prototyp läuft schon. jQuery auf die ausgelieferte Fassung festlegen. Ladezeit mit vollem und leerem Speicher im Browser und am Handy messen. | 35.16 gegen sich selbst zeigt keinen Unterschied, eine absichtlich eingebaute Änderung wird gefunden; Messwerte stehen in der Inventur |
 | **1 Aufteilen** | Quelltext in Dateien zerlegen, Bauskript, GitHub Action, Test „gebaut = Quelltext“. Noch keine Codeänderung. | das gebaute Skript ist Zeichen für Zeichen gleich dem heutigen; erst danach fallen die Kommentare weg |
 | **2 Kern** | Register, Seitenerkennung, abgesicherter Start, ein Weg zum Lesen von Optionen | alle Vergleichstests unverändert |
 | **3 Dienste** | Kolonien lesen, Beobachter, Tick-Dienst, Zahlen, Tooltip; Funktionen einzeln umstellen | alte Einzellösungen sind entfernt; nicht mehr Abrufe als vorher |
-| **4 Helferskript** | zweites Bauziel, stündlicher Durchlauf, Statistik-Skript übernehmen (Abschnitt 3) | einen Tag lang gleiche Reihen wie openEBA, gleich viele Abrufe oder weniger |
-| **5 Menü und Stil** | gemeinsamer Rahmen, neue Einstellungen, openEBA-Block, dann Verlauf und Spielhilfe | alle verbleibenden Optionen erreichbar, alte Links gehen, PC und Handy geprüft |
+| **4 Helferskript** | zweites Bauziel, stündlicher Durchlauf, Statistik-Skript übernehmen, alle Spieler, Abgleich mit Nachfassen (Abschnitt 3) | einen Tag lang gleiche Reihen wie openEBA, für diese Reihen nicht mehr Abrufe als heute; dazu kommt je Tick ein Abruf pro Ranglistenseite |
+| **5 Menü und Stil** | gemeinsamer Rahmen, neue Einstellungen, openEBA-Block, dann Verlauf und Spielhilfe | alle verbleibenden Optionen erreichbar, alte Links gehen, PC und Handy geprüft; ab hier werden gewollte Änderungen im Vergleich einzeln bestätigt |
 | **6 Bereiche** | Doppeltes zusammenlegen, Altlasten entfernen, feste Werte, je Bereich einmal mit Chris durchsehen | Skriptgröße und Startzeit gemessen und dokumentiert |
-| **7 Speicherformat** | nur falls Schritt 0 einen Nutzen zeigt: Lager nur bei Änderung speichern, Kurzzeichen für Futter. Eigene Entscheidung, eigener Migrationsplan ([V35_MIGRATION.md](../V35_MIGRATION.md)) | Hin- und Rückwandlung verlustfrei, Abgleich mit älteren Geräten geprüft |
-| **8 Abschluss** | README, Leitfaden „neue Funktion einbauen“, CHANGELOG, Übernahme nach `beta` | Chris gibt frei und setzt die Version |
+| **7 Abschluss** | README, Leitfaden „neue Funktion einbauen“, CHANGELOG, Übernahme nach `beta` | Chris gibt frei und setzt die Version |
+| **8 Speicherformat** | nur falls Schritt 0 einen Nutzen zeigt: Lager nur bei Änderung speichern, Kurzzeichen für Futter (zusammen rund 2,9 statt 5,2 MB). Danach prüfen, ob openEBA nur die letzten Monate lokal hält und Älteres erst im Verlauf aus dem Ordner lädt. Eigene Entscheidung, eigener Migrationsplan ([V35_MIGRATION.md](../V35_MIGRATION.md)) | Hin- und Rückwandlung verlustfrei, Abgleich mit älteren Geräten geprüft |
 
-Schritt 7 steht bewusst am Ende. Er ist der einzige, der gespeicherte Daten verändert und Geräte mit älterer Version betrifft.
+Schritt 8 steht bewusst am Ende. Er ist der einzige, der gespeicherte Daten verändert und Geräte mit älterer Version betrifft.
 
 ### Ausprobieren ohne Risiko
 
 Die Testfassung bekommt im Kopf einen eigenen Namen (`openEBA Refactor`). Tampermonkey führt sie dann als eigenes Skript mit eigenem Speicher. Die echten Daten bleiben unberührt; Testdaten kommen per Export/Import hinein, WebDAV bleibt dort aus. Updates holt sie sich aus `Refactor`, weil Tampermonkey die Installationsadresse benutzt. Beim Testen das normale openEBA ausschalten, sonst laufen beide zugleich.
+
+### Umstellung am Ende
+
+1. Letzten Stand von `beta` markieren (Git-Tag) und den Datenordner sichern.
+2. Der Helfer zeichnet auf der Dauer-Instanz schon seit Schritt 4 auf. Eine Störung durch das neue openEBA kostet also keine Messwerte.
+3. `Refactor` nach `beta`, einige Tage im echten Spiel, dann gibt Chris nach `main` frei und setzt die Version.
+4. **Rückweg:** Tampermonkey nimmt nur höhere Versionen an. Zurück geht es deshalb, indem der alte Stand mit höherer Nummer neu veröffentlicht wird. Das klappt ohne Datenumbau, solange Schritt 8 nicht gelaufen ist. **Schritt 8 kommt deshalb als eigene, spätere Veröffentlichung.**
 
 ### `beta` während des Umbaus
 
@@ -159,9 +177,11 @@ Jede Option wurde einzeln auf jeder Vorlage eingeschaltet: **50 von 59 zeigen do
 |---|---|
 | Eine Funktion verhält sich still anders | Vergleichstests aus Schritt 0 vor jeder Änderung |
 | Reihenfolge der Funktionen ist heute wichtig (z. B. filtern, dann zusammenfassen) | Reihenfolge im Register festlegen, Test mit mehreren Optionen zugleich |
-| Datenverlust | Speicherformat erst in Schritt 7, Testfassung mit eigenem Speicher |
+| Datenverlust | Speicherformat erst in Schritt 8, Testfassung mit eigenem Speicher |
 | Umbau gelangt versehentlich nach `beta` | Regel in `CLAUDE.md` dieses Branches; die GitHub Action schreibt nur in den eigenen Branch |
 | Stündliche Aufzeichnung bricht ab | Schnittstellen aus der Inventur, Abschnitt 3, haben eigene Tests; der Helfer übernimmt erst nach einem Tag Vergleich |
+| Tests, Seitenvorlagen und Replika gibt es nur einmal, ohne Versionsverlauf | privates Repo dafür (offen, Abschnitt 7) |
+| „Historien ausdünnen“ fällt weg und sperrt trotzdem weiter den Abgleich | Prüfungen mit entfernen, eigener Test (Inventur, Abschnitt 6) |
 | `beta` und `Refactor` laufen auseinander | nur Fehlerbehebungen auf `beta`, zügig übernehmen |
 
 ## 7 Entscheidungen
@@ -178,12 +198,15 @@ Von Chris am 25.12.2026:
 | 6 | Neue Funktionen während des Umbaus? | nein, erst der Umbau |
 | 7 | Startschleife vorab auf `beta` absichern? | nein, kommt mit dem Umbau |
 | 8 | Wann geht etwas nach `beta`? | erst wenn der Umbau fertig ist und Chris freigibt |
+| 9 | Übernimmt der Helfer die Aufzeichnung auf der Dauer-Instanz? | ja, ganz; dazu die Punkte aller angezeigten Spieler |
+| 10 | Ton am Countdown-Ende? | reparieren, mit dem Umbau |
 
 **Offen:**
 
 | Frage | Empfehlung |
 |---|---|
-| Ersetzt der Helfer auf der Dauer-Instanz die Aufzeichnung von openEBA, oder läuft er nur daneben? | ersetzen (Abschnitt 3) |
-| Ton am Countdown-Ende reparieren oder streichen? | reparieren, mit kurzem eingebautem Ton statt fremder Adresse |
+| Sieben statt neun Reiter (MENUE, Abschnitt 2)? | ja |
+| Privates Repo für Tests und Vorlagen? | ja |
+| Speicherformat (Schritt 8) erst nach der Freigabe des Umbaus? | ja, wegen des Rückwegs |
 
 **Nächster Schritt:** Schritt 0 mit den vorhandenen Vorlagen, danach Schritt 1.
