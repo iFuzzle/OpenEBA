@@ -35,7 +35,7 @@ Alle drei nutzen denselben Rahmen: Titel, Reiter, Inhalt. Die bisherigen Links f
 | Nachrichten & Profil | Nachrichten, Spielerprofile | 5 |
 | Aufzeichnung | alles, was je Tick gespeichert wird | 10 |
 | Allgemein | Layout, Countdown, Notizen, Spielhilfe | 11 |
-| Daten & Abgleich | WebDAV, Export/Import, Kolonie umziehen, Löschen | 2 |
+| Daten & Abgleich | WebDAV, Export/Import, Kolonie umziehen, Löschen | 1 |
 
 ## 3 Eine Zeile je Option
 
@@ -54,7 +54,7 @@ Alle drei nutzen denselben Rahmen: Titel, Reiter, Inhalt. Die bisherigen Links f
 
 ## 5 Zusammenlegen
 
-Für Nutzer sichtbar, deshalb einzeln zu entscheiden:
+Chris hat am 25.12.2026 allen vier Punkten zugestimmt. Den Block auf jeder Seite sieht er sich vorher noch in der Replika an.
 
 | Vorschlag | Folge |
 |---|---|

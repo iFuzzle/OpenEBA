@@ -1,5 +1,13 @@
 # Regeln für Claude-Sitzungen
 
+## Branch `Refactor` (Vorrang vor allen Regeln unten)
+
+- **Nichts aus `Refactor` nach `beta` oder `main` mergen oder pushen**, bis Chris den fertigen Umbau ausdrücklich freigibt. Ein dauerhaft laufender Browser installiert `beta` von selbst.
+- Der Abschnitt „Branches“ unten (Übernahme nach `beta`, Versionssprung, CHANGELOG bei jedem Push) gilt hier nicht. Gearbeitet und gepusht wird nur in `Refactor`.
+- Fehlerbehebungen wandern von `beta` nach `Refactor`, nie umgekehrt.
+- Gespeicherte Spielseiten, die Replika und echte Daten bleiben außerhalb des Repos.
+- Plan und Entscheidungen: `refactor/PLAN.md`.
+
 ## Branches
 
 - **Niemals auf `main` arbeiten oder nach `main` pushen**, es sei denn, der Nutzer genehmigt das ausdrücklich in der jeweiligen Sitzung.

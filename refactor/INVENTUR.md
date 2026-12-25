@@ -102,7 +102,7 @@ Stand: `beta` 35.16 (`2fe5723`), 24.12.2026. Grundlage für [PLAN.md](PLAN.md) u
 | Einzelansicht einer großen Kolonie | liest zusätzlich 440 kB (Futter dieser Kolonie) |
 | Beobachter in der Einzelansicht | 9 laufen bei jeder Seitenänderung, zusammen 0,6 ms |
 
-Gemessen in Node/jsdom auf einem PC, nicht im Browser und nicht auf dem Handy. Für die Formicarien-Übersicht fehlt eine Seitenvorlage; dort laufen die meisten Funktionen.
+Gemessen in Node/jsdom auf einem PC, nicht im Browser und nicht auf dem Handy. Die Formicarien-Übersicht, auf der die meisten Funktionen laufen, ist noch nicht gemessen; die Vorlage liegt seit dem 25.12.2026 vor.
 
 **Einordnung:** Kürzerer oder umsortierter Code macht das Laden kaum schneller. Der größte Kandidat ist der Speicher: Nach meinem Kenntnisstand übergibt Tampermonkey beim Start den gesamten Speicher eines Skripts an die Seite, also derzeit 5,2 MB bei jedem Seitenaufruf. **Das ist nicht gemessen** und wird in Schritt 0 geprüft, bevor am Format etwas geändert wird.
 
@@ -117,4 +117,5 @@ Gemessen in Node/jsdom auf einem PC, nicht im Browser und nicht auf dem Handy. F
 | `EBA_COLL_STATES` ist zweimal definiert | Z. 3408, 9648 | eine Definition |
 | `ebaShRegalTxt`, `ebaShCollLegend` werden nirgends benutzt | Z. 8551, 9473 | entfernen |
 | Kleinanzeigen- und Nachrichtenfilter teilen sich eine Liste | `eba_shopfilter` | zwei Listen, vorhandene Einträge in beide übernehmen |
+| „Ton am Countdown-Ende“ kann nicht mehr funktionieren: Die Option wartet auf das Ereignis `DOMNodeInserted`, das aktuelles Chromium nicht mehr auslöst (nachgemessen). Die Tondatei liegt zudem auf einer fremden `http://`-Adresse | Z. 4241 | auf den gemeinsamen Beobachter umstellen, kurzer eingebauter Ton |
 | Tests decken Einstellungsseite und Spielseiten kaum ab | Testsatz | Schritt 0 |

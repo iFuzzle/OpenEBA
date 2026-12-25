@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>openEBA Menü-Entwurf</title>
-<meta name="claude:search" content="Klickbarer Entwurf für das neue openEBA-Menü: alle 59 Optionen in Reitern nach Spielbereichen, mit Suche, Unteroptionen und Kennzeichen für Abrufe und Speicherbedarf. Dunkelgrüner Stil wie die openEBA-Spielhilfe. Nichts wird gespeichert.">
+<meta name="claude:search" content="Klickbarer Entwurf für das neue openEBA-Menü: alle 58 Optionen in Reitern nach Spielbereichen, mit Suche, Unteroptionen und Kennzeichen für Abrufe und Speicherbedarf. Dunkelgrüner Stil wie die openEBA-Spielhilfe. Nichts wird gespeichert.">
 <style>
 /* Farben = Werte der heutigen Spielhilfe, hier als Variablen (Vorschlag für den gemeinsamen Stil) */
 :root{color-scheme:dark;
@@ -117,7 +117,7 @@ const GRUPPEN = [
   ["eba_enable_research_level","Tatsächlich erforschte Stufe","angezeigte Stufe um 1 verringern"]]]]],
  ["post","Nachrichten & Profil",[["Nachrichten",[
   ["eba_enable_sum_multiple_messages","Gleichartige Nachrichten zusammenfassen","gleicher Absender und Betreff"],
-  ["eba_enable_message_filter","Absender ausblenden","",{f:"Absender, einer pro Zeile (heute dieselbe Liste wie bei den Kleinanzeigen)"}],
+  ["eba_enable_message_filter","Absender ausblenden","",{f:"Absender, einer pro Zeile (eigene Liste)"}],
   ["eba_enable_mark_shop_messages","Kleinanzeigen-Nachrichten markieren",""]]],
   ["Spielerprofile",[
   ["eba_enable_profile_nav","Zur vorherigen / nächsten ID blättern","Links neben dem Namen",{u:[
@@ -149,9 +149,7 @@ const GRUPPEN = [
     ["eba_enable_spielhilfe_everywhere","Link auf jeder Seite","entfällt, wenn der openEBA-Block überall steht"]]}],
   ["eba_enable_lexikon_food_life","Haltbarkeit im Futter-Lexikon",""]]]]],
  ["daten","Daten & Abgleich",[["Zwischen Geräten",[
-  ["eba_enable_webdav_sync","Abgleich per WebDAV / Nextcloud","höchstens einmal je Tick",{f:"Ordner-URL, Benutzer, Passwort · Haken: Futter mit abgleichen, Markierungen mit abgleichen"}]]],
-  ["Speicher",[
-  ["eba_enable_history_compaction","Alte Messpunkte ausdünnen","löscht unwiderruflich, nicht zusammen mit WebDAV"]]]]]
+  ["eba_enable_webdav_sync","Abgleich per WebDAV / Nextcloud","höchstens einmal je Tick",{f:"Ordner-URL, Benutzer, Passwort · Haken: Futter mit abgleichen, Markierungen mit abgleichen"}]]]]]
 ];
 const an = new Set(["eba_enable_max_points","eba_enable_formi_statistic","eba_enable_food_snapshot","eba_enable_overview_escape","eba_enable_history_charts","eba_enable_spielhilfe"]);
 let bereich = "Einstellungen", reiter = "start", q = "";
