@@ -232,7 +232,7 @@ Nichts davon hält den Umbau auf. Bei Gelegenheit nützlich: Zuchtseite mit frei
 | Altes und neues Skript laufen zugleich | eigene Element-Namen, Hinweis im neuen Skript |
 | Umbau gelangt versehentlich nach `beta` | Regel in `CLAUDE.md` dieses Branches; die GitHub Action schreibt nur in den eigenen Branch |
 | Stündliche Aufzeichnung bricht ab | Schnittstellen aus der Inventur, Abschnitt 3, haben eigene Tests; der Helfer übernimmt erst nach einem Tag Vergleich |
-| Tests, Seitenvorlagen und Replika gibt es nur einmal, ohne Versionsverlauf | privates Repo dafür, wird eingerichtet |
+| Tests, Seitenvorlagen und Replika gibt es nur einmal, ohne Versionsverlauf | privates Repo dafür, eingerichtet am 27.12.2026 |
 | `beta` und `Refactor` laufen auseinander | nur Fehlerbehebungen auf `beta`, zügig übernehmen |
 
 ## 7 Entscheidungen
@@ -260,7 +260,7 @@ Am 27.12.2026, nachmittags:
 |---|---|---|
 | 13 | Liest der Helfer das eigene Profil einmal am Tag? | ja, aber nur der Helfer, nicht openEBA |
 | 14 | Sieben Reiter? | vorläufig ja, Chris hat sie noch nicht geprüft |
-| 15 | Privates Repo für Tests und Vorlagen? | ja, wird eingerichtet |
+| 15 | Privates Repo für Tests und Vorlagen? | ja, eingerichtet |
 | 16 | Neues Speicherformat? | mit dem Umbau, nicht danach |
 | 17 | Version und Name? | bewusst neu installieren: 2.0.0 und/oder neuer Name. Verträglichkeit mit alten Fassungen ist nicht mehr nötig |
 | 18 | Auf Grundlage der Originalfassung 31.0? | gewünscht, aber kein Muss. Geprüft: machbar (Abschnitt 2) |
