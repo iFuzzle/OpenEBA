@@ -331,15 +331,15 @@ Neue Funktion, ab Werk aus, für Normal- und Speedserver getrennt. **Zweck:** ta
 - Der erste Schritt bei „Blätter sammeln“ (Werkzeug kaufen) kostet trotz Forschungsbonus den vollen Preis. Gilt das für alle Werkzeugkäufe?
 - Ausbruchschutz bleibt beim Grundwert: Der gemessene Verbrauch passt noch nicht zur Stufe.
 
-## 9 Danach: neue Funktionen
+## 9 Neue Funktionen
 
-Kommen erst nach dem Umbau dran, niedrige Priorität, ab Werk aus.
+Ab Werk aus.
 
-| Funktion | Beschreibung |
-|---|---|
-| Aufgestellt seit | Zeigt je Kolonie, seit wann sie steht: der erste Tick mit Aufzeichnung. Gibt es noch keine, „dieser Tick“ |
+| Funktion | Beschreibung | Stand |
+|---|---|---|
+| Aufgestellt seit | Zeigt je Kolonie, seit wann sie steht: der erste Tick mit Aufzeichnung. Gibt es noch keine, „dieser Tick“ | umgesetzt (`aufgestellt_seit`) |
 
-Beim Umsetzen klären:
-- Kolonien, die schon beim Beginn der Aufzeichnung standen, sind in Wirklichkeit älter. Vorschlag: „mindestens seit“.
-- Ist die Aufzeichnung aus, stünde immer „dieser Tick“ da.
-- Nach dem Umziehen auf die größere Nummer hängen die alten Daten an der neuen Kolonie. Der erste Tick ist dann der des ersten Aufstellens.
+So umgesetzt:
+- Kolonien, die schon beim Beginn der Aufzeichnung standen, sind in Wirklichkeit älter: „mindestens seit“.
+- Ruht die Aufzeichnung auf allen Geräten, bleibt eine unbekannte Kolonie ohne Angabe. Sonst stünde dort dauerhaft „dieser Tick“.
+- Nach dem Umziehen auf die größere Nummer zählt der erste Tick des ersten Aufstellens.

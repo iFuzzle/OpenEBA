@@ -139,7 +139,7 @@ ${KNOPF}:disabled{border-color:var(--m-linie);background:none;color:var(--m-leis
  /* Eine Kolonie soll nicht viel höher werden als im Original, sonst passen weniger auf den Bildschirm */
  ${KOLONIE}{line-height:1.3}
  ${KOLONIE} table.liste>tbody>tr>td{padding-top:2px;padding-bottom:2px}
- ${KOLONIE} #group>center>a[href*='cat=9']{margin-top:3px;padding-top:2px;padding-bottom:2px}
+ ${KOLONIE} :is(#group>center>a[href*='cat=9'],.myr-verlauf-link>a){margin-top:3px;padding-top:2px;padding-bottom:2px}
  #main #shopitem:has(>table>tbody>tr>td:nth-child(2)>center>table.liste){padding:8px 14px}
  ${MARKT}{white-space:nowrap}
  #main #shopitem table.liste td.liste:first-child{white-space:nowrap}

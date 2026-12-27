@@ -203,6 +203,7 @@ Register.funktion({
 | Datei | Schlüssel (alter Schlüssel siehe Menüentwurf, gleiche Reihenfolge) |
 |---|---|
 | `bereiche/ameisenzimmer.js` | `max_punkte`, `auswachsen`, `schutz_uebersicht`, `schutz_balken`, `hunger_genau`, `behausung_noetig`, `kolonie_marke`, `kolonie_tasten`, `fuettern_oben`, `formi_oben` |
+| `bereiche/aufgestellt.js` | `aufgestellt_seit` (neu, PLAN Abschnitt 9; Beispiel in [ANLEITUNG.md](../ANLEITUNG.md)) |
 | `bereiche/lager.js` | `lager_ameisen`, `lager_groesse`, `inventar` |
 | `bereiche/zucht.js` | `zucht_rechner`, `zucht_oben` |
 | `bereiche/markt.js` | `ankauf_menue`, `ankauf_farben`, `ankauf_minmax`, `anzeigen_filter`, `anzeigen_gleiche`, `anzeigen_erstes`, `anzeigen_linien`, `verkauf_kategorie`, `verkauf_oben`, `verkauf_merken`, `anzeigen_form_oben` |
@@ -299,7 +300,7 @@ Von Kern und Daten braucht die Seite außer Abschnitt 3 und 5:
 
 - **Jede Datei gehört genau einer Person.** Fremde Dateien nur lesen. Fehlt dort etwas, im Bericht nennen, nicht selbst ändern.
 - Niemand außer der Hauptsitzung committet, pusht oder wechselt den Branch. Zum Probieren `node bauen.js --aus <eigene Datei im Zwischenordner>`.
-- `OpenEBA.js`, `OpenEBA-Statistik.user.js`, `CHANGELOG.md` und `README.md` bleiben unverändert, außer es ist ausdrücklich die Aufgabe.
+- `OpenEBA.js`, `OpenEBA-Statistik.user.js`, `CHANGELOG.md`, `README.md` und `OPENEBA.md` bleiben unverändert, außer es ist ausdrücklich die Aufgabe.
 - Keine Anfragen an den Spielserver, auch nicht zum Testen. Vorlagen liegen in `/home/chris/eba-work/vorlagen/` und bleiben dort.
 - Tests liegen in `/home/chris/eba-work/tests/myrmidon/`, je Modul eine Datei. Sie prüfen Verhalten an Vorlagen und erfundenen Daten, nicht den Aufbau des Codes.
 - Fertig heißt: Tests grün, Vergleich mit 35.16 ohne ungewollten Unterschied, im echten Browser angesehen, auch auf Handybreite, wenn etwas sichtbar ist.
