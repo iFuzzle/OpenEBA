@@ -117,7 +117,7 @@
 .myr-zusatz a.myr-inventar-wahl{color:var(--m-link)}`);
     Block.zusatz("inventar", "Inventar", zeilen.join("")
       ? Dom.bau("dl", { class: "myr-inventar" }, zeilen.map((z) => (z ? [Dom.bau("dt", {}, z.replace(/^@\s*/, "")), Dom.bau("dd", {}, stand ? wert(stand, z) : "–")] : Dom.bau("hr"))))
-      : Dom.bau("a", { class: "myr-inventar-wahl", href: Rahmen.adresse("einstellungen", "ameisenzimmer", "inventar") }, "Begriffe festlegen"), { rang: 20 });
+      : Dom.bau("a", { class: "myr-inventar-wahl", href: Rahmen.adresse("einstellungen", "ameisenzimmer", "inventar") }, "Begriffe festlegen"), { rang: 20, offen: !Stil.handy() });
   };
 
   Register.funktion({
