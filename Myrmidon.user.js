@@ -1587,7 +1587,7 @@ const Lesen = (() => {
     ["larven", /^Larven$/], ["puppen", /^Puppen$/], ["punkte", /^Punkte$/]];
   const kolonie = (kasten) => {
     const k = { id: null, art: null, koeniginnen: null, arbeiterinnen: null, eier: null, larven: null, puppen: null,
-      punkte: null, nest: null, nestbecken: false, formi: null, hungerZucker: null, hungerProtein: null, pilz: null,
+      punkte: null, nest: null, nestbecken: false, formi: null, hungerZucker: null, hungerProtein: null, pilz: null, koerner: null,
       warnung: null, el: kasten, zellen: {}, gerundet: [], fehlt: [] };
     const map = paare(kasten);
     for (const [feld, muster] of ZAHLEN) {
@@ -1604,12 +1604,13 @@ const Lesen = (() => {
       } else { k.fehlt.push(feld); }
     }
     const zucker = eins("span[id^='sugarhunger']", kasten), protein = eins("span[id^='proteinhunger']", kasten);
-    const hZucker = suche(map, /^Hunger \(Zucker/), hProtein = suche(map, /^(Hunger \(Prot|Pilz)/);
-    if (hZucker) { k.zellen.hungerZucker = hZucker.zelle; }
-    setzeProzent(k, "hungerZucker", zucker, kasten);
-    const feld = hProtein && /^Pilz/.test(hProtein.name) ? "pilz" : "hungerProtein";
-    if (hProtein) { k.zellen[feld] = hProtein.zelle; }
-    setzeProzent(k, feld, protein, kasten);
+    const hZucker = suche(map, /^(Hunger \(Zucker|Körner)/), hProtein = suche(map, /^(Hunger \(Prot|Pilz)/);
+    for (const [paar, balken, feld] of [
+      [hZucker, zucker, hZucker && /^Körner/.test(hZucker.name) ? "koerner" : "hungerZucker"],
+      [hProtein, protein, hProtein && /^Pilz/.test(hProtein.name) ? "pilz" : "hungerProtein"]]) {
+      if (paar) { k.zellen[feld] = paar.zelle; }
+      setzeProzent(k, feld, balken, kasten);
+    }
     for (const s of [zucker, protein]) {
       const m = s && /^(?:sugar|protein)hunger(\d+)$/.exec(s.id);
       if (m && !k.id) { k.id = m[1]; }
@@ -1950,8 +1951,8 @@ const Katalog = (() => {
   };
   const liste = [
     reihe("kolonie", "tick",
-      "arbeiterinnen eier larven puppen punkte hungerZucker hungerProtein pilz koeniginnen nest/kuerzel formi/kuerzel art/kuerzel",
-      { je: "Kolonie", naeher: [(f) => [-(zahl(f[1]) + zahl(f[2]) + zahl(f[3])), -(zahl(f[5]) + zahl(f[6]))]] }),
+      "arbeiterinnen eier larven puppen punkte hungerZucker hungerProtein pilz koeniginnen nest/kuerzel formi/kuerzel art/kuerzel koerner",
+      { je: "Kolonie", naeher: [(f) => [-(zahl(f[1]) + zahl(f[2]) + zahl(f[3])), zahl(f[7]) + zahl(f[12]) - zahl(f[5]) - zahl(f[6])]] }),
     reihe("detail", "tick", "futter/posten schutz belegungFormi belegungNest schutzArt/kuerzel",
       { je: "Kolonie", naeher: [(f) => [hoechsterPosten(f[0])]] }),
     reihe("konto", "tick", "geld punkte tickdauer kolonien",
@@ -4210,6 +4211,565 @@ const Einstellungen = (() => {
   };
   return { start };
 })();
+// bereiche/ameisenzimmer.js
+try {
+(() => {
+  const SPEED = Seite.server === "s", SERVER = SPEED ? "Speedserver" : "Normalserver";
+  const { ganz, prozent } = Format;
+  const gemeldet = new Set();
+  const melde = (wo, was) => { if (!gemeldet.has(wo + was)) { gemeldet.add(wo + was); Meldung.fehler(wo, new Error(was)); } };
+  const lesbar = (k, wo, ...felder) => {
+    const weg = felder.filter((f) => k.fehlt.includes(f));
+    if (weg.length) melde(wo, "nicht lesbar: " + weg.join(", "));
+    return !weg.length;
+  };
+  let gelesen = null;
+  const kolonien = () => {
+    if (gelesen) return gelesen;
+    if (Seite.art === "uebersicht") gelesen = LeseUebersicht(document);
+    else { const k = LeseKolonie(document); gelesen = k && [k]; }
+    if (!gelesen) { melde("Kolonien im Ameisenzimmer", "Seite nicht erkannt"); gelesen = []; }
+    queueMicrotask(() => { gelesen = null; });
+    return gelesen;
+  };
+  const balkenVon = (k, name) => Dom.eins("span[id^='" + name + "']", k.el);
+  const artVon = (k) => Arten.finde(k.art) || (k.bildArt && (Arten.finde(k.bildArt) || Arten.finde(k.bildArt + "."))) || null;
+  const erneuere = (alt, stand, bau, setze) => {
+    const s = JSON.stringify(stand);
+    if (alt && alt.dataset.myrStand === s) return;
+    const neu = bau();
+    neu.dataset.myrStand = s;
+    if (alt) alt.replaceWith(neu); else setze(neu);
+  };
+  const stil = () => Dom.stil("myr-ameisenzimmer", `
+.myr-punkte>span,.myr-schutz td{white-space:nowrap}
+.myr-anlauf{color:#8fb8d0}.myr-fertig{color:#fff;font-weight:bold}
+.myr-schutz td{vertical-align:middle}
+.myr-schutz .myr-alt{opacity:.6;font-style:italic}
+.myr-noetig{font-size:.85em;margin-top:.4em;color:var(--m-leise)}
+.myr-noetig .myr-zeichen{font-weight:bold}
+.myr-noetig .myr-rechnung{text-decoration:underline dotted;text-underline-offset:2px}
+.myr-oben{margin-bottom:7px}
+button.myr-stern{appearance:none;position:relative;display:inline-block;min-width:1.5em;margin:0 0 0 4px;padding:0 3px;border:0;background:none;color:#8a9a8e;font:inherit;font-weight:normal;line-height:1.2;cursor:pointer;text-align:center}
+button.myr-stern::before{content:"\\2606"}
+button.myr-stern[data-myr-marke=stern]::before{content:"\\2605";color:var(--m-merk)}
+button.myr-stern[data-myr-marke=ausruf]::before{content:"!";color:var(--m-schlecht);font-weight:bold}
+button.myr-stern[data-myr-marke=haken]::before{content:"\\2713";color:#b0b8b2}
+button.myr-stern:focus-visible{outline:2px solid var(--m-merk)}
+.myr-name[data-myr-marke]{border-radius:3px;padding:0 4px}
+.myr-name[data-myr-marke=stern]{background:rgba(240,196,70,.22)}
+.myr-name[data-myr-marke=ausruf]{background:rgba(240,90,70,.26)}
+.myr-name[data-myr-marke=haken]{background:rgba(140,140,140,.14);color:#9aa39c}
+@media (max-width:959px){button.myr-stern{min-width:2em}button.myr-stern::after{content:"";position:absolute;inset:-11px -4px}}`);
+  const zuwachs = (k) => {
+    if (!k.id) return null;
+    const zeilen = Reihen.letzte("kolonie", k.id, 3).filter((z) => z.werte.punkte != null).reverse().map((z) => ({ tick: z.tick, punkte: z.werte.punkte }));
+    if (!zeilen.length) return null;
+    const seite = Zeit.geladen === null ? null : Zeit.tick(Zeit.geladen);
+    if (seite && seite.fertig && zeilen[zeilen.length - 1].tick < seite.nr) zeilen.push({ tick: seite.nr, punkte: k.punkte });
+    if (zeilen.length < 2) return null;
+    const [a, b] = zeilen.slice(-2), ticks = Math.max(1, Math.round((b.tick - a.tick) / Zeit.tick().minuten));
+    const je = (b.punkte - a.punkte) / ticks, n = Math.round(Math.abs(je)), wann = Zeit.kurz(b.tick * 60000);
+    return {
+      klasse: !n ? "myr-leise" : je > 0 ? "myr-gut" : "myr-warn",
+      text: (!n ? "±0" : (je > 0 ? "+" : "−") + n) + (ticks > 1 ? "⌀" : ""),
+      tip: ticks > 1 ? "Punkte je Tick, Durchschnitt über " + ticks + " Ticks (bis " + wann + ")" : "Punkte im letzten Tick (" + wann + ")"
+    };
+  };
+  const unbekannt = (art) => "Wie viel jede weitere Königin bei " + art.name + " auf dem " + SERVER + " bringt, ist nicht bekannt.";
+  const maximum = (k, art, max) => {
+    const tip = [];
+    if (max.punkte === null) tip.push(unbekannt(art));
+    else {
+      tip.push("max. " + ganz(max.punkte) + " Punkte bei " + ganz(max.arbeiterinnen) + " Arbeiterinnen");
+      if (!art.polygyn) tip.push("monogyn: von der Königinnenzahl unabhängig");
+      else if (max.zuwachs == null) tip.push("1 Königin, polygyn. " + unbekannt(art));
+      else if (max.koeniginnen > 1) tip.push(max.koeniginnen + " Königinnen, polygyn, " + SERVER + ": " + ganz(art.arbeiterinnen) + " + " + (max.koeniginnen - 1) + " × " + ganz(max.zuwachs));
+      else tip.push("1 Königin, polygyn, " + SERVER + ": je weitere Königin + " + ganz(max.zuwachs) + " Arbeiterinnen");
+    }
+    if (art.polygyn && !k.koeniginnen) tip.push("keine Königin, gerechnet mit 1");
+    const zuletzt = [];
+    if (max.punkte !== null) zuletzt.push("aktuell " + prozent(k.punkte / max.punkte * 100) + " %");
+    zuletzt.push(Format.dez(art.punkte / art.arbeiterinnen, 3).replace(/,?0+$/, "") + " Punkte je Arbeiterin");
+    tip.push(zuletzt.join(" · "));
+    return { klasse: "myr-leise", text: "/ " + (max.punkte === null ? "?" : max.punkte), tip: tip.join("\n") };
+  };
+  const phase = (p) => (p === null ? { name: null, klasse: "myr-leise" }
+    : p >= 100 - 1e-9 ? { name: "ausgewachsen", klasse: "myr-fertig" }
+    : p >= 94 ? { name: "Endphase, fast ausgewachsen (ab 94 %)", klasse: "myr-merk" }
+    : p >= 24 ? { name: "Hauptwachstumsphase (ca. 24–94 %)", klasse: "myr-gut" }
+    : { name: "Anlaufphase (unter 24 %)", klasse: "myr-anlauf" });
+  const ausgewachsen = (k, art, max) => {
+    const anteil = max.arbeiterinnen === null ? null : k.arbeiterinnen / max.arbeiterinnen * 100;
+    const nestWort = k.nestbecken ? "Nestbecken" : "Nest", einzeln = Seite.art === "kolonie";
+    const jeNest = art.nest / art.arbeiterinnen, jeFormi = art.formi / art.arbeiterinnen;
+    const passt = (platz, je) => (platz === null || !(je > 0) ? null : { voll: Math.floor(platz / je + 1e-9), ab75: Math.floor(platz * Behausung.BREMSE / 100 / je + 1e-9) });
+    const platzNest = k.nest ? Behausung.platz(k.nest) : null;
+    const nest = passt(platzNest, jeNest * (1 + art.brut)), formi = passt(k.formi ? Behausung.platz(k.formi) : null, jeFormi);
+    const tip = [max.arbeiterinnen === null ? unbekannt(art)
+      : ganz(k.arbeiterinnen) + " von max. " + ganz(max.arbeiterinnen) + " Arbeiterinnen" + (art.polygyn && max.koeniginnen > 1 ? " (" + max.koeniginnen + " Königinnen, polygyn)" : "")];
+    const zeile = (wort, name, p, zusatz) => {
+      if (!p) return;
+      tip.push(wort + " (" + name + "): voll bei ca. " + ganz(p.voll) + " Arbeiterinnen (75 % bei ca. " + ganz(p.ab75) + ")"
+        + (einzeln ? "" : ", aktuell ca. " + prozent(k.arbeiterinnen / p.voll * 100) + " % (" + zusatz + ")")
+        + (max.arbeiterinnen !== null && p.voll >= max.arbeiterinnen ? ", reicht für das Maximum" : ""));
+    };
+    zeile(nestWort, k.nest, nest, "Brut mit geschätztem Anteil");
+    zeile("Formicarium", k.formi, formi, "nur Arbeiterinnen");
+    const ph = phase(anteil);
+    if (ph.name) tip.push("Phase: " + ph.name);
+    if (max.arbeiterinnen !== null) {
+      const eng = [[nestWort, nest], ["Formicarium", formi]].filter(([, p]) => p && p.voll < max.arbeiterinnen).sort((a, b) => a[1].voll - b[1].voll)[0];
+      if (eng) tip.push("Zuerst voll: " + eng[0] + ". Ausgewachsen gemessen daran: " + prozent(k.arbeiterinnen / eng[1].voll * 100) + " %");
+    }
+    const belegt = [[nestWort, k.belegungNest], ["Formicarium", k.belegungFormi]].filter(([, w]) => w != null);
+    if (belegt.length) tip.push("Belegung laut Spiel: " + belegt.map(([wort, w]) => wort + " " + prozent(w) + " %").join(", "));
+    else tip.push("Das Spiel zählt im Nest die Brut mit, im Formicarium nur die Arbeiterinnen. Die Nestgrenzen sind mit einem aus Messungen geschätzten Brutanteil gerechnet. Die genaue Belegung steht in der Einzelansicht.");
+    const teile = [{ klasse: ph.klasse, text: "(" + (anteil === null ? "?" : prozent(anteil) + " %") + ")", tip: tip.join("\n") }];
+    const warne = (text) => teile.push({ klasse: "myr-warn", text: "⚠", tip: text + " Über 75 % Belegung bremst das Wachstum. Ein größeres Nest nutzen." });
+    if (einzeln) {
+      if (k.belegungNest > Behausung.BREMSE) warne(nestWort + " ist laut Spiel zu " + prozent(k.belegungNest) + " % belegt.");
+    } else if (platzNest !== null) {
+      const brut = [k.eier, k.larven, k.puppen], bekannt = brut.every((n) => n !== null);
+      const voll = (k.arbeiterinnen + (bekannt ? brut[0] + brut[1] + brut[2] : k.arbeiterinnen * art.brut)) * jeNest / platzNest * 100;
+      if (voll > Behausung.BREMSE) warne(nestWort + ": Arbeiterinnen und Brut belegen schätzungsweise " + prozent(voll) + " %.");
+    }
+    return teile;
+  };
+  const punkte = () => {
+    const mitMax = Option.an("max_punkte"), mitAnteil = Option.an("auswachsen"), wo = "Punkte einer Kolonie";
+    stil();
+    for (const k of kolonien()) {
+      if (!lesbar(k, wo, "punkte", "arbeiterinnen")) continue;
+      const art = artVon(k), teile = [];
+      if (!art) { if (k.art) melde("Höchstwerte einer Ameisenart", "Art nicht in der Tabelle: " + k.art); else lesbar(k, wo, "art"); }
+      else if (!art.polygyn || lesbar(k, wo, "koeniginnen")) {
+        const max = Arten.max(art.name, k.koeniginnen, SPEED), plus = zuwachs(k);
+        if (mitAnteil) lesbar(k, "Nest oder Formicarium einer Kolonie", "nest", "formi", "belegungNest", "belegungFormi");
+        if (mitMax) teile.push(maximum(k, art, max));
+        if (plus) teile.push(plus);
+        if (mitAnteil) teile.push(...ausgewachsen(k, art, max));
+      }
+      const alt = Dom.eins(".myr-punkte", k.zellen.punkte);
+      if (!teile.length) { if (alt) alt.remove(); continue; }
+      erneuere(alt, teile, () => Dom.bau("span", { class: "myr-punkte" }, teile.map((t) => [" ", Ui.tip(Dom.bau("span", { class: t.klasse }, t.text), t.tip)])),
+        (neu) => (Dom.eins(":scope > center", k.zellen.punkte) || k.zellen.punkte).append(neu));
+    }
+  };
+  Register.funktion({
+    schluessel: "max_punkte",
+    titel: "Maximale Punkte und Zuwachs", kurz: "12340 / 50000 +37 hinter den Punkten jeder Kolonie",
+    mehr: "Hinter den Punkten jeder Kolonie steht, wie viele sie höchstens erreichen kann, dahinter der Zuwachs im letzten Tick (grün, bei Verlust orange mit −, ohne Änderung ±0). Der Zuwachs kommt aus der Aufzeichnung „Kolonien“. "
+      + "Liegen zwischen den beiden jüngsten Aufzeichnungen mehrere Ticks, ist es der Durchschnitt je Tick mit ⌀. Ohne Aufzeichnung erscheint kein Zuwachs. Bei polygynen Arten zählt jede weitere Königin mit, auf dem Speedserver mit anderen Werten. "
+      + "Ist der Wert je Königin nicht bekannt, steht ab zwei Königinnen ein ?. Der Tooltip zeigt die Rechnung.",
+    reiter: "ameisenzimmer", gruppe: "Formicarien",
+    seiten: ["uebersicht", "kolonie"], alt: "eba_enable_max_points",
+    erneut: punkte
+  });
+  Register.funktion({
+    schluessel: "auswachsen",
+    titel: "Auswachszustand in Prozent", kurz: "(99,9 %) mit Wachstumsphase und Warnung bei vollem Nest",
+    mehr: "Hinter den Punkten steht in Klammern, wie weit die Kolonie ausgewachsen ist: Arbeiterinnen geteilt durch die Höchstzahl der Art, abgeschnitten statt gerundet. Die Farbe zeigt die Phase: unter 24 % Anlaufphase (blau), 24 bis 94 % Hauptwachstumsphase (grün), "
+      + "ab 94 % Endphase (gelb), 100 % ausgewachsen (weiß, fett). Ein ⚠ heißt: Das Nest ist zu mehr als 75 % belegt, das bremst das Wachstum. In der Einzelansicht zählt dafür die Belegung des Spiels, in der Übersicht eine Schätzung aus Arbeiterinnen und Brut. "
+      + "Der Tooltip zeigt, ob Nest oder Formicarium zuerst voll ist.",
+    reiter: "ameisenzimmer", gruppe: "Formicarien", unter: "max_punkte",
+    seiten: ["uebersicht", "kolonie"], alt: "eba_enable_growth_percent",
+    erneut() { if (!Option.an("max_punkte")) punkte(); }
+  });
+  const NACHSEHEN = 3000, GEDULD = 5 * 60000;
+  let uhr = null, seit = null, aufgegeben = false;
+  const holtJemand = () => !aufgegeben && Option.an("rec_futter") && Option.an("rec_kolonien");
+  const schutzInhalt = (z, nr, wartet, mitBalken) => {
+    const w = z && z.werte, sand = wartet && [" ", Dom.bau("span", { title: "wird aktualisiert …" }, "⏳")];
+    if (!w || (w.schutzArt !== "keiner" && w.schutz == null)) {
+      return [Ui.tip(Dom.bau("span", {}, "–"), wartet ? "wird aktualisiert …" : z ? "zuletzt nicht lesbar" : "Noch kein Wert aufgezeichnet. Dafür muss „Futter, Ausbruchschutz, Belegung“ an sein (Einstellungen, Reiter Daten)."), sand];
+    }
+    const alt = z.tick < nr, stand = "Stand: " + Zeit.kurz(z.tick * 60000) + (alt ? " (älter als der aktuelle Tick)" : "");
+    if (w.schutzArt === "keiner") return [Ui.tip(Dom.bau("span", { class: alt && "myr-alt" }, "keiner"), stand), sand];
+    const v = Math.max(0, Math.min(100, w.schutz)), farbe = v < 10 ? "myr-schlecht" : v < 20 ? "myr-warn" : "";
+    const balken = mitBalken && [Dom.bau("img", { src: "/img/percentbar/percentImage.png", alt: "",
+      style: "width:100px;height:9px;background-image:url(/img/percentbar/percentImage_back" + (v < 25 ? 4 : v < 50 ? 3 : v < 75 ? 2 : 1) + ".png);background-position:" + (v - 120) + "px 50%" }), " "];
+    const text = Dom.bau("span", { class: (farbe + (alt ? " myr-alt" : "")).trim() || null }, prozent(w.schutz) + " %");
+    return [balken, Ui.tip(text, (w.schutzArt ? w.schutzArt + "\n" : "") + stand), sand];
+  };
+  const schutz = () => {
+    stil();
+    const { nr } = Zeit.tick(), offen = [], mitBalken = Option.an("schutz_balken");
+    for (const k of kolonien()) {
+      const balken = balkenVon(k, "proteinhunger"), tr = balken && balken.closest("tr");
+      if (!k.id || !tr) { melde("Ausbruchschutz in der Übersicht", "Kolonie ohne Nummer oder ohne Hungerzeile"); continue; }
+      const wartet = holtJemand() && !Reihen.hat("detail", nr, k.id), z = Reihen.letzte("detail", k.id, 1)[0];
+      if (wartet) offen.push(k.id);
+      erneuere(Dom.eins(".myr-schutz", k.el), [nr, wartet, z && [z.tick, z.werte.schutzArt, z.werte.schutz]],
+        () => Dom.bau("tr", { class: "myr-schutz" }, Dom.bau("td", {}, "Ausbruchschutz: "), Dom.bau("td", {}, schutzInhalt(z, nr, wartet, mitBalken))), (neu) => tr.after(neu));
+    }
+    if (offen.length && !uhr) uhr = setTimeout(() => nachsehen(offen, nr), NACHSEHEN);
+  };
+  const nachsehen = (offen, nr) => {
+    uhr = null;
+    try {
+      const tick = Zeit.tick(), neu = offen.some((id) => Reihen.hat("detail", nr, id));
+      if (neu || seit === null || !tick.fertig) seit = Zeit.jetzt();
+      if (tick.nr !== nr || Zeit.jetzt() - seit > GEDULD) aufgegeben = true;
+      if (neu || aufgegeben) Beobachter.still(schutz);
+      else uhr = setTimeout(() => nachsehen(offen, nr), NACHSEHEN);
+    } catch (err) { Meldung.fehler("Ausbruchschutz in der Übersicht", err); }
+  };
+  Register.funktion({
+    schluessel: "schutz_uebersicht",
+    titel: "Ausbruchschutz in der Übersicht", kurz: "Prozentwert aus dem letzten Tick",
+    mehr: "Unter dem Hunger jeder Kolonie steht der Ausbruchschutz; die Art, zum Beispiel PTFE, nennt der Tooltip. Das Spiel zeigt ihn in der Übersicht nicht, der Wert kommt aus der Aufzeichnung „Futter, Ausbruchschutz, Belegung“. "
+      + "Ist er älter als der aktuelle Tick, erscheint er blasser und kursiv. Wird gerade ein neuer geholt, steht ⏳ dahinter, danach frischt sich die Zeile von selbst auf. Unter 20 % orange, unter 10 % rot.",
+    reiter: "ameisenzimmer", gruppe: "Formicarien", hinweis: ["rec_futter"],
+    seiten: ["uebersicht"], alt: "eba_enable_overview_escape",
+    erneut: schutz
+  });
+  Register.funktion({
+    schluessel: "schutz_balken",
+    titel: "mit Balken", kurz: "Balken vor dem Wert",
+    mehr: "Zeigt vor dem Prozentwert des Ausbruchschutzes einen Balken wie beim Hunger.",
+    reiter: "ameisenzimmer", gruppe: "Formicarien", unter: "schutz_uebersicht", braucht: ["schutz_uebersicht"],
+    seiten: ["uebersicht"], alt: "eba_enable_overview_escape_bar",
+    start() {} // den Balken zeichnet schutz_uebersicht
+  });
+  const hunger = () => {
+    for (const k of kolonien()) {
+      for (const [name, feld] of [["sugarhunger", k.zellen.koerner ? "koerner" : "hungerZucker"], ["proteinhunger", k.zellen.pilz ? "pilz" : "hungerProtein"]]) {
+        const balken = balkenVon(k, name), zelle = balken && balken.closest("td");
+        if (!lesbar(k, "Hunger bei einer Kolonie", feld) || !zelle || k[feld] === null) continue;
+        let huelle = Dom.eins(".myr-gerundet", zelle), genau = Dom.eins(".myr-genau", zelle);
+        if (k.gerundet.includes(feld)) { if (genau) { genau.remove(); huelle.hidden = false; } continue; }
+        const text = String(k[feld]).replace(".", ",") + "%";
+        if (genau && genau.textContent.trim() === text) continue;
+        if (!huelle) {
+          let n = balken.nextSibling;
+          while (n && !(n.nodeType === 3 && /^\s*-?\d+(?:[.,]\d+)?\s*%/.test(n.nodeValue))) n = n.nextSibling;
+          if (!n) { melde("Hunger bei einer Kolonie", "Prozentzahl neben dem Balken fehlt"); continue; }
+          huelle = Dom.bau("span", { class: "myr-gerundet", "data-myr-huelle": true });
+          n.replaceWith(huelle);
+          huelle.append(n);
+        }
+        huelle.hidden = true;
+        if (genau) genau.textContent = "\u00a0" + text;
+        else huelle.after(Dom.bau("span", { class: "myr-genau" }, "\u00a0" + text));
+      }
+    }
+  };
+  Register.funktion({
+    schluessel: "hunger_genau",
+    titel: "Hunger mit Nachkommastelle", kurz: "genauer Wert statt gerundeter Prozente",
+    mehr: "Zeigt in der Übersicht und in der Einzelansicht den genauen Hunger (oder Pilzstatus und Körnervorrat), zum Beispiel 2,3% statt 2%. Das Spiel liefert den Wert mit, zeigt aber nur die ganze Zahl.",
+    reiter: "ameisenzimmer", gruppe: "Formicarien", seiten: ["uebersicht", "kolonie"], alt: "eba_enable_copy_percentages",
+    erneut: hunger
+  });
+  const noetigZeile = (k, art, g, istNest) => {
+    const teil = istNest ? g.nest : g.formi, was = istNest ? (g.becken ? "Nestbecken" : "Nest") : "Formicarium";
+    const jetzt = istNest ? k.nest : k.formi, haselnuss = /haselnuss/i;
+    const note = !art.polygyn ? "" : g.zuwachsFehlt || !k.koeniginnen ? " (für 1 Königin)" : g.koeniginnen === 1 ? " (bei 1 Königin)" : "";
+    let zusatz = istNest && g.becken ? " (als Nestbecken)" : "", ziel = teil.name;
+    if (g.haselnuss) {
+      zusatz += istNest ? " (oder Haselnuss)" : " (mit Haselnuss: " + g.haselnuss + ")";
+      if (!istNest && haselnuss.test(k.nest || "")) ziel = g.haselnuss;
+    } else if (istNest && !g.becken && Behausung.stufe(g.tabelle.nest) > Behausung.stufe(g.nest.name)) zusatz += " (empfohlen: " + g.tabelle.nest + ")";
+    const platz = jetzt ? Behausung.platz(jetzt) : null, platzZiel = Behausung.platz(ziel);
+    const belegt = platz ? Behausung.BELEGUNG * teil.bedarf / platz * 100 : null;
+    const gerechnet = ganz(Math.round(g.arbeiterinnen)) + " max. Arbeiterinnen" + (note || " bei " + g.koeniginnen + " Königinnen");
+    const dein = "Dein " + was + " (" + jetzt + ")";
+    let zeichen = null;
+    if (istNest && g.haselnuss && haselnuss.test(jetzt || "")) zeichen = null;
+    else if (art.polygyn && k.koeniginnen > 1) zeichen = ["?", "myr-leise", "Bei mehreren Königinnen hängt der Bedarf von ihrer Zahl ab. Vermutlich nötig: " + teil.name + " (gerechnet mit " + gerechnet + ")."];
+    else if (platz !== null && platz < platzZiel) {
+      const warum = belegt > 100 ? " und reicht dann nicht mehr"
+        : g.gezogen === (istNest ? "nest" : "formi") ? " (das größere " + (istNest ? "Formicarium braucht ein passendes Nest" : "Nest braucht ein passendes Formicarium") + ")" : "";
+      zeichen = ["↑", "myr-warn", dein + " wäre bei 98 % der Höchstzahl zu " + prozent(belegt) + " % belegt" + warum + ". Empfohlen: " + ziel + "."];
+    } else if (platz !== null && platz > platzZiel) {
+      zeichen = ["⚠", "myr-merk", dein + " ist größer als nötig (bei 98 % der Höchstzahl zu " + prozent(belegt) + " % belegt)" + (istNest ? "." : " und belegt unnötig Regalplätze.")];
+    } else if (platz !== null && belegt > Behausung.BREMSE) {
+      zeichen = ["75 %", "myr-leise", dein + " passt, ist bei 98 % der Höchstzahl aber zu " + prozent(belegt) + " % belegt. Über 75 % Belegung ab ca. "
+        + ganz(Math.floor(platz * Behausung.BREMSE / 100 / teil.jeArbeiterin + 1e-9)) + " Arbeiterinnen: Laut Spiel wächst die Kolonie dann langsamer."];
+    }
+    const kl = teil.kleiner, rechnung = [
+      was + " " + teil.name + ": " + Behausung.rechnung(g) + ".",
+      art.polygyn && "Polygyn: gerechnet mit " + gerechnet + ".",
+      platz !== null && "Aktuell: " + jetzt + " (Platz " + ganz(platz) + ", Bedarf " + ganz(Math.round(teil.bedarf)) + (istNest ? " mit Brut" : "") + ", bei 98 % der Höchstzahl " + prozent(belegt) + " % belegt).",
+      kl && "Nächstkleinere Stufe: " + kl.name + " reicht bis " + ganz(kl.ab75) + " Arbeiterinnen (75 %) bzw. " + ganz(kl.voll) + " (100 %).",
+      teil.belegt > Behausung.BREMSE && was + " " + teil.name + " ist ab ca. " + ganz(teil.ab75) + " Arbeiterinnen über 75 % belegt, laut Spiel wächst die Kolonie dann langsamer."
+    ].filter(Boolean).join("\n");
+    return { text: "höchstens nötig: " + teil.name + zusatz + note, zeichen, rechnung };
+  };
+  const behausung = () => {
+    const formulare = Dom.alle("form").map((form) => ({ form, was: (Dom.eins("input[name='action']", form) || {}).value })).filter((f) => f.was === "changenest" || f.was === "changeformi");
+    const k = kolonien()[0], wo = "Höchstens nötige Behausung";
+    if (!formulare.length || !k) return;
+    const art = artVon(k);
+    if (!art) { melde("Höchstwerte einer Ameisenart", "Art nicht in der Tabelle: " + k.art); return; }
+    if (art.polygyn && !lesbar(k, wo, "koeniginnen")) return;
+    lesbar(k, wo, "nest", "formi");
+    const g = Behausung.noetig(art.name, k.koeniginnen, SPEED);
+    if (!g) return; // zu groß für jede Behausung
+    stil();
+    for (const { form, was } of formulare) {
+      const z = noetigZeile(k, art, g, was === "changenest"), danach = form.nextElementSibling;
+      erneuere(danach && danach.matches(".myr-noetig") ? danach : null, z, () => Dom.bau("div", { class: "myr-noetig" }, z.text,
+        z.zeichen && [" ", Ui.tip(Dom.bau("span", { class: "myr-zeichen " + z.zeichen[1] }, z.zeichen[0]), z.zeichen[2])],
+        " ", Ui.tip(Dom.bau("span", { class: "myr-rechnung" }, "Rechnung"), z.rechnung)), (neu) => form.after(neu));
+    }
+  };
+  Register.funktion({
+    schluessel: "behausung_noetig",
+    titel: "Höchstens nötige Behausung", kurz: "zeigt bei „wechseln“, welches Nest und Formicarium reicht",
+    mehr: "Steht in der Einzelansicht unter „Formicarium wechseln“ und „Nest wechseln“: die kleinste Behausung, die bei 98 % der Höchstzahl an Arbeiterinnen höchstens voll ist, beim Nest mit geschätzter Brut, bei polygynen Arten mit der jetzigen Königinnenzahl. "
+      + "Das Zeichen dahinter: ↑ = deine ist kleiner als empfohlen, ⚠ = größer als nötig, 75 % = passt, wird aber zu mehr als 75 % belegt und bremst dann das Wachstum, ? = hängt bei mehreren Königinnen von ihrer Zahl ab. Ohne Zeichen passt sie genau. „Rechnung“ zeigt, wie der Wert entsteht.",
+    reiter: "ameisenzimmer", gruppe: "Formicarien", seiten: ["kolonie"], alt: "eba_enable_max_habitat",
+    erneut: behausung
+  });
+  const DANACH = { "": "stern", stern: "ausruf", ausruf: "haken", haken: "" };
+  const MARKE = { "": "nicht markiert", stern: "Stern", ausruf: "Ausrufezeichen", haken: "Haken" };
+  const markeVon = (alle, id) => (alle[id] in MARKE ? alle[id] : "");
+  const namensHuelle = (k) => {
+    const einzeln = Seite.art === "kolonie";
+    const ort = einzeln ? Dom.alle("h3").find((h) => /^Formicarium\s+(?!wechseln|einrichten)\S/.test(Dom.text(h))) : k.zellen.art && (Dom.eins("b", k.zellen.art) || k.zellen.art);
+    if (!ort) return null;
+    const da = Dom.eins(".myr-name", ort);
+    if (da) return da;
+    const huelle = Dom.bau("span", { class: "myr-name", "data-myr-huelle": true });
+    if (!einzeln) { huelle.append(...ort.childNodes); ort.append(huelle); return huelle; }
+    let n = [...ort.childNodes].find((x) => x.nodeType === 3 && /^\s*Formicarium\s+\S/.test(x.nodeValue));
+    if (!n) return null;
+    n = n.splitText(/^\s*Formicarium\s+/.exec(n.nodeValue)[0].length);
+    n.replaceWith(huelle);
+    huelle.append(n);
+    return huelle;
+  };
+  const markieren = () => {
+    stil();
+    const alle = Zustand.lies("markierung");
+    for (const k of kolonien()) {
+      const huelle = k.id && namensHuelle(k);
+      if (!huelle) { melde("Markierung einer Kolonie", "Name oder Nummer nicht lesbar"); continue; }
+      const { id } = k, marke = markeVon(alle, id);
+      let knopf = Dom.eins(".myr-stern", huelle.closest("td,h3"));
+      if (!knopf) {
+        knopf = Dom.bau("button", { type: "button", class: "myr-stern", onclick() {
+          try { Zustand.setze("markierung", id, DANACH[markeVon(Zustand.lies("markierung"), id)] || null); markieren(); } catch (err) { Meldung.fehler("Markierung einer Kolonie", err); }
+        } });
+        (huelle.closest("b") || huelle).after(knopf);
+      }
+      for (const el of [huelle, knopf]) { if (marke) el.dataset.myrMarke = marke; else delete el.dataset.myrMarke; }
+      knopf.title = "Markierung wechseln (jetzt: " + MARKE[marke] + ")";
+      knopf.setAttribute("aria-label", knopf.title);
+    }
+  };
+  Register.funktion({
+    schluessel: "kolonie_marke",
+    titel: "Kolonien markieren", kurz: "Stern, Ausrufezeichen oder Haken neben dem Namen",
+    mehr: "Neben dem Artnamen jeder Kolonie erscheint ein kleines Zeichen, in der Übersicht und in der Einzelansicht. Ein Klick wechselt reihum: leer, Stern (Name gelb hinterlegt), Ausrufezeichen (rot), Haken (grau). "
+      + "Die Markierungen gelten je Server, stehen in der Sicherung und lassen sich mit anderen Geräten abgleichen. Beim Vergessen einer Kolonie verschwindet ihre Markierung, beim Zusammenführen geht sie auf die neue Nummer über.",
+    reiter: "ameisenzimmer", gruppe: "Formicarien", seiten: ["uebersicht", "kolonie"], alt: "eba_enable_formi_mark",
+    erneut: markieren
+  });
+  const ERSTES = ["Zuckerhaltig", "Körner"];
+  const fuettere = (erstes) => {
+    const k = kolonien()[0], wo = "Füttern mit der Taste";
+    if (!k || !k.futterEl) return;
+    const formulare = Dom.alle("form", k.futterEl).filter((f) => Dom.eins("input[name='action'][value='addfood']", f));
+    const mitArt = formulare.map((form) => ({ form, sorte: Dom.alle("select[name='foodid'] option", form).map((o) => Futter.finde(Dom.text(o).replace(/\s*\(.*$/, ""))).find(Boolean) }));
+    const treffer = mitArt.find((f) => f.sorte && ERSTES.includes(f.sorte.art) === erstes);
+    if (!treffer) { if (mitArt.some((f) => !f.sorte)) melde(wo, "Futtersorte nicht bekannt"); return; }
+    const knopf = Dom.eins("input[type='submit'], button", treffer.form);
+    if (knopf) knopf.click(); else melde(wo, "Knopf zum Füttern nicht gefunden");
+  };
+  const blaettere = (muster) => { const a = Dom.mitText("a", muster)[0]; if (a) a.click(); };
+  const vor = () => blaettere(/^nächstes Formicarium/), zurueck = () => blaettere(/^voriges Formicarium/);
+  const TASTEN = new Map([["n", vor], ["e", vor], ["v", zurueck], ["q", zurueck], ["z", () => fuettere(true)], ["p", () => fuettere(false)]]);
+  Register.funktion({
+    schluessel: "kolonie_tasten",
+    titel: "Tastatur", kurz: "v / n blättert zwischen Formicarien, z / p füttert",
+    mehr: "In der Einzelansicht: v oder q zum vorigen, n oder e zum nächsten Formicarium. z füttert Zucker (oder Körner), p Proteine (oder Blätter), so wie es im Formular gerade eingestellt ist. In Eingabefeldern und Auswahllisten wirken die Tasten nicht.",
+    reiter: "ameisenzimmer", gruppe: "Formicarien", seiten: ["kolonie"], alt: "eba_enable_key_navi",
+    start() {
+      document.addEventListener("keydown", (ev) => {
+        const tut = TASTEN.get(ev.key), ziel = ev.target;
+        if (!tut || ev.repeat || ev.ctrlKey || ev.altKey || ev.metaKey) return;
+        if (ziel && ziel.closest && ziel.closest("input:not([type=submit]):not([type=button]):not([type=checkbox]),textarea,select,[contenteditable]")) return;
+        try { tut(); } catch (err) { Meldung.fehler("Tastatur in der Einzelansicht", err); }
+      });
+    }
+  });
+  Register.funktion({
+    schluessel: "fuettern_oben",
+    titel: "Füttern", kurz: "über die Futtertabelle",
+    mehr: "Schiebt in der Einzelansicht einer Kolonie das Formular zum Füttern über die Tabelle mit dem vorhandenen Futter.",
+    reiter: "oberflaeche", gruppe: "Formulare nach oben schieben", seiten: ["kolonie"], alt: "eba_enable_formi_move_form",
+    erneut() {
+      const k = kolonien()[0];
+      if (!k || !lesbar(k, "Futter einer Kolonie", "futter") || !k.futter.length) return;
+      const tabelle = k.futter[0].el.closest("table");
+      for (let n = tabelle.nextElementSibling; n; n = n.nextElementSibling) if (n.matches("form")) { tabelle.parentElement.append(tabelle); return; }
+    }
+  });
+  Register.funktion({
+    schluessel: "formi_oben",
+    titel: "Formicarium einrichten", kurz: "",
+    mehr: "Schiebt den Kasten „neues Formicarium einrichten“ in der Übersicht nach ganz oben. Er erscheint nur, wenn noch Platz frei ist.",
+    reiter: "oberflaeche", gruppe: "Formulare nach oben schieben", seiten: ["uebersicht"], alt: "eba_enable_form_move_form",
+    erneut() {
+      const kaesten = Dom.alle("div[id='shopitem']"), neu = kaesten.find((k) => Dom.text(k) === "neues Formicarium einrichten");
+      if (!neu || neu === kaesten[0]) return;
+      stil();
+      const huelle = Dom.bau("div", { class: "myr-oben", "data-myr-huelle": true });
+      kaesten[0].before(huelle);
+      huelle.append(neu);
+    }
+  });
+})();
+} catch (err) { Meldung.fehler("Laden von bereiche/ameisenzimmer.js", err); }
+// bereiche/lager.js
+try {
+(() => {
+  const hat = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const gemeldet = new Set();
+  const melde = (wo, was) => { if (!gemeldet.has(wo + was)) { gemeldet.add(wo + was); Meldung.fehler(wo, new Error(was)); } };
+  const lager = () => { const l = LeseLager(document); if (!l) melde("Lager", "Seite nicht erkannt"); return l; };
+  const zeilenVon = (tabelle) => Dom.alle("tr", tabelle).slice(1);
+  const ordne = (zeilen, sortiert) => {
+    if (sortiert.some((z, i) => z !== zeilen[i])) sortiert[0].parentNode.append(...sortiert);
+    sortiert.filter((z) => z.style.display !== "none").forEach((z, i) => { z.classList.toggle("color1", i % 2 === 0); z.classList.toggle("color2", i % 2 === 1); });
+  };
+  const text = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+  Register.funktion({
+    schluessel: "lager_ameisen",
+    titel: "Ameisen im Lager zusammenfassen", kurz: "",
+    mehr: "Gleiche Kolonien im Lager (Art, Königinnen, Arbeiterinnen und Nest) stehen nur einmal da, mit einer Spalte „Anzahl“, sortiert nach Art und Größe.",
+    reiter: "ameisenzimmer", gruppe: "Lager", seiten: ["lager"], alt: "eba_enable_stock_filter",
+    erneut() {
+      const l = lager(), tabelle = l && l.tabellen.ameisen;
+      if (!tabelle) return;
+      if (!l.ameisen) { melde("Ameisen im Lager", "Zahl nicht lesbar"); return; }
+      if (!l.ameisen.length) return;
+      Dom.stil("myr-lager", "table.liste td.myr-anzahl{text-align:center}"
+        + "@media (max-width:959px){table.liste:has(.myr-anzahl) td{padding-left:2px;padding-right:2px;font-size:11.5px;white-space:normal}}");
+      const zeilen = zeilenVon(tabelle), kopf = Dom.eins("tr", tabelle);
+      const sortiert = [...l.ameisen].sort((a, b) => text(a.art, b.art) || a.koeniginnen - b.koeniginnen || a.arbeiterinnen - b.arbeiterinnen || text(a.nest || "", b.nest || ""));
+      const gleich = (a, b) => a.art === b.art && a.koeniginnen === b.koeniginnen && a.arbeiterinnen === b.arbeiterinnen && a.nest === b.nest;
+      if (!Dom.eins(".myr-anzahl", kopf)) {
+        kopf.append(Dom.bau("td", { class: "liste myr-anzahl" }, Dom.bau("b", {}, "Anzahl")));
+        kopf.cells[0].style.minWidth = ""; // sonst wird die Tabelle mit der neuen Spalte zu breit
+      }
+      for (let i = 0, n; i < sortiert.length; i = n) {
+        for (n = i + 1; n < sortiert.length && gleich(sortiert[i], sortiert[n]);) n++;
+        sortiert.slice(i, n).forEach(({ el }, j) => {
+          let zelle = Dom.eins(".myr-anzahl", el);
+          if (!zelle) { zelle = Dom.bau("td", { class: "liste myr-anzahl" }); el.append(zelle); }
+          zelle.textContent = j ? "" : String(n - i);
+          el.style.display = j ? "none" : "";
+        });
+      }
+      const dabei = sortiert.map((a) => a.el);
+      ordne(zeilen, [...dabei, ...zeilen.filter((z) => !dabei.includes(z))]);
+    }
+  });
+  Register.funktion({
+    schluessel: "lager_groesse",
+    titel: "Nester und Formicarien nach Größe ordnen", kurz: "statt alphabetisch",
+    mehr: "Erst die Formicarien, dann die Nester, jeweils von klein nach groß. Was Myrmidon nicht kennt, steht am Ende.",
+    reiter: "ameisenzimmer", gruppe: "Lager", seiten: ["lager"], alt: "eba_enable_stock_sort",
+    erneut() {
+      const l = lager(), tabelle = l && l.tabellen.nester;
+      if (!tabelle) return;
+      const zeilen = zeilenVon(tabelle);
+      const rang = (z) => { const name = Lesen.text(z.cells[0]), s = Behausung.stufe(name); return s < 0 ? 100 : s + (Behausung.istFormi(name) ? 0 : 10); };
+      if (zeilen.length) ordne(zeilen, [...zeilen].sort((a, b) => rang(a) - rang(b)));
+    }
+  });
+  const ABSCHNITTE = ["futter", "zubehoer", "nester", "moebel"], MERKER = "myr:geraet:inventar:" + Seite.server;
+  const NACHSEHEN = 3000, GEDULD = 2 * 60000;
+  const ausSeite = (l) => {
+    const s = {};
+    for (const a of ABSCHNITTE) s[a] = l[a] && Object.fromEntries(l[a].map((p) => [p.name, p.menge]));
+    s.ameisen = l.ameisen && {};
+    for (const { art, koeniginnen, arbeiterinnen } of l.ameisen || []) {
+      const e = hat(s.ameisen, art) ? s.ameisen[art] : (s.ameisen[art] = { koeniginnen: 0, arbeiterinnen: 0 });
+      e.koeniginnen += koeniginnen; e.arbeiterinnen += arbeiterinnen;
+    }
+    return s;
+  };
+  const ausReihen = () => {
+    const stand = {};
+    let bis = -Infinity;
+    for (const a of [...ABSCHNITTE, "ameisen"]) {
+      const z = Reihen.letzte("lager." + a, null, 1)[0];
+      stand[a] = z ? z.werte : null;
+      if (z) bis = Math.max(bis, z.bis);
+    }
+    return bis > -Infinity ? { stand, bis } : null;
+  };
+  const gemerkt = () => { try { const s = JSON.parse(Manager.lies(MERKER, "null")); return s && typeof s === "object" ? s : null; } catch { return null; } };
+  const zahl = (n) => (Number.isInteger(n) ? Format.ganz(n) : Format.dez(n, 2));
+  const suche = (liste, begriff) => {
+    if (hat(liste, begriff)) return [liste[begriff]];
+    const klein = begriff.toLowerCase();
+    return klein ? Object.keys(liste).filter((n) => n.toLowerCase().includes(klein)).map((n) => liste[n]) : [];
+  };
+  const wert = (stand, zeile) => {
+    if (zeile.startsWith("@")) {
+      if (!stand.ameisen) return "–";
+      const treffer = suche(stand.ameisen, zeile.slice(1).trim()), summe = (feld) => zahl(treffer.reduce((s, a) => s + a[feld], 0));
+      return summe("koeniginnen") + "/" + summe("arbeiterinnen");
+    }
+    const da = ABSCHNITTE.map((a) => stand[a] || null), genau = da.filter((a) => a && hat(a, zeile));
+    if (genau.length) return zahl(genau.reduce((s, a) => s + a[zeile], 0));
+    return da.includes(null) ? "–" : zahl(da.flatMap((a) => suche(a, zeile)).reduce((s, n) => s + n, 0));
+  };
+  const zeige = (stand) => {
+    const zeilen = Option.feld("inventar").trim().split(/\r?\n/).map((z) => z.trim());
+    Dom.stil("myr-inventar", `
+.myr-inventar{display:grid;grid-template-columns:1fr auto;gap:2px 8px;margin:0}
+.myr-inventar dt{min-width:0}.myr-inventar dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.myr-inventar hr{grid-column:1/-1;width:100%;margin:2px 0;border:0;border-top:1px solid var(--m-linie)}
+.myr-zusatz a.myr-inventar-wahl{color:var(--m-link)}`);
+    Block.zusatz("inventar", "Inventar", zeilen.join("")
+      ? Dom.bau("dl", { class: "myr-inventar" }, zeilen.map((z) => (z ? [Dom.bau("dt", {}, z.replace(/^@\s*/, "")), Dom.bau("dd", {}, stand ? wert(stand, z) : "–")] : Dom.bau("hr"))))
+      : Dom.bau("a", { class: "myr-inventar-wahl", href: Rahmen.adresse("einstellungen", "ameisenzimmer", "inventar") }, "Begriffe festlegen"), { rang: 20 });
+  };
+  Register.funktion({
+    schluessel: "inventar",
+    titel: "Inventar in der Seitenleiste", kurz: "ausgewählte Bestände im Myrmidon-Block",
+    mehr: "Zeigt ausgewählte Bestände aus dem Lager im Myrmidon-Block. Ein Begriff zählt zuerst als genauer Name, sonst als Teil des Namens mit der Summe aller Treffer (Nest = alle Nester). Ameisen mit @, zum Beispiel @Lasius niger; gezeigt werden Königinnen/Arbeiterinnen. "
+      + "Eine leere Zeile trennt. Der Bestand wird höchstens einmal je Tick geholt; ist auch die Aufzeichnung „Lagerbestand“ an, teilen sich beide diesen Abruf.",
+    reiter: "ameisenzimmer", gruppe: "Lager", marken: [["abruf", "1 Abruf je Tick"]],
+    feld: "Begriffe, einer pro Zeile (Ameisen mit @Art)", seiten: "*", alt: "eba_enable_show_inventory",
+    start() {
+      const tick = Zeit.tick();
+      if (Option.an("rec_lager")) {
+        const ende = Math.max(Zeit.jetzt(), tick.fertigAb) + GEDULD;
+        const lauf = () => {
+          const r = ausReihen();
+          Beobachter.still(() => zeige(r ? r.stand : gemerkt()));
+          if (Seite.angemeldet && !(r && r.bis >= tick.nr) && Zeit.tick().nr === tick.nr && Zeit.jetzt() < ende) {
+            setTimeout(() => { try { lauf(); } catch (err) { Meldung.fehler("Inventar", err); } }, NACHSEHEN);
+          }
+        };
+        lauf();
+        return;
+      }
+      const offen = Seite.art === "lager" && !tick.fertig ? LeseLager(document) : null;
+      zeige(offen ? ausSeite(offen) : gemerkt());
+      Abruf.jeTick({
+        id: "inventar", titel: "Lager", pfad: "/ameisenzimmer.php?cat=2", offen: Seite.art === "lager",
+        dann(doc) {
+          const l = LeseLager(doc);
+          if (!l) return false;
+          if (l.fehlt.length) melde("Lager", "nicht lesbar: " + l.fehlt.join(", "));
+          const stand = ausSeite(l);
+          Manager.setze(MERKER, JSON.stringify(stand));
+          zeige(stand);
+        }
+      });
+    }
+  });
+})();
+} catch (err) { Meldung.fehler("Laden von bereiche/lager.js", err); }
 // bereiche/markt.js
 try {
 (() => {
@@ -4542,6 +5102,77 @@ tr[data-myr-kurs="hoechst"]>td{color:#fff;background:#8b0000;font-weight:bold}
   });
 })();
 } catch (err) { Meldung.fehler("Laden von bereiche/markt.js", err); }
+// bereiche/zucht.js
+try {
+(() => {
+  const MERKER = "myr:geraet:zuchtrechner"; // zuletzt gewählt, nur auf diesem Gerät
+  const SPEED = Seite.server === "s";
+  const spanne = (n) => (SPEED ? n + (n === 1 ? " Tick" : " Ticks") + " (" + Zeit.dauer(n * 720000).slice(0, -3) + " h)" : n + (n === 1 ? " Stunde" : " Stunden"));
+  const wahl = () => {
+    let w = null;
+    try { w = JSON.parse(Manager.lies(MERKER, "null")); } catch { /* unlesbar: Vorgabe */ }
+    const { stunden, sorte, groesse } = w || {};
+    return { stunden: Number.isInteger(stunden) && stunden >= 1 && stunden <= 24 ? stunden : 8, sorte: Zucht.SORTEN.includes(sorte) ? sorte : Zucht.SORTEN[0], groesse: groesse === 400 ? 400 : 800 };
+  };
+  const CSS = `
+.myr-zuchtrechner{display:inline-block;box-sizing:border-box;max-width:100%;margin:6px auto 12px;padding:8px 12px;border:1px solid var(--m-linie);border-radius:6px;background:var(--m-grund);color:var(--m-text);font-size:12px;line-height:1.5;text-align:left}
+.myr-zuchtrechner>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0 0 6px}
+.myr-zuchtrechner>div:first-child{flex-wrap:nowrap}
+.myr-zuchtrechner input[type=range]{flex:1 1 150px;width:150px;min-width:60px;margin:0;accent-color:var(--m-akzent)}
+.myr-zuchtrechner output{display:block;font-weight:bold}
+.myr-zuchtrechner button,.myr-zuchtrechner select{margin:0;padding:4px 9px;border:1px solid var(--m-rand);border-radius:4px;background:var(--m-tief);color:var(--m-text);font:inherit;max-width:100%}
+.myr-zuchtrechner button{appearance:none;cursor:pointer}
+.myr-zuchtrechner button[aria-pressed=true]{background:var(--m-akzent);color:var(--m-auf-akzent);font-weight:bold}
+.myr-zuchtrechner button.myr-frage{flex:none;width:20px;height:20px;padding:0;border-radius:50%;cursor:help}
+.myr-zuchtrechner :focus-visible{outline:2px solid var(--m-merk);outline-offset:2px}
+@media (max-width:959px){.myr-zuchtrechner{font-size:14px}.myr-zuchtrechner button,.myr-zuchtrechner select{min-height:42px}.myr-zuchtrechner select{font-size:16px}
+ .myr-zuchtrechner input[type=range]{height:40px}.myr-zuchtrechner button.myr-frage{width:40px;height:40px;min-height:40px}}`;
+  Register.funktion({
+    schluessel: "zucht_rechner",
+    titel: "Zucht-Rechner", kurz: "beste Startmenge für 1 bis 24 Stunden",
+    mehr: "Auf der Seite Futtertierzucht: Zeit, Futtertier und Behälter wählen, der Rechner nennt die günstigste Startmenge und den erwarteten Zuwachs aus einer festen Tabelle. Annahme: Die Box ist frisch versorgt (Status 100 %) und wird danach nicht mehr angefasst. "
+      + "Auf dem Speedserver zählt er Ticks zu 12 Minuten. Die Auswahl merkt sich nur dieses Gerät.",
+    reiter: "ameisenzimmer", gruppe: "Futtertierzucht", seiten: ["zucht"], alt: "eba_enable_zucht_rechner",
+    erneut() {
+      if (Dom.eins(".myr-zuchtrechner")) return;
+      const titel = Dom.alle("h3").find((h) => /^Futtertierzucht/.test(Dom.text(h)));
+      if (!titel) { Meldung.fehler("Zucht-Rechner", new Error("Überschrift nicht gefunden")); return; }
+      Dom.stil("myr-zuchtrechner", CSS);
+      const w = wahl(), dauer = Dom.bau("span"), ergebnis = Dom.bau("output");
+      const zeichne = () => {
+        dauer.textContent = "Optimum für " + spanne(w.stunden);
+        regler.setAttribute("aria-valuetext", spanne(w.stunden));
+        knoepfe.forEach((k) => k.setAttribute("aria-pressed", String(k.textContent === w.sorte)));
+        const o = Zucht.optimum(w.sorte, w.groesse, w.stunden);
+        ergebnis.textContent = o ? "Start: " + (o.von === o.bis ? o.von : o.von + "–" + o.bis) + " Tiere, erwarteter Zuwachs: +" + o.zuwachs : "keine Angabe";
+      };
+      const setze = (neu) => { Object.assign(w, neu); Manager.setze(MERKER, JSON.stringify(w)); zeichne(); };
+      const regler = Dom.bau("input", { type: "range", min: 1, max: 24, step: 1, value: w.stunden, "aria-label": SPEED ? "Ticks" : "Stunden", oninput: () => setze({ stunden: Number(regler.value) }) });
+      const knoepfe = Zucht.SORTEN.map((s) => Dom.bau("button", { type: "button", onclick: () => setze({ sorte: s }) }, s));
+      const behaelter = Dom.bau("select", { "aria-label": "Behälter", onchange: () => setze({ groesse: Number(behaelter.value) }), value: w.groesse },
+        Dom.bau("option", { value: 800 }, "groß (800 Tiere, 1 Regalplatz)"), Dom.bau("option", { value: 400 }, "klein (400 Tiere, 0,5 Regalplätze)"));
+      const tipp = "Richtwert aus einer festen Tabelle: wie viele Tiere du aufstellen solltest, wenn du erst nach dieser Zeit wieder nachsiehst. Die Box gilt als frisch versorgt (Status 100 %) und wird danach nicht mehr angefasst. "
+        + "„Versorgen“ ist kostenlos und setzt den Status auf 100 %. Bei einem Bereich ist jede Zahl daraus fast gleich gut.";
+      titel.after(Dom.bau("div", { class: "myr-zucht-ort", style: "text-align:center" }, Dom.bau("div", { class: "myr-zuchtrechner" },
+        Dom.bau("div", {}, dauer, regler, Ui.frage(tipp)), Dom.bau("div", {}, knoepfe), Dom.bau("div", {}, behaelter), ergebnis)));
+      zeichne();
+    }
+  });
+  Register.funktion({
+    schluessel: "zucht_oben",
+    titel: "Futtertierzucht einrichten", kurz: "",
+    mehr: "Schiebt den Kasten „neue Futtertierzucht einrichten“ nach ganz oben. Er erscheint nur, wenn noch Platz frei ist.",
+    reiter: "oberflaeche", gruppe: "Formulare nach oben schieben", seiten: ["zucht"], alt: "eba_enable_food_move_form",
+    erneut() {
+      const kaesten = Dom.alle("div[id='shopitem']"), neu = kaesten.find((k) => Dom.text(k) === "neue Futtertierzucht einrichten");
+      if (!neu || neu === kaesten[0]) return;
+      const huelle = Dom.bau("div", { class: "myr-zucht-oben", "data-myr-huelle": true, style: "margin-bottom:7px" });
+      kaesten[0].before(huelle);
+      huelle.append(neu);
+    }
+  });
+})();
+} catch (err) { Meldung.fehler("Laden von bereiche/zucht.js", err); }
 // spielhilfe/10_bausteine.js
 const Hilfe = (() => {
   const CSS = `
