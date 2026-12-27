@@ -330,3 +330,16 @@ Neue Funktion, ab Werk aus, für Normal- und Speedserver getrennt. **Zweck:** ta
 - Ein Abbruch gibt das Geld zurück. Im Geldverlauf ist das eine Einnahme in Höhe der Forschungskosten und kein Verdienst.
 - Der erste Schritt bei „Blätter sammeln“ (Werkzeug kaufen) kostet trotz Forschungsbonus den vollen Preis. Gilt das für alle Werkzeugkäufe?
 - Ausbruchschutz bleibt beim Grundwert: Der gemessene Verbrauch passt noch nicht zur Stufe.
+
+## 9 Danach: neue Funktionen
+
+Kommen erst nach dem Umbau dran, niedrige Priorität, ab Werk aus.
+
+| Funktion | Beschreibung |
+|---|---|
+| Aufgestellt seit | Zeigt je Kolonie, seit wann sie steht: der erste Tick mit Aufzeichnung. Gibt es noch keine, „dieser Tick“ |
+
+Beim Umsetzen klären:
+- Kolonien, die schon beim Beginn der Aufzeichnung standen, sind in Wirklichkeit älter. Vorschlag: „mindestens seit“.
+- Ist die Aufzeichnung aus, stünde immer „dieser Tick“ da.
+- Nach dem Umziehen auf die größere Nummer hängen die alten Daten an der neuen Kolonie. Der erste Tick ist dann der des ersten Aufstellens.
