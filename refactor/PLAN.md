@@ -1,10 +1,10 @@
 # Refactoring: Plan
 
-Stand 27.12.2026 (nachmittags), Branch `Refactor` (von `beta` 35.16). **Es ist noch nichts am Skript geändert.** Die Entscheidungen stehen in Abschnitt 7.
+Stand 27.12.2026 (abends), Branch `Refactor` (von `beta` 35.16). **Es ist noch nichts am Skript geändert.** Die Entscheidungen stehen in Abschnitt 7.
 
 > **Nichts aus diesem Branch geht nach `beta`, bis Chris den fertigen Umbau freigibt.** Mindestens ein dauerhaft laufender Browser installiert `beta` von selbst.
 
-**Kurz:** Der Umbau wird ein eigenes, neues Skript in Version 2.0.0. Grundlage ist die Originalfassung 31.0; die Funktionen aus 35.16 kommen Bereich für Bereich dazu. Das Speicherformat ist neu. Das alte Skript bleibt unverändert liegen.
+**Kurz:** Der Umbau wird ein eigenes, neu geschriebenes Skript mit neuem Namen und Version 2.0.0. Es braucht nichts außer dem Spiel und einem Skript-Manager, damit es auch in zehn Jahren noch läuft. Einstellungen und Verläufe lassen sich aus dem alten openEBA übernehmen. Das alte Skript bleibt unverändert liegen.
 
 - [INVENTUR.md](INVENTUR.md): Optionen, Daten, Code und Messwerte
 - [MENUE.md](MENUE.md) und [menue-entwurf.html](menue-entwurf.html): neues Menü und gemeinsamer Stil
@@ -17,9 +17,10 @@ Der ältere [V35_PLAN.md](../V35_PLAN.md) bleibt als Checkliste für die Bereich
 2. **Jede Sache nur einmal im Code.** Eine neue Funktion braucht einen Eintrag und eine Startfunktion, sonst nichts.
 3. **Kürzer.** Ausgeliefertes Skript von 594 auf etwa 420–450 kB (Schätzung). Rund 120 kB davon sind Kommentare, die nur im Quelltext bleiben.
 4. **Schnell bleiben.** Der Start kostet heute wenige Millisekunden. Das darf nicht schlechter werden; der Speicher wird gemessen und bei Bedarf verkleinert.
-5. **Neuanfang ohne Altlasten.** Alte Schlüssel, alte Exporte und alte WebDAV-Dateien muss das neue Skript nicht verstehen.
+5. **Haltbar.** Keine fremden Quellen, keine Bibliotheken (Abschnitt 2).
+6. **Neuanfang ohne Altlasten, aber mit den alten Daten.** Verstanden wird genau ein altes Format: die Exportdatei von 35.16.
 
-Nicht Ziel: neue Funktionen (Ausnahme: Forschungsstufen, Abschnitt 8), Wechsel weg von jQuery.
+Nicht Ziel: neue Funktionen (Ausnahme: Forschungsstufen, Abschnitt 8).
 
 ## 2 Neues Skript und Aufbau des Codes
 
@@ -27,25 +28,43 @@ Nicht Ziel: neue Funktionen (Ausnahme: Forschungsstufen, Abschnitt 8), Wechsel w
 
 | | Neu | Alt |
 |---|---|---|
-| Name in Tampermonkey | neuer Name (Vorschlag „openEBA 2“) | `openEBA` |
+| Name in Tampermonkey | neuer Name (offen, Abschnitt 7) | `openEBA` |
 | Version | 2.0.0 bei der Freigabe, bis dahin 1.9.x | bleibt bei 35.16 |
-| Datei | eigene Datei (Vorschlag `openEBA2.user.js`) | `OpenEBA.js`, unverändert |
-| Speicher | eigener, anfangs leer | bleibt unberührt |
+| Datei | eigene Datei, `<name>.user.js` | `OpenEBA.js`, unverändert |
+| Speicher | eigener, gefüllt durch die Übernahme | bleibt unberührt |
 
 - **Der neue Name ist der entscheidende Teil.** Tampermonkey erkennt ein Skript an `@name` und `@namespace`. Mit neuem Namen ist es ein eigenes Skript mit eigenem Speicher und wird bewusst installiert. Bliebe der Name gleich, wäre 2.0.0 ein Rückschritt über den alten Daten.
 - **Niemand wird automatisch umgestellt.** Alte Installationen holen Updates von der Adresse der `OpenEBA.js`; die Datei bleibt, wie sie ist.
 - **Beide gleichzeitig darf nicht unbemerkt bleiben.** Das neue Skript benutzt eigene Element-Namen und zeigt einen Hinweis, solange es das alte auf der Seite erkennt.
+- **Der Name steht nur an einer Stelle.** Speicherschlüssel, Dateinamen im Datenordner und Element-Namen hängen nicht davon ab. Er lässt sich also bis zur Freigabe ändern.
 
-### Grundlage 31.0
+### Haltbarkeit: zehn Jahre
 
-Machbar und empfohlen. Gemessen an der Originaldatei (Commit `2cd2192`):
+Was das heutige Skript von außen lädt (nachgesehen in 35.16):
 
-- Alle 46 Funktionen und alle 33 Optionen aus 31.0 gibt es in 35.16 noch, 26 der Funktionen unverändert.
-- Ohne Kommentare sind die Funktionen aus 31.0 zusammen 36 kB groß, die heutigen 361 kB. Das Original ist also das kleine, stabile Fundament; rund 90 % sind später dazugekommen.
+| Heute | Künftig |
+|---|---|
+| jQuery von einer Google-Adresse, über `http://` und ohne feste Version | entfällt, eigene kleine Hilfsfunktionen. Nebenbei verschwindet der Namensstreit um `$` mit der Bibliothek des Spiels |
+| Tondatei von einer fremden Adresse | Ton entsteht im Skript |
+| Bilder der Spielhilfe | wie heute vom Spiel selbst, mit Platzhalter, falls eins fehlt |
+| WebDAV | wie heute nur der eigene Ordner, freiwillig |
 
-Deshalb beginnt `src/` mit 31.0, in Dateien zerlegt. Danach wird je Bereich bewusst übernommen, was 35.16 mehr kann. Was niemand übernimmt, fällt weg, statt mitgeschleppt zu werden. Damit dabei nichts vergessen wird, bleibt 35.16 der Maßstab im Vergleichstest, und jede der 58 verbleibenden Optionen wird einzeln abgehakt.
+Regeln für das neue Skript:
 
-**Notausgang:** Zeigt der erste Bereich, dass dieser Weg mehr kostet als bringt, wird stattdessen 35.16 zerlegt. Kern, Speicherformat und Menü bleiben gleich.
+1. **Alles steckt in einer Datei:** kein `@require`, keine fremden Schriften, Bilder, Töne oder Daten. Ein Test durchsucht das gebaute Skript nach fremden Adressen, die geladen würden.
+2. **Anfragen gehen nur an das Spiel** und, wenn eingeschaltet, an den eigenen Datenordner. GitHub wird nur für Updates gebraucht; ein installiertes Skript läuft ohne weiter.
+3. **Der Skript-Manager steckt hinter einer einzigen Datei.** Gebraucht werden nur fünf Funktionen (Wert lesen, schreiben, löschen, auflisten, Anfrage senden). Ändert sich dort etwas, ist es eine Stelle.
+4. **Nur bewährte Browser-Funktionen.** Der Ton ist kaputt, weil er auf einem abgeschafften Ereignis (`DOMNodeInserted`) beruhte.
+5. **Lieber nichts als etwas Falsches.** Gelesen wird nach Beschriftung statt nach Position. Fehlt die erwartete Stelle, hört nur diese Funktion auf und meldet es im Reiter „Start“; es werden keine falschen Werte gespeichert.
+6. **Spielwerte liegen getrennt** (`spieldaten/`) als einfache Tabellen. Ändert das Spiel etwas, ist es eine Zeile.
+7. **Bauen braucht nur Node, keine Pakete.** Die GitHub Action ist Komfort, `node bauen.js` reicht. Das gebaute Skript bleibt lesbar und ließe sich zur Not direkt ändern.
+8. **Daten bleiben einfacher Text,** ohne das Skript lesbar. Kurzzeichen erklärt die Datei selbst am Anfang.
+
+**Grenze:** Gegen einen Umbau der Spielseiten oder das Ende der Skript-Manager hilft das nicht. Es sorgt dafür, dass nur diese beiden Dinge übrig bleiben und ein Bruch auffällt.
+
+### Neu geschrieben, 35.16 als Maßstab
+
+Ein Aufbau auf der Originalfassung 31.0 ist nicht nötig (Chris, 27.12.2026). Kern, Speicher, Menü und Stil entstehen neu; die Funktionen kommen Bereich für Bereich aus 35.16 dazu. Was niemand übernimmt, fällt weg. Damit nichts vergessen wird, bleibt 35.16 der Maßstab im Vergleichstest, und jede der 58 verbleibenden Optionen wird einzeln abgehakt. Der größte Teil der Umstellung sind die rund 590 jQuery-Aufrufe; viele davon fallen mit der einmaligen Seitenerkennung ohnehin weg.
 
 ### Dateien und Bauskript
 
@@ -68,13 +87,14 @@ Bei jedem Push, der `src/` oder `bauen.js` ändert, baut eine GitHub Action die 
 - Geprüft wird dort nur, was ohne echte Daten geht: Syntax und „gebaut = Quelltext“. Der Testsatz arbeitet mit echten Spieldaten und läuft deshalb weiter lokal vor dem Push.
 - Schlägt das Bauen fehl, bleibt die letzte funktionierende Datei liegen.
 - Das gebaute Skript wird nie von Hand geändert. Änderungen gehören nach `src/`.
+- Die Action benutzt keine fremden Bausteine außer dem Auschecken des Repos.
 - `OpenEBA.js` ist davon nicht betroffen und bleibt die Datei für Fehlerbehebungen am alten Skript.
 
 ```text
 src/
   kopf.js               Userskript-Kopf
-  kern/                 speicher, zeit, server, seite, abruf, beobachter, format, register
-  daten/                reihen, format, zusammenfuehren, export, loeschliste
+  kern/                 manager (GM-Funktionen), dom, speicher, zeit, server, seite, abruf, beobachter, format, register
+  daten/                reihen, format, zusammenfuehren, export, uebernahme, loeschliste
   webdav/               anfrage, index, lauf
   oberflaeche/          stil, bausteine, diagramm, rahmen, einstellungen, verlauf
   bereiche/             ameisenzimmer, lager, zucht, markt, draussen, arbeit, nachrichten, profil, allgemein
@@ -154,21 +174,21 @@ Das Helferskript ist nur für die Dauer-Instanz gedacht und erfasst dort jede St
 - **Ein ausgefallener Durchlauf muss auffallen.** Der Helfer meldet je Stunde, welche Reihen vollständig sind.
 - **Eigene Version.** Sie steigt nur bewusst; sonst zieht sich die Dauer-Instanz jeden Zwischenstand.
 
-**Umstieg:** Der Helfer schreibt von Anfang an das neue Format in einen eigenen WebDAV-Ordner. Das alte openEBA zeichnet daneben weiter auf. Nach einem Tag werden die alten Reihen umgewandelt und mit denen des Helfers verglichen. Stimmen sie überein, übernimmt er, und die Aufzeichnung im alten Skript wird auf dieser Instanz ausgeschaltet. An dem Vergleichstag wird doppelt abgerufen, danach nicht mehr. Zugangsdaten und Adressen stehen nur im Speicher des Skripts, nie im Quelltext.
+**Umstieg:** Der Helfer schreibt von Anfang an das neue Format in einen eigenen WebDAV-Ordner. Das alte openEBA zeichnet daneben weiter auf. Nach einem Tag werden die alten Reihen mit der Übernahme (Abschnitt 4) eingelesen und mit denen des Helfers verglichen. Stimmen sie überein, übernimmt er, und die Aufzeichnung im alten Skript wird auf dieser Instanz ausgeschaltet. An dem Vergleichstag wird doppelt abgerufen, danach nicht mehr. Zugangsdaten und Adressen stehen nur im Speicher des Skripts, nie im Quelltext.
 
 ## 4 Schritte
 
-Jeder Schritt ist einzeln testbar und endet mit grünem Testsatz. Heute: 579 Prüfungen, 0 Fehler.
+Jeder Schritt ist einzeln testbar und endet mit grünem Testsatz. Heute: 579 Prüfungen, 0 Fehler. Sie benutzen das alte Format und die alten Funktionsnamen und werden mit dem jeweiligen Bereich umgestellt.
 
 | Schritt | Inhalt | Fertig, wenn |
 |---|---|---|
 | **0 Absichern** | Seitenvorlagen (Abschnitt 5) und Tests im privaten Repo. Automatischer Vergleich zweier Skripte: jede Option einzeln und alle zusammen auf jeder Vorlage, Normal- und Speedserver; verglichen werden Seite und Abrufe. Ein Prototyp läuft schon. Er muss in einem echten Browser laufen oder doppelte IDs umgehen: jsdom findet auf der Übersicht nur das erste von mehreren Elementen mit derselben ID, Chromium alle. Ladezeit mit vollem und leerem Speicher im Browser und am Handy messen. | 35.16 gegen sich selbst zeigt keinen Unterschied, eine absichtlich eingebaute Änderung wird gefunden; Messwerte stehen in der Inventur |
-| **1 Grundgerüst** | 31.0 in Dateien zerlegen, Bauskript, GitHub Action, neuer Name und eigene Datei | das gebaute Skript verhält sich auf allen Vorlagen wie 31.0 |
-| **2 Kern und Speicherformat** | Register, Seitenerkennung, abgesicherter Start, ein Weg zum Lesen von Optionen. Speicherformat zuerst als Dokument, dann Speicher, Zusammenführen, Export und die Umwandlung der alten Daten | Umwandlung mit echten Daten hin und zurück ohne Verlust; Größe und Ladezeit gemessen |
+| **1 Grundgerüst** | Quellordner, Bauskript, GitHub Action, eigene Datei, Hilfsfunktionen statt jQuery, Register und abgesicherter Start; eine einfache Funktion als Durchstich | die eine Funktion läuft im echten Browser und verhält sich wie in 35.16; der Test auf fremde Adressen schlägt bei einer eingebauten Adresse an |
+| **2 Kern und Speicherformat** | Seitenerkennung, ein Weg zum Lesen von Optionen. Speicherformat zuerst als Dokument, dann Speicher, Zusammenführen, Export und die Übernahme aus 35.16 | Übernahme mit echten Daten ohne Verlust, zurückgerechnet und verglichen; Größe und Ladezeit gemessen |
 | **3 Dienste und Aufzeichnung** | Kolonien lesen, Beobachter, Tick-Dienst, Zahlen, Tooltip; alle Reihen im neuen Format, WebDAV | gleiche Messwerte wie 35.16 auf denselben Seiten, nicht mehr Abrufe |
 | **4 Helferskript** | zweites Bauziel, stündlicher Durchlauf, Statistik-Skript übernehmen, alle Spieler, eigenes Profil einmal am Tag, Abgleich mit Nachfassen (Abschnitt 3) | einen Tag lang gleiche Reihen wie das alte openEBA |
 | **5 Menü und Stil** | gemeinsamer Rahmen, neue Einstellungen, openEBA-Block, dann Verlauf und Spielhilfe | PC und Handy geprüft, von Chris angesehen |
-| **6 Bereiche** | je Bereich übernehmen, was 35.16 mehr kann als 31.0, Doppeltes dabei zusammenlegen, feste Werte eintragen, einmal mit Chris durchsehen; zuletzt die Forschungsstufen (Abschnitt 8) | alle 58 Optionen abgehakt; Vergleich mit 35.16 zeigt nur gewollte Unterschiede; Skriptgröße und Startzeit dokumentiert |
+| **6 Bereiche** | je Bereich die Funktionen aus 35.16 übernehmen, Doppeltes dabei zusammenlegen, feste Werte eintragen, einmal mit Chris durchsehen; zuletzt die Forschungsstufen (Abschnitt 8) | alle 58 Optionen abgehakt; Vergleich mit 35.16 zeigt nur gewollte Unterschiede; Skriptgröße und Startzeit dokumentiert |
 | **7 Abschluss** | README, Leitfaden „neue Funktion einbauen“, CHANGELOG, Umstellung | Chris gibt frei und setzt 2.0.0 |
 
 Das Speicherformat steht vor dem Helfer, weil der von Anfang an das neue Format schreiben soll. Sonst müsste seine Aufzeichnung später noch einmal umgebaut werden.
@@ -182,11 +202,18 @@ Festgelegt wird es in Schritt 2. Vorgaben aus der Inventur und dem Datenkonzept:
 - Zeitangabe ist der Beginn des Ticks in UTC, die erste Ablesung gewinnt.
 - Zu prüfen: nur die letzten Monate lokal halten und Älteres erst im Verlauf aus dem Ordner laden.
 
-### Alte Daten
+### Daten übernehmen
 
-- **Das neue Skript liest keine alten Daten.** Im Skript gibt es dafür keinen Code.
-- **Chris' Verlauf seit Oktober soll nicht verloren gehen** (Vorschlag). Ein eigenes kleines Programm außerhalb des Skripts wandelt den alten Datenordner einmal in das neue Format um. Der alte Ordner bleibt unverändert als Archiv.
-- **Alle anderen beginnen mit leerem Verlauf** und stellen ihre Optionen neu ein. Die „Grundausstattung“ verkürzt das.
+Das neue Skript kann den Speicher des alten nicht direkt lesen, weil der Skript-Manager beide trennt. Der Weg führt über die Exportdatei:
+
+1. Altes openEBA auf 35.16 bringen, falls nötig. Name und Adresse sind seit 31.0 gleich, die neue Fassung ersetzt also die alte samt Speicher.
+2. Dort *Exportieren* drücken.
+3. Im neuen Skript *Aus openEBA übernehmen* wählen und die Datei öffnen. Vorher zeigt es an, was drin ist.
+
+- **Übernommen werden Einstellungen, Listen, Notizen und alle Verläufe,** für Normal- und Speedserver getrennt. Jede Option nennt im Register ihren alten Schlüssel; mehr Zuordnung gibt es nicht. Beide Filterlisten bekommen die alten Einträge.
+- **Auch 31.0 ist abgedeckt.** Es hat selbst keinen Export, aber 35.16 bringt die alten Daten auf den eigenen Stand. Geprüft auf gespeicherten Spielseiten: 31.0 zeichnet auf, 35.16 startet mit demselben Speicher und exportiert. Alle 12 Kolonien, Futterzeilen und 31 von 31 eingeschalteten Optionen kamen an. Nicht geprüft: Suchergebnisse und der Speedserver.
+- **WebDAV:** Zugangsdaten stehen aus gutem Grund nicht im Export und werden neu eingegeben. Das neue Skript benutzt einen eigenen Unterordner und füllt ihn beim ersten Abgleich. Der alte Ordner bleibt als Archiv.
+- **35.16 muss dafür abrufbar bleiben.** `OpenEBA.js` bleibt deshalb auf `main` liegen.
 
 ### Ausprobieren ohne Risiko
 
@@ -195,11 +222,11 @@ Durch den eigenen Namen ist das neue Skript von selbst getrennt: eigener Speiche
 ### Umstellung am Ende
 
 1. Letzten Stand von `beta` markieren (Git-Tag) und den Datenordner sichern.
-2. Alte Daten umwandeln. Der Helfer zeichnet auf der Dauer-Instanz schon seit Schritt 4 auf; die Umstellung kostet keine Messwerte.
+2. Chris' Daten übernehmen (Export aus 35.16). Der Helfer zeichnet auf der Dauer-Instanz schon seit Schritt 4 auf; die Umstellung kostet keine Messwerte.
 3. `Refactor` nach `beta`, einige Tage im echten Spiel, dann gibt Chris nach `main` frei. Alte und neue Datei liegen dort nebeneinander.
 4. PC und Handy: neues Skript installieren, altes ausschalten, nicht löschen.
 5. **Rückweg:** neues Skript aus, altes wieder an. Dessen Daten sind unverändert; es fehlt nur die Zeit seit dem Wechsel.
-6. Danach entscheidet Chris, ob das alte Skript in einer letzten Version auf das neue hinweist.
+6. Danach entscheidet Chris, ob das alte Skript in einer letzten Version auf das neue und die Übernahme hinweist.
 
 ### `beta` während des Umbaus
 
@@ -227,8 +254,9 @@ Nichts davon hält den Umbau auf. Bei Gelegenheit nützlich: Zuchtseite mit frei
 |---|---|
 | Eine Funktion verhält sich still anders | Vergleichstests aus Schritt 0 vor jeder Änderung |
 | Reihenfolge der Funktionen ist heute wichtig (z. B. filtern, dann zusammenfassen) | Reihenfolge im Register festlegen, Test mit mehreren Optionen zugleich |
-| Beim Aufbau auf 31.0 wird eine spätere Verbesserung vergessen | 35.16 ist Maßstab im Vergleichstest; Liste aller Optionen und des CHANGELOG seit 31.0 zum Abhaken |
-| Datenverlust | altes Skript und alter Datenordner werden nie verändert; Umwandlung schreibt nur in einen neuen Ordner |
+| Beim Neuschreiben wird eine Kleinigkeit vergessen | 35.16 ist Maßstab im Vergleichstest; Liste aller Optionen und des CHANGELOG seit 31.0 zum Abhaken |
+| Eigene Hilfsfunktionen verhalten sich anders als jQuery | klein halten, eigene Tests; Vergleich im echten Browser |
+| Datenverlust | altes Skript, Exportdatei und alter Datenordner werden nie verändert |
 | Altes und neues Skript laufen zugleich | eigene Element-Namen, Hinweis im neuen Skript |
 | Umbau gelangt versehentlich nach `beta` | Regel in `CLAUDE.md` dieses Branches; die GitHub Action schreibt nur in den eigenen Branch |
 | Stündliche Aufzeichnung bricht ab | Schnittstellen aus der Inventur, Abschnitt 3, haben eigene Tests; der Helfer übernimmt erst nach einem Tag Vergleich |
@@ -261,16 +289,17 @@ Am 27.12.2026, nachmittags:
 | 13 | Liest der Helfer das eigene Profil einmal am Tag? | ja, aber nur der Helfer, nicht openEBA |
 | 14 | Sieben Reiter? | vorläufig ja, Chris hat sie noch nicht geprüft |
 | 15 | Privates Repo für Tests und Vorlagen? | ja, eingerichtet |
-| 16 | Neues Speicherformat? | mit dem Umbau, nicht danach |
-| 17 | Version und Name? | bewusst neu installieren: 2.0.0 und/oder neuer Name. Verträglichkeit mit alten Fassungen ist nicht mehr nötig |
-| 18 | Auf Grundlage der Originalfassung 31.0? | gewünscht, aber kein Muss. Geprüft: machbar (Abschnitt 2) |
+| 16 | Neues Speicherformat? | mit dem Umbau, nicht danach. Alte Daten sollen übernommen werden können (Abschnitt 4) |
+| 17 | Version und Name? | 2.0.0 mit neuem, zeitgemäßem Namen; bewusst neu installieren |
+| 18 | Auf Grundlage der Originalfassung 31.0? | nicht nötig, es wird neu geschrieben |
+| 19 | Fremde Quellen und Bibliotheken? | keine, das Skript soll auch in zehn Jahren noch laufen (Abschnitt 2) |
 
 **Offen:**
 
 | Frage | Empfehlung |
 |---|---|
-| Wie heißt das neue Skript? | „openEBA 2“ |
-| Chris' alten Verlauf einmalig umwandeln? | ja, außerhalb des Skripts |
+| Wie heißt das neue Skript? | „Nestwerk“; Alternativen „Myrmidon“ (Ameisenvolk der griechischen Sage) und „Kolonieblick“. Hält den Umbau nicht auf |
+| Mit Schritt 0 und 1 beginnen? | ja |
 
 **Nächster Schritt nach Freigabe:** Schritt 0, danach Schritt 1.
 
@@ -287,7 +316,7 @@ Neue Funktion, ab Werk aus, für Normal- und Speedserver getrennt. **Zweck:** ta
 
 **Kein zusätzlicher Abruf.** Wer eine Forschung startet, muss die Forschungsseite öffnen. openEBA liest dort mit und merkt sich Forschung und Endzeit; nach dem Ende gilt die neue Stufe. Das eigene Profil wird ebenso nur beim Öffnen gelesen.
 
-**Laufende Forschung:** Es ist nicht bekannt, ob sie gelistet bleibt. Eine eigene Vorlage ist dafür nicht nötig. Verschwindet eine bekannte Forschung während einer laufenden Aktion, gilt sie als laufend und nicht als fertig. Wird die Seite zum ersten Mal gelesen, während eine Aktion läuft, sind nicht gelistete Forschungen vorläufig, bis sie einmal ohne Aktion gelesen wurden.
+**Laufende Forschung** (Chris, 27.12.2026): Sie bleibt mit der Stufe gelistet, die gerade erforscht wird, dazu Restlaufzeit und die Möglichkeit abzubrechen. Regel 1 gilt also auch hier unverändert. Nach dem Ende zählt openEBA die Stufe hoch. Abgebrochen wird auf derselben Seite, das sieht openEBA dort und verwirft die gemerkte Endzeit. Wurde auf einem anderen Gerät abgebrochen, berichtigt es der nächste Besuch der Forschungsseite.
 
 **Eindeutigkeit** (400 simulierte Spielstände): In rund 95 % bleibt genau ein Stand übrig. Offen bleiben Zweige mit Koloniegrößen als Bedingung, wenn große Kolonien verkauft wurden. Futtertiere, Ameisenwachstum und Forschungsbonus waren immer eindeutig. Unklare Stufen heißen „unklar“, dort gilt der Grundwert.
 
@@ -295,5 +324,6 @@ Neue Funktion, ab Werk aus, für Normal- und Speedserver getrennt. **Zweck:** ta
 
 **Vorher zu klären:**
 
+- Ein Abbruch gibt das Geld zurück. Im Geldverlauf ist das eine Einnahme in Höhe der Forschungskosten und kein Verdienst.
 - Der erste Schritt bei „Blätter sammeln“ (Werkzeug kaufen) kostet trotz Forschungsbonus den vollen Preis. Gilt das für alle Werkzeugkäufe?
 - Ausbruchschutz bleibt beim Grundwert: Der gemessene Verbrauch passt noch nicht zur Stufe.

@@ -58,7 +58,7 @@ Alle drei nutzen denselben Rahmen: Titel, Reiter, Inhalt. Die bisherigen Links f
 ## 4 Regeln, die gleich bleiben
 
 - Alles ist ab Werk aus. Der Knopf **„Grundausstattung einschalten“** ist eine bewusste Aktion und listet vorher auf, was er einschaltet. Er enthält keine Funktion, die Abrufe je Kolonie auslöst.
-- Optionsschlüssel dürfen neu benannt werden. Das neue Skript beginnt mit leeren Einstellungen (PLAN, Abschnitt 2).
+- Optionsschlüssel dürfen neu benannt werden. Alte Einstellungen kommen über die Übernahme aus 35.16 (PLAN, Abschnitt 4).
 - Spielhilfe-Regeln gelten weiter: keine Spieltexte in Karten, Tooltips im openEBA-Stil.
 
 ## 5 Zusammenlegen
@@ -68,7 +68,7 @@ Chris hat am 25.12.2026 allen vier Punkten zugestimmt. Den Block auf jeder Seite
 | Vorschlag | Folge |
 |---|---|
 | Ein openEBA-Block auf jeder Seite, auch wenn sonst alles aus ist | „Spielhilfe überall zugänglich“ wird überflüssig |
-| Getrennte Listen für Kleinanzeigen und Nachrichten | beide Listen beginnen leer |
+| Getrennte Listen für Kleinanzeigen und Nachrichten | bei der Übernahme bekommen beide Listen die alten Einträge |
 | „Historien ausdünnen“ streichen | löscht Messpunkte, sperrt WebDAV; ein sparsameres Format löst das besser |
 | Bildersuche streichen | rund 12 kB weniger, Suche ist abgeschlossen |
 
