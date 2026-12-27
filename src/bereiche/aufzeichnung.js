@@ -6,18 +6,11 @@
   const GRUPPE = { reiter: "daten", gruppe: "Je Tick aufzeichnen" }, GELEGENHEIT = { reiter: "daten", gruppe: "Bei Gelegenheit aufzeichnen" };
   const FRUEH = 10; // vor allen Anzeigen: Die bauen Tabellen um
 
-  const melde = (wo, text) => Meldung.fehler(wo, new Error(text));
+  const { melde } = Messen;
   // Tick der offenen Seite, null wenn er unbekannt oder noch nicht fertig berechnet ist
   const seitentick = () => {
     const t = Zeit.geladen === null || !Seite.angemeldet ? null : Zeit.tick(Zeit.geladen);
     return t && t.fertig ? t : null;
-  };
-  // Nur die genannten Felder. Was bloß als ganze Prozentzahl lesbar war, gilt als unbekannt: Die erste Ablesung eines Ticks bleibt stehen,
-  // eine gerundete würde die genaue einer späteren Seite aussperren. Eine Lücke darf die spätere Ablesung dagegen füllen.
-  const werteVon = (e, felder) => Object.fromEntries(felder.map((f) => [f, (e.gerundet || []).includes(f) ? null : e[f]]));
-  const meldeLuecken = (wo, liste, felder) => {
-    const weg = new Set(liste.flatMap((e) => [...e.fehlt, ...(e.gerundet || []).map((f) => f + " (nur gerundet)")]).filter((f) => felder.includes(f.split(" ")[0])));
-    if (weg.size) melde(wo, "nicht lesbar: " + [...weg].join(", "));
   };
 
   // Absicht (Füttern, + und − bei der Zucht) bis zur Antwort des Spiels merken. sessionStorage, weil die Seite dabei meist neu lädt.
@@ -53,9 +46,6 @@
   const feldwert = (form, name) => { const e = Dom.eins("[name='" + name + "']", form); return e ? String(e.value).trim() : ""; };
 
   // ==================== Kolonien ====================
-  const KOLONIE = ["art", "koeniginnen", "arbeiterinnen", "eier", "larven", "puppen", "punkte", "nest", "formi", "hungerZucker", "hungerProtein", "pilz", "koerner"];
-  const nummernDerLinks = () => new Set(Dom.alle("#main a[href*='cat=9']").map((a) => Lesen.parameter(Lesen.verweis(a), "id")).filter(Boolean));
-
   // Veränderung je Stunde seit der letzten früheren Messung, als Tooltip am Wert
   const ENTWICKLUNG = ["arbeiterinnen", "eier", "larven", "puppen", "punkte"];
   const entwicklung = (k, tick) => {
@@ -79,35 +69,12 @@
       + "In der Übersicht nennt der Tooltip an den Zahlen, wie viele es seit der letzten Messung je Stunde mehr oder weniger wurden. Kein zusätzlicher Abruf. Gleich nach dem Tickwechsel rechnet das Spiel noch, dann wird nichts festgehalten.",
     marken: [["daten", "ca. 35 B je Kolonie und Tick"]], seiten: ["uebersicht"], rang: FRUEH, alt: "eba_enable_formi_statistic",
     start() {
-      const wo = "Kolonien aufzeichnen", liste = LeseUebersicht(document), tick = seitentick();
-      if (!liste) { melde(wo, "Übersicht nicht erkannt"); return; }
-      if (!tick) return;
-      meldeLuecken(wo, liste, ["id", ...KOLONIE]);
-      const lesbar = liste.filter((k) => k.id);
-      if (lesbar.length) Reihen.schreibe("kolonie", lesbar.map((k) => ({ tick: tick.nr, id: k.id, werte: werteVon(k, KOLONIE) })));
-      // An dieser Zahl hängt, welche Kolonien als ehemalig gelten. Darum gegen die Links der Seite geprüft: Eine übersehene Kachel
-      // darf keine Kolonie verschwinden lassen.
-      const gelesen = new Set(lesbar.map((k) => k.id)), links = nummernDerLinks();
-      if (lesbar.length === liste.length && gelesen.size === liste.length && [...links].every((id) => gelesen.has(id))) {
-        Reihen.schreibe("konto", { tick: tick.nr, werte: { kolonien: liste.length } });
-      } else melde(wo, "Übersicht unvollständig: " + gelesen.size + " von " + Math.max(liste.length, links.size) + " Kolonien");
-      lesbar.forEach((k) => entwicklung(k, tick));
+      const tick = seitentick();
+      Messen.kolonien(document, tick).forEach((k) => entwicklung(k, tick));
     }
   });
 
   // ==================== Futter, Ausbruchschutz, Belegung ====================
-  const DETAIL = ["futter", "schutzArt", "schutz", "belegungNest", "belegungFormi"];
-  const schreibeDetail = (k, tick) => {
-    // Kleine Kolonien leben ohne Nest, dann fehlt dessen Belegung zu Recht
-    const ohneNest = !k.nest || /^kein/i.test(k.nest);
-    meldeLuecken("Futter und Ausbruchschutz aufzeichnen", [ohneNest ? { ...k, fehlt: k.fehlt.filter((f) => f !== "belegungNest") } : k], DETAIL);
-    const werte = werteVon(k, DETAIL);
-    if (DETAIL.every((f) => werte[f] === null)) return false;
-    if (werte.futter) werte.futter = werte.futter.map(({ name, gramm, zustand, posten }) => ({ name, gramm, zustand, posten }));
-    Reihen.schreibe("detail", { tick: tick.nr, id: k.id, werte });
-    return true;
-  };
-
   Register.funktion({
     schluessel: "rec_futter", ...GRUPPE,
     titel: "Futter, Ausbruchschutz, Belegung", kurz: "aus der Detailansicht",
@@ -120,7 +87,7 @@
         const tick = seitentick(), k = tick && LeseKolonie(document);
         if (!tick) return;
         if (!k || !k.id) { melde("Futter und Ausbruchschutz aufzeichnen", "Einzelansicht nicht lesbar"); return; }
-        if (!Reihen.hat("detail", tick.nr, k.id)) schreibeDetail(k, tick);
+        if (!Reihen.hat("detail", tick.nr, k.id)) Messen.detail(k, tick);
         return;
       }
       for (const { id, el } of LeseUebersicht(document) || []) {
@@ -132,7 +99,7 @@
           dann(doc, tick) {
             const k = LeseKolonie(doc);
             if (!k || k.id !== id) throw new Error("Einzelansicht nicht lesbar");
-            return schreibeDetail(k, tick);
+            return Messen.detail(k, tick);
           }
         });
       }
@@ -151,11 +118,8 @@
       + "Sie hilft auch, das Ende der Berechnung genauer zu treffen.",
     marken: [["abruf", "1 Abruf je Tick"]], seiten: "*", rang: FRUEH, alt: "eba_enable_global_statistic",
     start() {
-      const tick = seitentick(), stand = tick && LeseStatus(document);
-      if (stand) {
-        meldeLuecken("Geld und Punkte aufzeichnen", [stand], ["geld", "punkte"]);
-        Reihen.schreibe("konto", { tick: tick.nr, werte: { geld: stand.geld, punkte: stand.punkte } });
-      }
+      const tick = seitentick();
+      if (tick) Messen.konto(document, tick);
       // Vor dem Ende der Berechnung nennt die Statistik noch die Dauer des vorigen Ticks; jeTick wartet das ab
       Abruf.jeTick({
         id: "tickdauer", titel: "Ticklänge", pfad: "/stats.php?s=serverstats", offen: Seite.art === "statistik-server",
@@ -165,39 +129,12 @@
           if (ms) Zeit.setzeTickdauer(ms);
           return !ms;
         },
-        dann(doc, { nr }) {
-          const s = LeseServer(doc);
-          if (!s || s.tickDauer === null) throw new Error("Dauer des letzten Ticks nicht lesbar");
-          Zeit.setzeTickdauer(s.tickDauer);
-          Reihen.schreibe("konto", { tick: nr, werte: { tickdauer: s.tickDauer } });
-        }
+        dann: Messen.tickdauer
       });
     }
   });
 
   // ==================== Lager ====================
-  const LAGER = ["futter", "zubehoer", "nester", "moebel", "ameisen"];
-  const schreibeLager = (doc, { nr }) => {
-    const l = LeseLager(doc);
-    if (!l) throw new Error("Lager nicht erkannt");
-    if (l.fehlt.length) melde("Lagerbestand aufzeichnen", "nicht lesbar: " + l.fehlt.join(", "));
-    const da = LAGER.filter((a) => l[a]);
-    for (const a of da) {
-      let werte;
-      if (a === "ameisen") {
-        // Eine Art steht je Nest in einer eigenen Zeile
-        const je = new Map();
-        for (const { art, koeniginnen, arbeiterinnen } of l.ameisen) {
-          const e = je.get(art) || { koeniginnen: 0, arbeiterinnen: 0 };
-          je.set(art, { koeniginnen: e.koeniginnen + koeniginnen, arbeiterinnen: e.arbeiterinnen + arbeiterinnen });
-        }
-        werte = Object.fromEntries(je);
-      } else werte = Object.fromEntries(l[a].map((p) => [p.name, p.menge]));
-      Reihen.schreibe("lager." + a, { tick: nr, werte });
-    }
-    return da.length > 0;
-  };
-
   Register.funktion({
     schluessel: "rec_lager", ...GRUPPE,
     titel: "Lagerbestand", kurz: "Futter, Zubehör, Behausungen, Möbel, Ameisen",
@@ -206,8 +143,8 @@
     start() {
       Abruf.jeTick({
         id: "lager", titel: "Lager", pfad: "/ameisenzimmer.php?cat=2", offen: Seite.art === "lager",
-        wenn: ({ nr }) => !LAGER.every((a) => Reihen.hat("lager." + a, nr, null)),
-        dann: schreibeLager
+        wenn: (tick) => !Messen.hatLager(tick),
+        dann: Messen.lager
       });
     }
   });
@@ -240,12 +177,8 @@
       + "Unter der Kurstabelle erscheint je Art ein Diagramm mit Minimum, Maximum und Spanne.",
     hinweis: ["ankauf_menue"], seiten: ["ankauf"], rang: FRUEH, alt: "eba_enable_shop_price_history",
     start() {
-      const a = LeseAnkauf(document), tick = seitentick();
-      if (!a || !a.preise || !a.preise.length) { melde("Ankaufspreise aufzeichnen", "Kurstabelle nicht lesbar"); return; }
-      if (a.fehlt.length) melde("Ankaufspreise aufzeichnen", "nicht lesbar: " + a.fehlt.join(", "));
-      // Schreiben die Menüpreise im selben Tick auch, bleibt es bei einer Messung
-      if (tick) Reihen.schreibe("preise", { tick: tick.nr, werte: Object.fromEntries(a.preise.map((p) => [p.art, p.cent])) });
-      preisDiagramme(a);
+      const a = Messen.preise(document, seitentick());
+      if (a) preisDiagramme(a);
     },
     erneut() {
       if (Dom.eins(".myr-preise")) return;
@@ -256,13 +189,8 @@
   });
 
   // ==================== Futtertierzucht ====================
-  const ZUCHT = ["sorte", "menge", "status", "groesse", "platz", "lager"], WECHSEL = ["sorte", "menge", "status", "groesse"];
+  const WECHSEL = ["sorte", "menge", "status", "groesse"];
   const zuchtZettel = merkzettel("myr-zucht");
-  const schreibeZucht = (boxen, tick) => {
-    if (!boxen.length) return;
-    meldeLuecken("Futtertierzucht aufzeichnen", boxen, ZUCHT);
-    Reihen.schreibe("zucht", boxen.map((b) => ({ tick: tick.nr, id: b.box, werte: werteVon(b, ZUCHT) })));
-  };
   // Je Tick und Box gibt es einen Stand, den ersten. Was sich danach im selben Tick ändert (+, −, Versorgen), wird ein Ereignis.
   const schreibeWechsel = (boxen, tick, absicht) => {
     const bisher = new Map();
@@ -271,7 +199,7 @@
     for (const { werte } of Reihen.lies("zucht.wechsel", { ab: tick.beginn })) merke(String(werte.box), werte);
     const neu = [];
     for (const b of boxen) {
-      const w = werteVon(b, WECHSEL), aktion = absicht && absicht.box === b.box ? absicht.aktion : null;
+      const w = Messen.werteVon(b, WECHSEL), aktion = absicht && absicht.box === b.box ? absicht.aktion : null;
       if (WECHSEL.some((f) => w[f] === null)) continue;
       const da = bisher.get(b.box), anders = da !== undefined && da !== JSON.stringify(WECHSEL.map((f) => w[f]));
       // Mit + oder − auch dann, wenn die Antwort die erste Ablesung im Tick ist: Der Stand kennt keine Aktion
@@ -302,13 +230,13 @@
         if (!boxen) melde("Futtertierzucht aufzeichnen", "Seite nicht erkannt");
         if (boxen && tick) {
           schreibeWechsel(boxen, tick, absicht);
-          schreibeZucht(boxen, tick);
+          Messen.zucht(boxen, tick);
           if (tick.nr === Zeit.tick().nr) Abruf.hakeAb("zucht");
           return;
         }
       }
       // Ohne Überschrift oder ohne Box ist nichts aufgestellt (oder die Zucht nicht erforscht). Das ist kein Fehlversuch.
-      Abruf.jeTick({ id: "zucht", titel: "Futtertierzucht", pfad: "/ameisenzimmer.php?cat=8", dann: (doc, t) => { schreibeZucht(LeseZucht(doc) || [], t); } });
+      Abruf.jeTick({ id: "zucht", titel: "Futtertierzucht", pfad: "/ameisenzimmer.php?cat=8", dann: (doc, t) => { Messen.zucht(LeseZucht(doc) || [], t); } });
     }
   });
 

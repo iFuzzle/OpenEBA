@@ -37,7 +37,7 @@ Dateien mit Nummer in Ladereihenfolge. `ms` heißt immer: Serverzeit in Millisek
 
 | Modul | Schnittstelle |
 |---|---|
-| `Manager` | einzige Stelle mit `GM_*`: `lies(k, std)`, `setze(k, v)`, `loesche(k)`, `alle()` → Schlüssel, `version`. `anfrage({methode, url, kopf, koerper, zeit, zeichen, fremd, umleitung})` → Promise `{status, text, kopf(name)}`. Jede Antwort zählt, auch 404 und 412; abgelehnt wird nur ohne Antwort, mit `err.art` = `"netz"` oder `"zeit"`. `zeichen`: Zeichensatz der Antwort (sonst utf-8). `fremd: true` ohne Cookies und Zwischenspeicher, für WebDAV. `umleitung: "manual"` folgt keiner Weiterleitung |
+| `Manager` | einzige Stelle mit `GM_*`: `lies(k, std)`, `setze(k, v)`, `loesche(k)`, `alle()` → Schlüssel, `version`, `menue(titel, fn)` (Menü des Skript-Managers, nur im Helferskript wirksam). `anfrage({methode, url, kopf, koerper, zeit, zeichen, fremd, umleitung})` → Promise `{status, text, kopf(name)}`. Jede Antwort zählt, auch 404 und 412; abgelehnt wird nur ohne Antwort, mit `err.art` = `"netz"` oder `"zeit"`. `zeichen`: Zeichensatz der Antwort (sonst utf-8). `fremd: true` ohne Cookies und Zwischenspeicher, für WebDAV. `umleitung: "manual"` folgt keiner Weiterleitung |
 | `Dom` | `eins(sel, w)`, `alle(sel, w)` → Array, `mitText(sel, text, w)` → Array der Elemente, deren Text `text` enthält (Zeichenkette oder RegExp), `bau(tag, attr, ...kinder)`, `esc(s)`, `text(el)` (Leerraum geglättet, `""` ohne Element), `dokument(html)` → Document ohne Skripte und ohne Bilder zu laden, `stil(id, css)`, `auf(el, typ, sel, fn(ereignis, treffer))`, `eigen(el)` |
 | `Format` | `ganz(n)` 1.234 (abgeschnitten), `dez(n, stellen)` gerundet, `prozent(x, stellen)` abgeschnitten statt gerundet wie im Spiel, ohne Nullen am Ende und **ohne** Prozentzeichen, `euro(cent)` „5,85 €“. Unbekanntes wird „–“. `leseZahl("1.552,38")` → Zahl oder `null` (Einheit am Ende erlaubt: `%`, `g`, `€`, `s`), `leseEuro` → Cent oder `null` |
 | `Seite` | `server` (`"n"` Normal, `"s"` Speed, `null` auf fremden Adressen), `art` (Liste unten), `cat` (Zahl oder `null`), `id` (Text oder `null`; bei Kolonien auch nach dem Füttern, wenn die Adresse sie nicht nennt), `ist(...arten)`, `angemeldet`, `eigene` → offene Myrmidon-Seite `{name, teile}` oder `null`. Für geholte Seiten: `bestimme(doc, adresse)` → `{art, cat, id}`, `istAngemeldet(doc)` |
@@ -121,6 +121,21 @@ Einzelheiten stehen in [SPEICHERFORMAT.md](SPEICHERFORMAT.md). Grundzüge:
 - **Drei Arten von Reihen:** *je Tick* (eine Zeile je Tick und Nummer, die erste Ablesung gewinnt), *Stand* (ebenso, kommt beim Lesen als „von“ und „bis“ heraus), *Ereignis* (eigener Schlüssel, zum Beispiel eine Fütterung).
 - **Zustände** (Sammlung, Markierungen, gesuchte Arten, Forschungsstufen): je Eintrag Wert und Zeitstempel, der jüngste gewinnt.
 - **Mischen** ist unabhängig von Reihenfolge und Wiederholung und verliert keine Messung.
+
+### Messen (`75_messen.js`)
+
+Macht aus einem gelesenen Dokument Messungen, gemeinsam für `bereiche/aufzeichnung.js` und den Helfer. Als einziges Modul in `daten/` kennt es Leser. Welche Seite wann gelesen wird, entscheidet der Aufrufer.
+
+| Aufruf | Bedeutung |
+|---|---|
+| `kolonien(doc, tick)` | alle Zeilen der Übersicht; `konto.kolonien` nur, wenn sie vollständig ist. Rückgabe: gespeicherte Kolonien |
+| `detail(kolonie, tick)` | Einzelansicht, Ergebnis von `LeseKolonie` |
+| `konto(doc, tick)` | Geld und Punkte aus dem Seitenkopf |
+| `leseTickdauer(doc)`, `tickdauer(doc, tick)` | Rechenzeit aus der Serverstatistik in ms, nur lesen oder auch speichern |
+| `lager(doc, tick)`, `hatLager(tick)`, `preise(doc, tick)`, `zucht(boxen, tick)` | speichert, was lesbar ist |
+| `werteVon(…)`, `melde(wo, text)` | Hilfen dazu: Unlesbares bleibt leer und wird gemeldet |
+
+`tick` ist immer das Ergebnis von `Zeit.tick(…)`.
 
 ### Einheiten
 
@@ -326,3 +341,23 @@ Nur Tabellen und kleine Nachschlage-Funktionen, je Thema eine Datei. Jeder Wert 
 - **Zustand „forschung“** (liest die Spielhilfe, schreibt `bereiche/forschung.js`): Eintrag = Kennung des Zweigs, Wert = Zahl der erforschten Stufen als Text (`"0"` = keine), wahlweise mit bekannter Lage dahinter: `"7 moeglich"`, `"3 gesperrt"`. Ohne Lage entscheidet `Forschung.lage` aus den anderen Zweigen. Kein Eintrag = unklar.
 
 Die Spielhilfe (Reiter Sammlung) braucht von den Daten außerdem: `Reihen.kolonien()` mit `aktiv: false` bei ehemaligen Kolonien (fehlt die Angabe, gilt die Kolonie als aufgestellt), `Reihen.letzte("kolonie", id, 1)` → `[{tick, werte: {koeniginnen, arbeiterinnen, …}}]`, `Reihen.letzte("lager.ameisen", null, 1)` → `[{tick, bis, werte: {Art: …}}]` (Ticknummern, wie überall) und `Zustand.lies(name)` → `{Eintrag: Wert}`.
+
+## 10 Helferskript (`src/helfer/`)
+
+Eigenes Userskript für eine dauerhaft laufende Instanz, ab Werk aus. Es hat einen eigenen Speicher und damit einen eigenen WebDAV-Zugang. Eigene Version in `helfer/kopf.js`; sie steigt nur bewusst.
+
+| Modul | Aufgabe |
+|---|---|
+| `Spielweit` | Punkte aller Spieler und eigenes Profil, eine Datei je Tag, SPEICHERFORMAT Abschnitt 13 |
+| `Dienst` | Kennzahlen an den Statusdienst, wird nie abgelehnt |
+| `Durchlauf` | alle 15 s nachsehen, was dem Tick fehlt, es nacheinander holen, abgleichen, berichten |
+| `Zuruf` | `openeba:sync` der Dauer-Instanz beantworten |
+| `Dialog` | Einstellungen, Status, Plakette |
+
+- **Kein Ablaufplan im Speicher.** Jeder Schritt sagt mit `da()`, ob der Tick ihn schon hat. Neuladen, zweiter Tab und Abgleich brauchen darum keine Sonderfälle. Neues kommt als weiterer Eintrag in `schritte()` dazu.
+- **Die Serverstatistik kommt zuerst.** Nennt sie noch die Rechenzeit des vorigen Ticks, rechnet das Spiel noch, und alles andere wartet.
+- **Eine Antwort zählt nur,** wenn ihre Serverzeit im selben Tick liegt und es die erwartete Seite ist. Der Schritt gilt erst als erledigt, wenn `da()` danach stimmt.
+- **Höchstens vier Versuche** je Schritt und Tick mit wachsender Pause. Nach einer Anmeldeseite keine Anfrage mehr, bis eine später geladene Seite angemeldet ist.
+- **`data-ebs-done`, `data-ebs-error`, `data-eba-sync`, `data-eba-sync-ms`, `openeba:sync`, `openeba:sync-done`** sind die Schnittstelle zum Skript der Dauer-Instanz, das sich nie ändert. Antwortet das alte openEBA auf den Zuruf, schweigt der Helfer.
+- **Aufbewahrung:** Nach einem fehlerfreien Abgleich gehen Monatsblätter, die älter als drei Monate sind und nachweislich im Ordner liegen, vom Gerät.
+- **Speicher:** `myr:geraet:helfer_an`, `_token`, `_dienst`, `_sperre`, `_abgemeldet` und je Server `_lauf`, `_ticks`, `_tag:<s>:<tag>`, `_merk`, `_kaputt`.

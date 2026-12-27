@@ -39,7 +39,10 @@ const Manager = (() => {
     } catch (err) { fehler("netz", "Abruf nicht möglich: " + err.message); }
   });
 
+  // Eintrag im Menü des Skript-Managers. Nur das Helferskript hat das Recht dazu, in Myrmidon geschieht nichts.
+  const menue = (titel, fn) => { if (typeof GM_registerMenuCommand === "function") GM_registerMenuCommand(titel, fn); };
+
   const version = (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) || "unbekannt";
 
-  return { lies, setze, loesche, alle, anfrage, version };
+  return { lies, setze, loesche, alle, anfrage, menue, version };
 })();

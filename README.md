@@ -86,6 +86,10 @@ Gut zu wissen:
 
 Kann Myrmidon eine Stelle der Seite nicht lesen, lässt es sie aus und meldet das unten rechts. Die übrigen Funktionen laufen weiter. Hinter „mehr“ steht der technische Text zum Kopieren. Fehler bitte als [Issue](https://github.com/iFuzzle/OpenEBA/issues) melden, ohne Zugangsdaten und ohne Namen anderer Spieler.
 
+## Myrmidon-Helfer
+
+`Myrmidon-Helfer.user.js` ist ein zweites Skript für einen Browser, der **dauerhaft läuft**, zum Beispiel auf einem eigenen Server. Es holt jeden Tick vollständig, egal welche Seite offen ist, und legt alles in denselben WebDAV-Ordner. PC und Handy lesen dann nur noch mit. Auf normalen Geräten bringt es nichts und macht unnötige Abrufe. Es ist nach der Installation ausgeschaltet, eingerichtet wird es über das Menü des Skript-Managers.
+
 ## Entwicklung
 
 Quelltext in `src/`, gebaut wird mit `node bauen.js` ohne weitere Pakete. Wie man eine Funktion hinzufügt: [ANLEITUNG.md](ANLEITUNG.md). Änderungen: [CHANGELOG.md](CHANGELOG.md).

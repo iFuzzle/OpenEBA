@@ -221,3 +221,39 @@ Import: Messungen, Ereignisse und Zustände werden gemischt, Optionen und Eingab
 | „Stand“ speichert jeden gemessenen Tick, nur zusammengefasst | Lücken bleiben sichtbar, und Mischen braucht keine Sonderregel |
 | Ein Blatt `lager` für fünf Reihen, eigenes Blatt `marken` | weniger Dateien im Ordner; Markierungen lassen sich vom Abgleich ausnehmen |
 | Reihe `zucht.wechsel`, Felder `art`, `pilz`, `kolonien` | mehrere Ablesungen im selben Tick, Artname im Verlauf, Pilzzüchter, ehemalige Kolonien |
+
+## 13 Spielweite Daten des Helferskripts
+
+```text
+<Ordner>/helfer/n/2026/2026-12-25.txt    eine Datei je Tag (UTC)
+<Ordner>/helfer/s/…                      Speedserver
+```
+
+Myrmidon auf PC und Handy fragt `helfer/` nie an: Sein Abgleich folgt im Ordner nur `n/` und `s/`. Die Dateien enthalten Namen anderer Spieler und gehören nur in einen privaten Ordner.
+
+Jede Datei ist ein Blatt nach Abschnitt 2 mit dem Namen `spielweit-<TT>` und zwei Reihen, die nicht im Katalog stehen:
+
+```text
+Ameisenblatt	1	Normalserver	2026-12	spielweit-25
+Tick	60
+Reihe	profil	je Tick	forschungspunkte	erarbeitet	anzeigenVerkauft	anzeigenGekauft	shopVerkauft	shopGekauft
+Reihe	rangliste	je Tick	punkte (Mengen)
+Kürzel	a	20001 Spieler 1
+Kürzel	b	20002 Spieler 2
+[profil]
+25T12	1200	500	600	700	800	900
+[rangliste]
+25T12	a90000000 b45000000
+25T13	b45000499
+Ende	c8ffbe95
+```
+
+| Reihe | Inhalt |
+|---|---|
+| `rangliste` | Punkte aller Spieler der Rangliste „gesamt“. Das Kürzel steht für Nummer und Name im Spiel, beides also einmal je Datei. Nur Änderungen zur Zeile darüber; `c-` heißt nicht mehr in der Liste. Ein Tick steht nur da, wenn alle Seiten lückenlos gelesen wurden |
+| `profil` | eigenes Profil, eine Zeile je Tag, Geld in Cent. Leer in der ersten Zeile heißt nicht lesbar |
+
+- **Lokal** liegt ein Tag unter `myr:geraet:helfer_tag:<s>:<tag>`, bis der Ordner genau diesen Stand bestätigt hat, der laufende Tag immer. `myr:geraet:helfer_merk:<s>` merkt je Tag die bestätigte Prüfsumme.
+- **Hochladen:** `GET`, mit `Mischen.blatt` mischen, lokal ablegen, `PUT` mit `If-Match` oder `If-None-Match: *`. Bei 412 von vorn, höchstens viermal.
+- **Unlesbares** wird nach zweimaligem Lesen in `<tag>.kaputt-<zeit>.txt` umbenannt. Eine neuere Fassung und HTML-Seiten bleiben unberührt.
+- **Größe:** rund 35 kB je Tag bei 200 Spielern, wenn sich je Tick zwei Drittel ändern.

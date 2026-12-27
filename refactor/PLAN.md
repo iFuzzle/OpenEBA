@@ -170,8 +170,8 @@ Das Helferskript ist nur für die Dauer-Instanz gedacht und erfasst dort jede St
 
 - **Die anderen Geräte lesen nur mit.** Zuwachs, Auswachszustand, Ausbruchschutz und Verlauf arbeiten mit den gespeicherten Reihen und brauchen die Aufzeichnungs-Optionen nicht (geprüft). Auf PC und Handy können sie aus; nötig ist der Abgleich, für den Ausbruchschutz mit „Futter mit abgleichen“.
 - **Der Abgleich muss dafür nachfassen**, solange die Werte des aktuellen Ticks fehlen (Inventur, Abschnitt 6). Bis zum Wechsel bleiben PC und Handy beim alten Skript und wie heute eingestellt.
-- **Eine Datei je Monat** für spielweite Daten. Eine Ranglistenseite sind rund 1,3 kB je Tick, zwei also bis zu 2 MB im Monat; heute wird die ganze Datei je Tick herunter- und hochgeladen.
-- **openEBA lädt diese Reihen nie.** Sie stehen unter eigenem Namen (`ebs_`) und enthalten fremde Spielernamen, also nur im privaten Ordner.
+- **Eine Datei je Tag** für spielweite Daten (geplant war je Monat). Bei 200 Spielern sind das rund 35 kB, und nur diese kleine Datei wird je Tick übertragen.
+- **Myrmidon lädt diese Daten nie.** Sie liegen im Ordner unter `helfer/` und enthalten fremde Spielernamen, also nur im privaten Ordner.
 - **Ein ausgefallener Durchlauf muss auffallen.** Der Helfer meldet je Stunde, welche Reihen vollständig sind.
 - **Eigene Version.** Sie steigt nur bewusst; sonst zieht sich die Dauer-Instanz jeden Zwischenstand.
 

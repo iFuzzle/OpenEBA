@@ -320,13 +320,17 @@ const Abgleich = (() => {
   // Der Lauf dieses Ticks ist fertig, aber es fehlt noch etwas, das ein anderes Gerät bringen dürfte
   const offen = (s) => {
     const t = json(TICK(s));
-    return t.nr === Zeit.tick().nr && t.stand === "fertig" && (t.nach || 0) < nochmal() && !json(PAUSE).angehalten && zugang().geprueft && wartet(s);
+    return t.nr === Zeit.tick().nr && t.stand === "fertig" && (t.nach || 0) < nochmal() && pause() !== "angehalten" && zugang().geprueft && wartet(s);
+  };
+  // "angehalten": erst wieder nach einem gelungenen Test. "wartet": Wartezeit nach einem Fehler. Sonst "". starte() achtet nicht darauf.
+  const pause = () => {
+    const p = json(PAUSE), rest = (p.bis || 0) - Zeit.jetzt();
+    // Eine Wartezeit über der längsten Stufe stammt von einer verstellten Uhr
+    return p.angehalten ? "angehalten" : rest > 0 && rest <= 61 * 60000 ? "wartet" : "";
   };
   const faellig = (s) => {
-    if (!zugang().geprueft || besetzt()) return false;
-    const p = json(PAUSE), t = json(TICK(s));
-    // Eine Wartezeit über der längsten Stufe stammt von einer verstellten Uhr
-    if (p.angehalten || (p.bis > Zeit.jetzt() && p.bis - Zeit.jetzt() <= 61 * 60000)) return false;
+    if (!zugang().geprueft || besetzt() || pause()) return false;
+    const t = json(TICK(s));
     if (t.nr !== Zeit.tick().nr) return true;
     return t.stand === "fertig" ? Math.abs(Zeit.jetzt() - t.zeit) >= ABSTAND && offen(s) : t.anlauf < ANLAEUFE;
   };
@@ -381,5 +385,5 @@ const Abgleich = (() => {
     return (blatt) => { const m = dateien[Ablage.datei(s, blatt)]; return m && m[0] && !m[2] ? m[1] : ""; };
   };
 
-  return { zugang, setzeZugang, vergissZugang, starte, teste, vonSelbst, zustand, nachweis };
+  return { zugang, setzeZugang, vergissZugang, starte, teste, vonSelbst, pause, zustand, nachweis };
 })();
