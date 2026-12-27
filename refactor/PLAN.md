@@ -1,6 +1,6 @@
 # Refactoring: Plan
 
-Stand 25.12.2026, Branch `Refactor` (von `beta` 35.16). **Es ist noch nichts am Skript geändert.** Die Entscheidungen stehen in Abschnitt 7.
+Stand 27.12.2026, Branch `Refactor` (von `beta` 35.16). **Es ist noch nichts am Skript geändert.** Die Entscheidungen stehen in Abschnitt 7.
 
 > **Nichts aus diesem Branch geht nach `beta`, bis Chris den fertigen Umbau freigibt.** Mindestens ein dauerhaft laufender Browser installiert `beta` von selbst.
 
@@ -123,13 +123,13 @@ Jeder Schritt ist einzeln testbar und endet mit grünem Testsatz. Heute: 579 Pr�
 
 | Schritt | Inhalt | Fertig, wenn |
 |---|---|---|
-| **0 Absichern** | Seitenvorlagen (Abschnitt 5). Automatischer Vergleich altes gegen neues Skript: jede Option einzeln und alle zusammen auf jeder Vorlage, Normal- und Speedserver; verglichen werden Seite, Speicher und Abrufe. Ein Prototyp läuft schon. jQuery auf die ausgelieferte Fassung festlegen. Ladezeit mit vollem und leerem Speicher im Browser und am Handy messen. | 35.16 gegen sich selbst zeigt keinen Unterschied, eine absichtlich eingebaute Änderung wird gefunden; Messwerte stehen in der Inventur |
+| **0 Absichern** | Seitenvorlagen (Abschnitt 5). Automatischer Vergleich altes gegen neues Skript: jede Option einzeln und alle zusammen auf jeder Vorlage, Normal- und Speedserver; verglichen werden Seite, Speicher und Abrufe. Ein Prototyp läuft schon. Er muss in einem echten Browser laufen oder doppelte IDs umgehen: jsdom findet auf der Übersicht nur das erste von mehreren Elementen mit derselben ID, Chromium alle. jQuery auf die ausgelieferte Fassung festlegen. Ladezeit mit vollem und leerem Speicher im Browser und am Handy messen. | 35.16 gegen sich selbst zeigt keinen Unterschied, eine absichtlich eingebaute Änderung wird gefunden; Messwerte stehen in der Inventur |
 | **1 Aufteilen** | Quelltext in Dateien zerlegen, Bauskript, GitHub Action, Test „gebaut = Quelltext“. Noch keine Codeänderung. | das gebaute Skript ist Zeichen für Zeichen gleich dem heutigen; erst danach fallen die Kommentare weg |
 | **2 Kern** | Register, Seitenerkennung, abgesicherter Start, ein Weg zum Lesen von Optionen | alle Vergleichstests unverändert |
 | **3 Dienste** | Kolonien lesen, Beobachter, Tick-Dienst, Zahlen, Tooltip; Funktionen einzeln umstellen | alte Einzellösungen sind entfernt; nicht mehr Abrufe als vorher |
 | **4 Helferskript** | zweites Bauziel, stündlicher Durchlauf, Statistik-Skript übernehmen, alle Spieler, Abgleich mit Nachfassen (Abschnitt 3) | einen Tag lang gleiche Reihen wie openEBA, für diese Reihen nicht mehr Abrufe als heute; dazu kommt je Tick ein Abruf pro Ranglistenseite |
 | **5 Menü und Stil** | gemeinsamer Rahmen, neue Einstellungen, openEBA-Block, dann Verlauf und Spielhilfe | alle verbleibenden Optionen erreichbar, alte Links gehen, PC und Handy geprüft; ab hier werden gewollte Änderungen im Vergleich einzeln bestätigt |
-| **6 Bereiche** | Doppeltes zusammenlegen, Altlasten entfernen, feste Werte, je Bereich einmal mit Chris durchsehen | Skriptgröße und Startzeit gemessen und dokumentiert |
+| **6 Bereiche** | Doppeltes zusammenlegen, Altlasten entfernen, feste Werte, je Bereich einmal mit Chris durchsehen; zuletzt die Forschungsstufen (Abschnitt 8) | Skriptgröße und Startzeit gemessen und dokumentiert |
 | **7 Abschluss** | README, Leitfaden „neue Funktion einbauen“, CHANGELOG, Übernahme nach `beta` | Chris gibt frei und setzt die Version |
 | **8 Speicherformat** | nur falls Schritt 0 einen Nutzen zeigt: Lager nur bei Änderung speichern, Kurzzeichen für Futter (zusammen rund 2,9 statt 5,2 MB). Danach prüfen, ob openEBA nur die letzten Monate lokal hält und Älteres erst im Verlauf aus dem Ordner lädt. Eigene Entscheidung, eigener Migrationsplan ([V35_MIGRATION.md](../V35_MIGRATION.md)) | Hin- und Rückwandlung verlustfrei, Abgleich mit älteren Geräten geprüft |
 
@@ -154,22 +154,19 @@ Auf `beta` kommen nur Fehlerbehebungen für das bisherige Skript, neue Funktione
 
 Die Vorlagen liegen außerhalb des Repos und werden nie veröffentlicht. Es sind echte Spielseiten mit Namen anderer Spieler.
 
-**Vorhanden (25.12.2026, reine Spielseite ohne openEBA):** Formicarien-Übersicht, Lager, Kleinanzeigen (Ameisen, Sonstiges), Ameisenshop (Zubehör, Ankauf), Ameisen suchen, Futter suchen, Ergebnisse, Forschung, Arbeitsamt, Posteingang, Statistik (Gesamtpunktzahl, Server), eigenes Profil. Dazu Lexikon (drei Ameisen-Seiten), Futtertierzucht (Auszug) und eine ältere Übersicht mit echten Hungerwerten.
+**Vorhanden (27.12.2026, reine Spielseite ohne openEBA):** Startseite, Formicarien-Übersicht (voll und mit freiem Platz), Einzelansicht einer Kolonie, Lager, Kleinanzeigen (Ameisen, Sonstiges), Ameisenshop (Zubehör, Ankauf), Ameisen suchen, Futter suchen, Ergebnisse, Forschung, Arbeitsamt, Posteingang (mit und ohne ungelesene), einzelne Nachricht, Statistik (Gesamtpunktzahl, Server), eigenes Profil, Lexikon → Futter. Dazu Lexikon (drei Ameisen-Seiten), Futtertierzucht (Auszug) und eine ältere Übersicht mit echten Hungerwerten.
 
-Jede Option wurde einzeln auf jeder Vorlage eingeschaltet: **50 von 59 zeigen dort ihre Wirkung.** Die übrigen neun:
+Jede Option wurde einzeln auf jeder Vorlage eingeschaltet, dazu alle zusammen. Ohne Wirkung bleiben nur:
 
 | Option | Was fehlt |
 |---|---|
-| Tastatur-Navigation, höchstens nötige Behausung, Fütterungen mitschreiben | vollständige Einzelansicht einer Kolonie (vorhanden ist nur ein Auszug) |
-| Haltbarkeit im Futter-Lexikon | Lexikon → Futter |
-| „Formicarium einrichten“ nach oben | Übersicht, während ein Platz frei ist |
 | „Futtertierzucht einrichten“ nach oben | Zuchtseite, während ein Platz frei ist |
 | Ton am Countdown-Ende | nichts; die Option ist defekt (Inventur, Abschnitt 6) |
 | WebDAV, Ausdünnen | keine Seite nötig; WebDAV hat eigene Tests, Ausdünnen entfällt |
 
-- [ ] Einzelansicht einer Kolonie, vollständig, möglichst mit Hunger über 0
-- [ ] Lexikon → Futter
-- [ ] Bei Gelegenheit: Übersicht und Zuchtseite mit freiem Platz, Arbeitsamt ohne laufende Aktion
+- [ ] Forschungsseite, während eine Forschung läuft
+- [ ] Statistik → Forschungspunkte
+- [ ] Bei Gelegenheit: Zuchtseite mit freiem Platz, Arbeitsamt ohne laufende Aktion
 
 ## 6 Risiken
 
@@ -199,7 +196,9 @@ Von Chris am 25.12.2026:
 | 7 | Startschleife vorab auf `beta` absichern? | nein, kommt mit dem Umbau |
 | 8 | Wann geht etwas nach `beta`? | erst wenn der Umbau fertig ist und Chris freigibt |
 | 9 | Übernimmt der Helfer die Aufzeichnung auf der Dauer-Instanz? | ja, ganz; dazu die Punkte aller angezeigten Spieler |
-| 10 | Ton am Countdown-Ende? | reparieren, mit dem Umbau |
+| 10 | Ton am Countdown-Ende? | reparieren, mit dem Umbau. Zu beachten: Auf den meisten Seiten lädt das Spiel am Countdown-Ende selbst neu, der Ton muss das überstehen |
+| 11 | Anzeige bei bekannter Forschungsstufe (27.12.2026)? | eigener Wert vorn, Grundwert im Tooltip |
+| 12 | Forschungsstufen im Umbau oder danach (27.12.2026)? | der Umbau kommt in einem Schwung, also darin; Ausnahme zu Nr. 6 |
 
 **Offen:**
 
@@ -207,6 +206,30 @@ Von Chris am 25.12.2026:
 |---|---|
 | Sieben statt neun Reiter (MENUE, Abschnitt 2)? | ja |
 | Privates Repo für Tests und Vorlagen? | ja |
+| Liest der Helfer das eigene Profil einmal am Tag (Forschungspunkte und fünf Geldsummen, Abschnitt 8)? | ja |
+| Forschungsstufen von Hand korrigieren? | nein, nicht nötig (Abschnitt 8) |
 | Speicherformat (Schritt 8) erst nach der Freigabe des Umbaus? | ja, wegen des Rückwegs |
 
 **Nächster Schritt:** Schritt 0 mit den vorhandenen Vorlagen, danach Schritt 1.
+
+## 8 Forschungsstufen
+
+Neue Funktion, ab Werk aus, für Normal- und Speedserver getrennt. **Zweck:** tatsächliche Haltbarkeit des Futters statt des Grundwerts, echte Forschungskosten, Forschungsbaum in der Spielhilfe mit „fertig“, „möglich“ und „gesperrt“.
+
+**So wird gelesen:** Die Forschungsseite listet nur, was gerade erforscht werden kann, und zwar mit der nächsten Stufe.
+
+1. Gelistet: erforscht ist die angezeigte Stufe minus eins. Vor der Option „erforschte Stufe anzeigen“ lesen, sie ändert die Zahl auf der Seite.
+2. Nicht gelistet und Voraussetzungen erfüllt: fertig.
+3. Nicht gelistet und eine Voraussetzung fehlt: gesperrt. Die Zähler im eigenen Profil (Futtertiere, Samen, Blätter, Toiletten, Regale, sortierte Ameisen) und die Koloniegrößen entscheiden das.
+4. Rest: Summe der Forschungspunkte aus dem Profil.
+
+**Kein zusätzlicher Abruf.** Wer eine Forschung startet, muss die Forschungsseite öffnen. openEBA liest dort mit und merkt sich Forschung und Endzeit; nach dem Ende gilt die neue Stufe. Das eigene Profil wird ebenso nur beim Öffnen gelesen.
+
+**Eindeutigkeit** (400 simulierte Spielstände): In rund 95 % bleibt genau ein Stand übrig. Offen bleiben Zweige mit Koloniegrößen als Bedingung, wenn große Kolonien verkauft wurden. Futtertiere, Ameisenwachstum und Forschungsbonus waren immer eindeutig. Unklare Stufen heißen „unklar“, dort gilt der Grundwert.
+
+**Vorher zu klären:**
+
+- Die Punktsumme im Forschungsbaum stimmt beim geprüften Konto nicht mit dem Profil überein. Mindestens ein Wert oder eine Bedingung im Baum ist falsch. Bis dahin entscheidet Punkt 4 nichts.
+- Bleibt eine laufende Forschung gelistet? Wenn nicht, sähe sie aus wie fertig.
+- Der erste Schritt bei „Blätter sammeln“ (Werkzeug kaufen) kostet trotz Forschungsbonus den vollen Preis. Gilt das für alle Werkzeugkäufe?
+- Ausbruchschutz bleibt beim Grundwert: Der gemessene Verbrauch passt noch nicht zur Stufe.
