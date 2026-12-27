@@ -300,6 +300,9 @@ Am 27.12.2026, nachmittags:
 | 21 | Funktion findet ihre Stelle nicht mehr? | nicht abschalten, nur eine Meldung unten rechts |
 | 22 | „GUI anpassen“? | darf ein moderneres Aussehen der Spielseiten werden (MENUE, Abschnitt 7) |
 | 23 | Umsetzung? | freigegeben. Beliebig viele Helfer (Opus 5.6, Nachdenken bis extra hoch), Marker auf die fertige Planung |
+| 24 | Reiter der Einstellungen am Handy? | drei Zeilen, alle sichtbar |
+| 25 | Block auf Seiten ohne linkes Menü (Startseite, Profil)? | als Leiste oben |
+| 26 | Kolonie umziehen: Welche Nummer bleibt? | immer die größere. Das Spiel vergibt beim Wiederaufstellen eine größere Nummer, und unter ihr kommen die weiteren Daten an |
 
 Weiter gilt Nr. 8: Nichts geht nach `beta`, bevor Chris den fertigen Umbau freigibt. Dasselbe gilt für alles, was auf der Dauer-Instanz installiert wird.
 

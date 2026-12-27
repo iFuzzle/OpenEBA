@@ -1,0 +1,46 @@
+# Baut nach jedem Push auf Refactor, der src/ oder bauen.js ändert, die ausgelieferten Skripte und legt sie dort als Commit ab.
+# Nur dieser Branch: Nach beta und main kommt das gebaute Skript erst durch einen Merge, den Chris freigibt.
+# Keine Endlosschleife: Die gebauten Dateien stehen nicht unter paths, und Pushes mit GITHUB_TOKEN lösen keine Action aus.
+name: Bauen
+
+on:
+  push:
+    branches: [Refactor]
+    paths: ["src/**", "bauen.js"]
+
+permissions:
+  contents: write
+
+# Nur ein Lauf zur Zeit, der neueste zählt
+concurrency:
+  group: bauen
+  cancel-in-progress: true
+
+jobs:
+  bauen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Spitze des Branches statt des auslösenden Commits: So klappt ein erneut gestarteter Lauf auch, wenn der Branch weiter ist
+          ref: Refactor
+      - name: Bauen und Syntax prüfen
+        run: node bauen.js
+      - name: Geänderte Dateien ablegen
+        run: |
+          for datei in Myrmidon.user.js Myrmidon-Helfer.user.js werkzeuge/umwandler.html; do
+            if [ -f "$datei" ]; then git add -- "$datei"; fi
+          done
+          if git diff --cached --quiet; then
+            echo "Die gebauten Skripte sind schon aktuell."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Gebaut: $(git log -1 --format=%h)"
+          # Ohne force: Ist der Branch inzwischen weiter, lehnt GitHub ab, und nichts wird überschrieben
+          if ! git push origin HEAD:refs/heads/Refactor; then
+            echo "::error::Der Branch Refactor ist inzwischen weiter. Diesen Lauf neu starten oder den nächsten Push abwarten."
+            exit 1
+          fi

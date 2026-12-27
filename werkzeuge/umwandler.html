@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Umwandler: openEBA nach Myrmidon</title>
+<style>
+:root{--grund:#0e2415;--tief:#0b1c11;--flaeche:#143021;--linie:#2a6a3a;--akzent:#8fe3a4;--text:#e6f5ea;--leise:#9cc9a8;--warn:#f0c446;--schlecht:#ff8a7a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--tief);color:var(--text);font:16px/1.5 system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:1.5rem;margin:0 0 8px}
+h2{font-size:1.1rem;margin:28px 0 8px;color:var(--akzent)}
+p{margin:0 0 12px}
+.leise{color:var(--leise)}
+#ablage{display:block;padding:28px 16px;border:2px dashed var(--linie);border-radius:10px;background:var(--grund);text-align:center;cursor:pointer}
+#ablage:hover,#ablage:focus-within,#ablage.drueber{border-color:var(--akzent);background:var(--flaeche)}
+#ablage input{position:absolute;opacity:0;width:1px;height:1px}
+#ablage b{color:var(--akzent)}
+table{width:100%;border-collapse:collapse;font-size:.95rem}
+td{padding:6px 8px;border-bottom:1px solid var(--linie);vertical-align:top}
+td.zahl{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+ul{margin:0;padding-left:20px}
+button{min-height:44px;padding:8px 20px;border:0;border-radius:8px;background:var(--akzent);color:#07130b;font:inherit;font-weight:600;cursor:pointer}
+button:focus-visible,#ablage:focus-within{outline:3px solid var(--warn);outline-offset:2px}
+.kasten{padding:12px 16px;border-left:4px solid var(--akzent);border-radius:6px;background:var(--grund);margin:20px 0}
+.kasten.schlecht{border-color:var(--schlecht)}
+</style>
+</head>
+<body>
+<main>
+<h1>Von openEBA nach Myrmidon</h1>
+<p>Diese Seite macht aus einer Exportdatei von openEBA 35.16 eine Datei, die Myrmidon importieren kann. Alles passiert in deinem Browser, es wird nichts verschickt.</p>
+<label id="ablage" for="datei"><input type="file" id="datei" accept=".json,.txt,application/json,text/plain"><b>Exportdatei auswählen</b> oder hierher ziehen<br><span class="leise">In openEBA: Konfiguration, „Export“. Die alte Datei bleibt unverändert.</span></label>
+<div id="ergebnis" aria-live="polite"></div>
+</main>
+
+<!-- Zwischen den Marken stehen src/daten/10_katalog.js, 20_blatt.js und 30_mischen.js. bauen.js setzt sie ein, nicht von Hand ändern. -->
+<script id="module">
+/* MODULE ANFANG */
+const Katalog = (() => {
+  const FASSUNG = 1;
+  const SERVER = { n: "Normalserver", s: "Speedserver", b: "beide Server" };
+  const TAKT = { n: 60, s: 12 }; // Ticklänge in Minuten
+  const EINTRAG = "\x1e", TEIL = "\x1f";
+  const reihe = (name, art, felder, mehr = {}) => {
+    const liste = felder.split(" ").map((f) => {
+      const p = f.lastIndexOf("/");
+      return p < 0 ? { name: f, typ: "zahl" } : { name: f.slice(0, p), typ: f.slice(p + 1) };
+    });
+    const alle = liste.map((f, i) => i);
+    return {
+      name, felder: liste, blatt: name, je: "", bekannt: liste.length,
+      gruppen: [alle], naeher: [null], ...mehr, art,
+    };
+  };
+  const zahl = (s) => (s === null ? -1 : Number(s));
+  const hoechsterPosten = (zelle) => {
+    if (!zelle) { return 0; }
+    return Math.max(...zelle.split(EINTRAG).map((e) => Number(e.split(TEIL)[2]) || 0));
+  };
+  const liste = [
+    reihe("kolonie", "tick",
+      "arbeiterinnen eier larven puppen punkte hungerZucker hungerProtein pilz koeniginnen nest/kuerzel formi/kuerzel art/kuerzel",
+      { je: "Kolonie", naeher: [(f) => [-(zahl(f[1]) + zahl(f[2]) + zahl(f[3])), -(zahl(f[5]) + zahl(f[6]))]] }),
+    reihe("detail", "tick", "futter/posten schutz belegungFormi belegungNest schutzArt/kuerzel",
+      { je: "Kolonie", naeher: [(f) => [hoechsterPosten(f[0])]] }),
+    reihe("konto", "tick", "geld punkte tickdauer kolonien",
+      { gruppen: [[0], [1], [2], [3]], naeher: [null, (f) => [zahl(f[1])], null, null] }),
+    reihe("preise", "tick", "cent/mengen", { direkt: true }),
+    ...["futter", "zubehoer", "nester", "moebel"].map((n) =>
+      reihe("lager." + n, "stand", "menge/mengen", { blatt: "lager", direkt: true })),
+    reihe("lager.ameisen", "stand", "koeniginnen:arbeiterinnen/mengen", { blatt: "lager", direkt: true }),
+    reihe("zucht", "stand", "menge status platz lager sorte/kuerzel groesse", { je: "Box" }),
+    reihe("zucht.wechsel", "ereignis", "box menge status sorte/kuerzel groesse aktion/text", { blatt: "zucht" }),
+    reihe("fuetterung", "ereignis", "kolonie sorte/kuerzel gramm posten", { kennfeld: 3 }),
+    reihe("funde", "ereignis", "suche/kuerzel text/text"),
+    reihe("zustand", "eintrag", "wert/text zeit/text"),
+    reihe("option", "eintrag", "wert/text", { blatt: "einstellungen" }),
+    reihe("feld", "eintrag", "wert/text", { blatt: "einstellungen" }),
+    reihe("geraet", "eintrag", "wert/text", { blatt: "einstellungen" }), // nur vom Umwandler, siehe Sicherung
+  ];
+  const nach = new Map(liste.map((r, i) => [r.name, { ...r, rang: i }]));
+  const MARKEN = ["gesucht", "markierung"];
+  const blattVon = (name, id) => {
+    if (name === "zustand") { return MARKEN.includes(id) ? "marken" : "zustand"; }
+    const r = nach.get(name);
+    return r ? r.blatt : name.split(".")[0];
+  };
+  const kennung = (r, t, f) =>
+    r.kennfeld !== undefined && f[r.kennfeld] !== null
+      ? "p" + f[r.kennfeld]
+      : new Date(t * 1000).toISOString().slice(0, 19) + " " + f.map((x) => (x === null ? "?" : x)).join(" ");
+  return {
+    FASSUNG, SERVER, TAKT, EINTRAG, TEIL,
+    reihe: (name) => nach.get(name), namen: () => [...nach.keys()], blattVon, kennung,
+  };
+})();
+const Blatt = (() => {
+  const { FASSUNG, SERVER, TAKT, EINTRAG, TEIL } = Katalog;
+  const KENNWORT = "Ameisenblatt", SCHLUSS = "Sicherung";
+  const TYPEN = { zahl: "", kuerzel: " (Kürzel)", mengen: " (Mengen)", posten: " (Posten)", text: " (Text)" };
+  const ARTEN = { tick: "je Tick", stand: "Stand", ereignis: "Ereignis", eintrag: "Eintrag" };
+  const ERKLAERUNG = [
+    "# Messwerte aus dem Browserspiel eatenbyants.de. Felder trennt ein Tab, alle Zeiten sind UTC.",
+    "# 21T19 = 21. des Monats aus Zeile 1, 19 Uhr. 21T10/21T15 = an jedem Tick von 10 bis 15 Uhr dieser Wert.",
+    "# Leeres oder fehlendes Feld = wie in der Zeile darüber. ? = unbekannt. - = leer. Kürzel stehen unten.",
+    "# Mengen: a120 = 120 von a, nur Änderungen zur Zeile darüber, a- = weg. a3:470 = zwei Werte, a:471 = nur der zweite neu.",
+    "# Posten: einzelne Futterstücke mit Gramm:Zustand in Prozent; \"Posten\" nennt Kürzel, Sorte und Nummer im Spiel.",
+  ];
+  const fehler = (art, text) => Object.assign(new Error(text), { art });
+  const kaputt = (text) => fehler("kaputt", text);
+  const pruefsumme = (text, ende = text.length) => {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < ende; i++) { h = Math.imul(h ^ text.charCodeAt(i), 16777619); }
+    return (h >>> 0).toString(16).padStart(8, "0");
+  };
+  const ZWEI = Array.from({ length: 100 }, (x, i) => (i < 10 ? "0" : "") + i);
+  const TAG = 86400;
+  const monatVon = (t) => new Date(t * 1000).toISOString().slice(0, 7);
+  const grenzen = (monat) => {
+    const m = /^(\d{4})-(\d\d)$/.exec(monat);
+    if (!m) { return [0, 0]; }
+    return [Date.UTC(+m[1], +m[2] - 1, 1) / 1000, Date.UTC(+m[1], +m[2], 1) / 1000];
+  };
+  const zeitText = (t, [ab, bis]) => {
+    const s = ((t % TAG) + TAG) % TAG, min = Math.floor(s / 60) % 60, sek = s % 60;
+    const tag = t >= ab && t < bis
+      ? ZWEI[Math.floor((t - ab) / TAG) + 1]
+      : new Date(t * 1000).toISOString().slice(0, 10);
+    return tag + "T" + ZWEI[Math.floor(s / 3600)] + (min || sek ? ":" + ZWEI[min] : "") + (sek ? ":" + ZWEI[sek] : "");
+  };
+  const ZEIT = /^(?:(\d{4}-\d\d)-)?([0-3]\d)T([0-2]\d)(?::([0-5]\d)(?::([0-5]\d))?)?$/;
+  const zeitLesen = (s, ab) => {
+    const m = ZEIT.exec(s);
+    if (!m) { throw kaputt("Zeitangabe " + s); }
+    const basis = m[1] ? grenzen(m[1])[0] : ab;
+    if (!basis || m[2] === "00") { throw kaputt("Zeitangabe " + s); }
+    return basis + (m[2] - 1) * TAG + m[3] * 3600 + (m[4] || 0) * 60 + (m[5] ? +m[5] : 0);
+  };
+  const ESC = { "\\": "\\\\", "\t": "\\t", "\n": "\\n", "\r": "" };
+  const escText = (s) => {
+    if (s === "") { return "-"; }
+    if (s === "-" || s === "?" || s[0] === "[") { return "\\" + s.replace(/[\\\t\n\r]/g, (c) => ESC[c]); } // "[" beginnt einen Abschnitt
+    return s.replace(/[\\\t\n\r]/g, (c) => ESC[c]);
+  };
+  const textLesen = (s) => {
+    if (s === "-") { return ""; }
+    return s.indexOf("\\") < 0 ? s : s.replace(/\\(.)/g, (x, c) => (c === "t" ? "\t" : c === "n" ? "\n" : c));
+  };
+  const kurz = (i) => {
+    let s = "";
+    for (i += 1; i > 0; i = Math.floor((i - 1) / 26)) { s = String.fromCharCode(97 + ((i - 1) % 26)) + s; }
+    return s;
+  };
+  const teileKuerzen = (neu, alt) => {
+    if (alt === undefined || neu.indexOf(":") < 0) { return neu; }
+    const n = neu.split(":"), a = alt.split(":");
+    if (n.length !== a.length) { return neu; }
+    const s = n.map((x, i) => (x === a[i] ? "" : x)).join(":").replace(/:+$/, "");
+    return s;
+  };
+  const teileErgaenzen = (s, alt) => {
+    if (alt === undefined) {
+      if (s === "" || s.startsWith(":") || s.endsWith(":")) { throw kaputt("Menge ohne Vorgänger"); }
+      return s;
+    }
+    const a = alt.split(":"), n = s.split(":");
+    if (n.length > a.length) { throw kaputt("Menge " + s); }
+    return a.map((x, i) => (n[i] ? n[i] : x)).join(":");
+  };
+  const zahlVor = (a, b) => (a === b ? 0 : a === "?" ? 1 : b === "?" ? -1 : a - b);
+  const postenOrdnen = (liste) => liste.sort((x, y) =>
+    zahlVor(x[2], y[2]) || zahlVor(x[3] || "?", y[3] || "?") || (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0) || zahlVor(x[1], y[1]));
+  const postenZelle = (liste) => postenOrdnen(liste).map((p) => p[0] + TEIL + p[1] + ":" + p[2] + TEIL + p[3]).join(EINTRAG);
+  const postenListe = (zelle) => (zelle === "" ? [] : zelle.split(EINTRAG).map((e) => {
+    const [sorte, wert, nummer] = e.split(TEIL), d = wert.indexOf(":");
+    return [sorte, wert.slice(0, d), wert.slice(d + 1), nummer];
+  }));
+  const bauReihe = (def) => ({ def, abschnitte: new Map() });
+  const neu = (server, monat, name) => ({ server, monat, name, reihen: new Map() });
+  const ohneMonat = (b) => !b.monat || b.name === "heute" || b.name === "neu";
+  const kennungVon = (b) => (ohneMonat(b) ? b.name : b.monat + ":" + b.name);
+  const kopie = (b) => ({ ...b, reihen: new Map([...b.reihen].map(([n, r]) =>
+    [n, { def: r.def, abschnitte: new Map([...r.abschnitte].map(([id, a]) => [id, new Map(a)])) }])) });
+  const leer = (b) => ![...b.reihen.values()].some((r) => [...r.abschnitte.values()].some((a) => a.size));
+  const defErweitern = (def, extra) => {
+    if (!extra.length) { return def; }
+    const felder = def.felder.concat(extra.slice().sort((a, b) => (a.name < b.name ? -1 : 1)));
+    const neueGruppen = felder.slice(def.felder.length).map((f, i) => [def.felder.length + i]);
+    return { ...def, felder, gruppen: def.gruppen.concat(neueGruppen), naeher: def.naeher.concat(neueGruppen.map(() => null)) };
+  };
+  const defUnbekannt = (name, art, je, felder) => ({
+    name, art, je, felder, blatt: name.split(".")[0], bekannt: 0, rang: Infinity,
+    gruppen: felder.map((f, i) => [i]), naeher: felder.map(() => null),
+  });
+  const setze = (b, def, id, t, f) => {
+    let r = b.reihen.get(def.name);
+    if (!r) { b.reihen.set(def.name, r = bauReihe(def)); }
+    let a = r.abschnitte.get(id);
+    if (!a) { r.abschnitte.set(id, a = new Map()); }
+    a.set(def.art === "ereignis" ? Katalog.kennung(def, t, f) : t, { t, f });
+  };
+  const TYPNAME = new Map(Object.entries(TYPEN).filter(([, v]) => v).map(([k, v]) => [v.slice(2, -1), k]));
+  const reihenzeile = (z) => {
+    const art = /^(je Tick|Stand|Ereignis|Eintrag)(?: (?:und|je) (\S+))?$/.exec(z[2] || "");
+    if (!z[1] || !art) { throw fehler("neuer", "Unbekannte Art einer Reihe: " + z[1] + " " + z[2]); }
+    const felder = z.slice(3).map((s) => {
+      const m = /^(\S+)(?: \((.+)\))?$/.exec(s), typ = m && (m[2] ? TYPNAME.get(m[2]) : "zahl");
+      if (!typ) { throw fehler("neuer", "Unbekannte Spalte " + s); }
+      return { name: m[1], typ };
+    });
+    const eigene = Katalog.reihe(z[1]);
+    const artName = Object.keys(ARTEN).find((k) => ARTEN[k] === art[1]);
+    if (!eigene) { return { def: defUnbekannt(z[1], artName, art[2] || "", felder), platz: felder.map((f, i) => i) }; }
+    const def = defErweitern(eigene, felder.filter((f) => !eigene.felder.some((x) => x.name === f.name)));
+    return { def, platz: felder.map((f) => def.felder.findIndex((x) => x.name === f.name)) };
+  };
+  const kopfPruefen = (zeile) => {
+    const z = zeile.split("\t");
+    if (z[0] !== KENNWORT) { throw kaputt("Kein Ameisenblatt"); }
+    if (!/^[1-9]\d*$/.test(z[1] || "")) { throw kaputt("Fassung fehlt"); }
+    if (Number(z[1]) > FASSUNG) { throw fehler("neuer", "Fassung " + z[1] + ", dieses Skript kennt " + FASSUNG); }
+    const server = Object.keys(SERVER).find((k) => SERVER[k] === z[2]);
+    if (!server || !z[4] || !/^(-|\d{4}-(0[1-9]|1[0-2]))$/.test(z[3])) { throw kaputt("Kopfzeile unvollständig"); }
+    return neu(server, z[3] === "-" ? "" : z[3], z[4]);
+  };
+  const oeffne = (roh, schnell) => {
+    if (typeof roh !== "string" || roh === "") { throw kaputt("leer"); }
+    let text = roh.charCodeAt(0) === 0xfeff ? roh.slice(1) : roh;
+    if (text.indexOf("\r") >= 0) { text = text.replace(/\r\n?/g, "\n"); }
+    const nl = text.indexOf("\n");
+    const b = kopfPruefen(nl < 0 ? text : text.slice(0, nl));
+    const ende = text.lastIndexOf("\nEnde\t") + 1;
+    const letzte = /^Ende\t(von Hand|[0-9a-f]{8})\n?$/.exec(text.slice(ende));
+    if (!ende || !letzte) { throw kaputt("letzte Zeile fehlt"); }
+    if (!schnell && letzte[1] !== "von Hand" && letzte[1] !== pruefsumme(text, ende)) { throw kaputt("Prüfsumme stimmt nicht"); }
+    return { b, text, ende };
+  };
+  const kopfLesen = ({ b, text, ende }) => {
+    let bis = text.indexOf("\n[");
+    if (bis < 0) { bis = ende - 1; }
+    const k = { reihen: new Map(), namen: new Map(), inhalt: [], ab: bis };
+    for (const zeile of text.slice(0, bis).split("\n").slice(1)) {
+      if (zeile === "" || zeile[0] === "#") { continue; }
+      const z = zeile.split("\t");
+      if (z[0] === "Kürzel" && z.length === 3) { k.namen.set(z[1], textLesen(z[2])); }
+      else if (z[0] === "Reihe") { k.reihen.set(z[1], reihenzeile(z)); }
+      else if (z[0] === "Inhalt") { k.inhalt.push(z); }
+      else if (z[0] === "Tick") {
+        if (Number(z[1]) !== TAKT[b.server]) { throw fehler("neuer", "Andere Ticklänge: " + z[1]); }
+      } else { throw fehler("neuer", "Unbekannte Kopfzeile " + z[0]); }
+    }
+    return k;
+  };
+  const ZAHL = /^-?\d+(?:\.\d+)?$/;
+  const KURZWERT = /^([a-z]+)(.*)$/;
+  const mengenLesen = (zelle, stand, pruefe) => {
+    if (zelle === "-") { stand.clear(); return; }
+    for (const e of zelle.split(" ")) {
+      const m = KURZWERT.exec(e);
+      if (!m || !pruefe(m[1])) { throw kaputt("Menge " + e); }
+      if (m[2] === "-") { if (!stand.delete(m[1])) { throw kaputt("Menge " + e); } continue; }
+      if (!/^[\d.:?-]*$/.test(m[2])) { throw kaputt("Menge " + e); }
+      stand.set(m[1], teileErgaenzen(m[2], stand.get(m[1])));
+    }
+  };
+  const abschnittLesen = (b, k, r, rumpf) => {
+    const { def, platz } = r, [ab] = grenzen(b.monat), takt = TAKT[b.server] * 60;
+    const aus = new Map(), posten = new Map();
+    const staende = def.felder.map(() => new Map());
+    let vor = def.felder.map(() => null);
+    const zelle = (typ, i, c) => {
+      if (typ === "text") { return c === "?" ? null : textLesen(c); }
+      if (c === "?") { staende[i].clear(); return null; }
+      if (typ === "zahl") {
+        if (!ZAHL.test(c)) { throw kaputt("Zahl " + c); }
+        return c;
+      }
+      if (typ === "kuerzel") {
+        if (c === "-") { return ""; }
+        const n = k.namen.get(c);
+        if (n === undefined) { throw kaputt("Kürzel " + c); }
+        return n;
+      }
+      const stand = staende[i];
+      if (typ === "mengen") {
+        mengenLesen(c, stand, (x) => k.namen.has(x));
+        return [...stand].map(([x, w]) => [k.namen.get(x), w]).sort((x, y) => (x[0] < y[0] ? -1 : 1)).map((x) => x.join(TEIL)).join(EINTRAG);
+      }
+      mengenLesen(c, stand, (x) => posten.has(x));
+      return postenZelle([...stand].map(([x, w]) => {
+        const d = w.indexOf(":");
+        return [posten.get(x)[0], w.slice(0, d), w.slice(d + 1), posten.get(x)[1]];
+      }));
+    };
+    for (const zeile of rumpf.split("\n")) {
+      if (zeile === "") { continue; }
+      const z = zeile.split("\t");
+      if (z[0] === "Posten" && def.art === "tick") {
+        const sorte = k.namen.get(z[2]);
+        if (z.length !== 4 || sorte === undefined) { throw kaputt("Posten " + z[1]); }
+        posten.set(z[1], [sorte, z[3] === "?" ? "" : z[3]]);
+        continue;
+      }
+      if (z.length > platz.length + 1) { throw kaputt("zu viele Felder"); }
+      const f = vor.slice();
+      for (let i = 1; i < z.length; i++) {
+        if (z[i] !== "") { const p = platz[i - 1]; f[p] = zelle(def.felder[p].typ, p, z[i]); }
+      }
+      vor = f;
+      if (def.art === "eintrag") { const e = textLesen(z[0]); aus.set(e, { t: e, f }); continue; }
+      const s = z[0].indexOf("/");
+      const t = zeitLesen(s < 0 ? z[0] : z[0].slice(0, s), ab);
+      if (def.art === "ereignis") { aus.set(Katalog.kennung(def, t, f), { t, f }); continue; }
+      const bis = s < 0 ? t : zeitLesen(z[0].slice(s + 1), ab);
+      if (bis < t || (bis - t) % takt || bis - t > 40 * TAG) { throw kaputt("Zeitraum " + z[0]); }
+      for (let x = t; x <= bis; x += takt) { aus.set(x, { t: x, f }); }
+    }
+    return aus;
+  };
+  const abschnitte = (text, ab, ende) => {
+    const aus = [];
+    for (let p = text.indexOf("\n[", ab); p >= 0 && p < ende;) {
+      const zu = text.indexOf("]\n", p), naechste = text.indexOf("\n[", p + 2);
+      if (zu < 0) { throw kaputt("Abschnitt ohne Ende"); }
+      const titel = text.slice(p + 2, zu), l = titel.indexOf(" ");
+      aus.push({ reihe: l < 0 ? titel : titel.slice(0, l), id: l < 0 ? "" : titel.slice(l + 1), ab: zu + 2, bis: naechste < 0 ? ende : naechste + 1 });
+      p = naechste;
+    }
+    return aus;
+  };
+  const lies = (roh, nur) => {
+    const o = oeffne(roh), k = kopfLesen(o);
+    for (const a of abschnitte(o.text, k.ab, o.ende)) {
+      if (nur && (a.reihe !== nur.reihe || (nur.id !== undefined && a.id !== nur.id))) { continue; }
+      const r = k.reihen.get(a.reihe);
+      if (!r) { throw kaputt("Abschnitt ohne Reihe: " + a.reihe); }
+      let ziel = o.b.reihen.get(a.reihe);
+      if (!ziel) { o.b.reihen.set(a.reihe, ziel = bauReihe(r.def)); }
+      if (ziel.abschnitte.has(a.id)) { throw kaputt("Abschnitt doppelt: " + a.reihe + " " + a.id); }
+      ziel.abschnitte.set(a.id, abschnittLesen(o.b, k, r, o.text.slice(a.ab, a.bis)));
+    }
+    return o.b;
+  };
+  const inhalt = (roh) => {
+    const o = oeffne(roh, true), [ab] = grenzen(o.b.monat), k = kopfLesen(o), zeichen = new Map();
+    if (k.inhalt.length === 1) { zeichen.set(k.inhalt[0][1], o.text.length); }
+    else { for (const a of abschnitte(o.text, k.ab, o.ende)) { zeichen.set(a.reihe, (zeichen.get(a.reihe) || 0) + a.bis - a.ab); } }
+    return k.inhalt.map((z) => ({
+      reihe: z[1], messungen: Number(z[2]), zeichen: zeichen.get(z[1]) || 0,
+      von: z[3] ? zeitLesen(z[3], ab) : null, bis: z[4] ? zeitLesen(z[4], ab) : null,
+    }));
+  };
+  const spannen = (roh, reihe) => {
+    const o = oeffne(roh, true), k = kopfLesen(o), r = k.reihen.get(reihe), aus = new Map(), [ab] = grenzen(o.b.monat);
+    if (!r) { return aus; }
+    for (const a of abschnitte(o.text, k.ab, o.ende)) {
+      if (a.reihe !== reihe) { continue; }
+      const rumpf = o.text.slice(a.ab, a.bis - 1), nl = rumpf.indexOf("\n");
+      const erste = [...abschnittLesen(o.b, k, r, nl < 0 ? rumpf : rumpf.slice(0, nl)).values()][0];
+      const zeit = rumpf.slice(rumpf.lastIndexOf("\n") + 1).split("\t")[0];
+      aus.set(a.id, { von: erste.t, bis: zeitLesen(zeit.slice(zeit.indexOf("/") + 1), ab), erste: erste.f, def: r.def });
+    }
+    return aus;
+  };
+  const idVor = (a, b) => (/^\d+$/.test(a) && /^\d+$/.test(b) ? a - b : a < b ? -1 : a > b ? 1 : 0);
+  const textVor = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+  const gleich = (a, b) => {
+    if (a === b) { return true; }
+    for (let i = 0; i < a.length; i++) { if (a[i] !== b[i]) { return false; } }
+    return a.length === b.length;
+  };
+  const sortiert = (def, abschnitt) => {
+    const l = [...abschnitt];
+    if (def.art === "eintrag") { l.sort((x, y) => textVor(x[0], y[0])); }
+    else if (def.art === "ereignis") { l.sort((x, y) => x[1].t - y[1].t || textVor(x[0], y[0])); }
+    else { l.sort((x, y) => x[0] - y[0]); }
+    return l.map((x) => x[1]);
+  };
+  const postenSchreiber = (kuerzel) => {
+    const tabelle = [], nachNummer = new Map();
+    let stand = new Map(); // Index → [wert, sorte, gramm, zustand]
+    const anlegen = (sorte, nummer) => { tabelle.push([sorte, nummer]); return tabelle.length - 1; };
+    const zeile = (zelle) => {
+      const naechster = new Map(), offen = [];
+      for (const p of postenListe(zelle)) {
+        const wert = p[1] + ":" + p[2], eintrag = [wert, p[0], p[1], p[2]];
+        if (!p[3]) { offen.push(eintrag); continue; }
+        const schl = p[3] + " " + p[0];
+        let i = nachNummer.get(schl);
+        if (i === undefined || naechster.has(i)) { i = anlegen(p[0], p[3]); nachNummer.set(schl, i); }
+        naechster.set(i, eintrag);
+      }
+      const frei = [...stand].filter(([i]) => !tabelle[i][1]);
+      for (const e of offen) {
+        let best = -1, guete = Infinity;
+        frei.forEach(([, a], n) => {
+          if (!a || a[1] !== e[1] || +a[2] < +e[2] || +a[3] < +e[3]) { return; }
+          const g = (+a[3] - +e[3]) + (a[2] === e[2] ? 0 : 5);
+          if (g < guete) { guete = g; best = n; }
+        });
+        const i = best < 0 ? anlegen(e[1], "") : frei[best][0];
+        if (best >= 0) { frei[best] = [i, null]; }
+        naechster.set(i, e);
+      }
+      const aus = [];
+      for (const i of stand.keys()) { if (!naechster.has(i)) { aus.push([i, "-"]); } }
+      for (const [i, e] of naechster) {
+        const alt = stand.get(i);
+        if (!alt || alt[0] !== e[0]) { aus.push([i, teileKuerzen(e[0], alt && alt[0])]); }
+      }
+      stand = naechster;
+      return naechster.size ? aus.sort((x, y) => x[0] - y[0]).map(([i, w]) => kurz(i) + w).join(" ") : "-";
+    };
+    return {
+      zeile, leeren: () => { stand = new Map(); },
+      kopf: () => tabelle.map(([sorte, nummer], i) => "Posten\t" + kurz(i) + "\t" + kuerzel.get(sorte) + "\t" + (nummer || "?") + "\n").join(""),
+    };
+  };
+  const mengenSchreiber = (kuerzel) => {
+    let stand = new Map();
+    return {
+      leeren: () => { stand = new Map(); },
+      zeile: (zelle) => {
+        const naechster = new Map(zelle === "" ? [] : zelle.split(EINTRAG).map((e) => e.split(TEIL)));
+        const aus = [];
+        for (const n of stand.keys()) { if (!naechster.has(n)) { aus.push([n, "-"]); } }
+        for (const [n, w] of naechster) { if (stand.get(n) !== w) { aus.push([n, teileKuerzen(w, stand.get(n))]); } }
+        stand = naechster;
+        return naechster.size ? aus.sort((x, y) => textVor(x[0], y[0])).map(([n, w]) => kuerzel.get(n) + w).join(" ") : "-";
+      },
+    };
+  };
+  const abschnittSchreiben = (def, zeilen, spanne, takt, kuerzel) => {
+    const schreiber = def.felder.map((f) =>
+      (f.typ === "posten" ? postenSchreiber(kuerzel) : f.typ === "mengen" ? mengenSchreiber(kuerzel) : null));
+    let vor = def.felder.map(() => null);
+    const aus = [];
+    for (let i = 0; i < zeilen.length; i++) {
+      const { t, f } = zeilen[i];
+      let zeit;
+      if (def.art === "eintrag") { zeit = escText(t); }
+      else {
+        zeit = zeitText(t, spanne);
+        if (def.art !== "ereignis") {
+          let bis = t;
+          while (i + 1 < zeilen.length && zeilen[i + 1].t === bis + takt && gleich(zeilen[i + 1].f, f)) { bis += takt; i++; }
+          if (bis > t) { zeit += "/" + zeitText(bis, spanne); }
+        }
+      }
+      let zeile = zeit, leer = 0;
+      for (let j = 0; j < f.length; j++) {
+        const c = f[j];
+        if (c === vor[j]) { leer++; continue; }
+        let s;
+        if (c === null) { s = "?"; if (schreiber[j]) { schreiber[j].leeren(); } }
+        else if (schreiber[j]) { s = schreiber[j].zeile(c); }
+        else if (def.felder[j].typ === "kuerzel") { s = c === "" ? "-" : kuerzel.get(c); }
+        else { s = def.felder[j].typ === "text" ? escText(c) : c; }
+        zeile += "\t".repeat(leer + 1) + s;
+        leer = 0;
+      }
+      vor = f;
+      aus.push(zeile);
+    }
+    const p = def.felder.findIndex((f) => f.typ === "posten");
+    return (p < 0 ? "" : schreiber[p].kopf()) + aus.join("\n") + "\n";
+  };
+  const schreibe = (b, knapp) => {
+    const reihen = [...b.reihen.values()].filter((r) => [...r.abschnitte.values()].some((a) => a.size))
+      .sort((x, y) => (x.def.rang === y.def.rang ? textVor(x.def.name, y.def.name) : x.def.rang - y.def.rang));
+    const namen = new Set(), inhalte = [];
+    let juengste = -Infinity;
+    for (const r of reihen) {
+      let n = 0, von = Infinity, bis = -Infinity;
+      const spalten = r.def.felder.map((f, i) => [f.typ, i]).filter(([typ]) => typ === "kuerzel" || typ === "mengen" || typ === "posten");
+      for (const a of r.abschnitte.values()) {
+        const zuletzt = [];
+        for (const { t, f } of a.values()) {
+          n++;
+          if (t < von) { von = t; }
+          if (t > bis) { bis = t; }
+          for (const [typ, i] of spalten) {
+            const c = f[i];
+            if (c === null || c === "" || c === zuletzt[i]) { continue; }
+            zuletzt[i] = c;
+            if (typ === "kuerzel") { namen.add(c); }
+            else { for (const e of c.split(EINTRAG)) { namen.add(e.slice(0, e.indexOf(TEIL))); } }
+          }
+        }
+      }
+      const zeitlich = r.def.art !== "eintrag";
+      if (zeitlich && bis > juengste) { juengste = bis; }
+      inhalte.push([r, n, zeitlich ? [von, bis] : null]);
+    }
+    const monat = b.name === "heute" || b.name === "neu" ? (juengste > 0 ? monatVon(juengste) : "") : b.monat;
+    const spanne = grenzen(monat), takt = (TAKT[b.server] || 0) * 60;
+    const kuerzel = new Map([...namen].sort(textVor).map((n, i) => [n, kurz(i)]));
+    const aus = [[KENNWORT, FASSUNG, SERVER[b.server], monat || "-", b.name].join("\t")];
+    if (!knapp) { aus.push(...ERKLAERUNG); }
+    if (takt) { aus.push("Tick\t" + TAKT[b.server]); }
+    for (const [r] of inhalte) {
+      const d = r.def, je = d.je ? (d.art === "tick" ? " und " : " je ") + d.je : "";
+      aus.push(["Reihe", d.name, ARTEN[d.art] + je, ...d.felder.map((f) => f.name + TYPEN[f.typ])].join("\t"));
+    }
+    for (const [r, n, z] of inhalte) { aus.push(["Inhalt", r.def.name, n, ...(z ? z.map((t) => zeitText(t, spanne)) : [])].join("\t")); }
+    for (const [n, k] of kuerzel) { aus.push("Kürzel\t" + k + "\t" + escText(n)); }
+    let text = aus.join("\n") + "\n";
+    for (const [r] of inhalte) {
+      for (const id of [...r.abschnitte.keys()].sort(idVor)) {
+        const a = r.abschnitte.get(id);
+        if (!a.size) { continue; }
+        text += "[" + r.def.name + (id ? " " + id : "") + "]\n" + abschnittSchreiben(r.def, sortiert(r.def, a), spanne, takt, kuerzel);
+      }
+    }
+    return text + "Ende\t" + pruefsumme(text) + "\n";
+  };
+  const buendeln = (texte) => texte.join("") + [SCHLUSS, "vollständig", texte.length].join("\t") + "\n";
+  const entbuendeln = (roh) => {
+    const text = (roh.charCodeAt(0) === 0xfeff ? roh.slice(1) : roh).replace(/\r\n?/g, "\n");
+    const ende = new RegExp("\\n" + SCHLUSS + "\\tvollständig\\t(\\d+)\\n?$").exec(text);
+    const rumpf = ende ? text.slice(0, ende.index + 1) : text;
+    const texte = rumpf.split(new RegExp("^(?=" + KENNWORT + "\\t)", "m")).filter((x) => x.trim() !== "");
+    return { texte, vollstaendig: !!ende && Number(ende[1]) === texte.length };
+  };
+  return {
+    lies, schreibe, neu, setze, kopie, leer, inhalt, spannen, kennung: kennungVon, pruefsumme, fehler, kaputt,
+    monatVon, grenzen, zeitText, gleich, defErweitern, sortiert, idVor, textVor, postenZelle, postenListe, buendeln, entbuendeln,
+  };
+})();
+const Mischen = (() => {
+  const vergleiche = (def, g, x, y) => {
+    const felder = def.gruppen[g];
+    const bekannt = (f) => felder.reduce((n, i) => n + (f[i] === null ? 0 : 1), 0);
+    const d = bekannt(y) - bekannt(x);
+    if (d) { return d; }
+    if (def.naeher[g]) {
+      const a = def.naeher[g](x), b = def.naeher[g](y);
+      for (let i = 0; i < a.length; i++) { if (a[i] !== b[i]) { return a[i] - b[i]; } }
+    }
+    for (const i of felder) {
+      if (x[i] === y[i]) { continue; }
+      if (x[i] === null) { return 1; }
+      if (y[i] === null) { return -1; }
+      return x[i] < y[i] ? -1 : 1;
+    }
+    return 0;
+  };
+  const verbinde = (def, x, y) => {
+    if (Blatt.gleich(x, y)) { return x; }
+    if (def.art === "eintrag") {
+      const z = def.felder.findIndex((f) => f.name === "zeit"), zx = (z >= 0 && x[z]) || "", zy = (z >= 0 && y[z]) || "";
+      if (zx !== zy) { return zx > zy ? x : y; }
+      const tx = x.join("\n"), ty = y.join("\n");
+      return tx >= ty ? x : y;
+    }
+    let aus = x;
+    def.gruppen.forEach((felder, g) => {
+      if (vergleiche(def, g, x, y) <= 0) { return; }
+      if (aus === x) { aus = x.slice(); }
+      for (const i of felder) { aus[i] = y[i]; }
+    });
+    return aus;
+  };
+  const angleichen = (def, r) => {
+    if (r.def === def) { return r; }
+    const platz = def.felder.map((f) => r.def.felder.findIndex((x) => x.name === f.name));
+    const abschnitte = new Map();
+    for (const [id, a] of r.abschnitte) {
+      const n = new Map();
+      for (const { t, f } of a.values()) {
+        const neu = platz.map((p) => (p < 0 ? null : f[p]));
+        n.set(def.art === "ereignis" ? Katalog.kennung(def, t, neu) : t, { t, f: neu });
+      }
+      abschnitte.set(id, n);
+    }
+    return { def, abschnitte };
+  };
+  const gemeinsam = (a, b) => {
+    if (a === b) { return a; }
+    const fehlt = b.felder.filter((f) => !a.felder.some((x) => x.name === f.name));
+    if (!fehlt.length) { return a; }
+    const eigene = Katalog.reihe(a.name);
+    const extra = (d) => (eigene ? d.felder.slice(eigene.felder.length) : d.felder);
+    if (eigene) { return Blatt.defErweitern(eigene, extra(a).concat(fehlt)); }
+    if (b.felder.length === a.felder.length + fehlt.length) { return b; }
+    const felder = extra(a).concat(fehlt).sort((x, y) => (x.name < y.name ? -1 : 1));
+    return { ...a, felder, gruppen: felder.map((f, i) => [i]), naeher: felder.map(() => null) };
+  };
+  const hinein = (ziel, quelle) => {
+    let n = 0;
+    for (const [name, rq] of quelle.reihen) {
+      let rz = ziel.reihen.get(name);
+      if (!rz) { ziel.reihen.set(name, rz = { def: rq.def, abschnitte: new Map() }); }
+      const def = gemeinsam(rz.def, rq.def), q = angleichen(def, rq);
+      if (rz.def !== def) { rz = angleichen(def, rz); ziel.reihen.set(name, rz); }
+      for (const [id, a] of q.abschnitte) {
+        let az = rz.abschnitte.get(id);
+        if (!az) { rz.abschnitte.set(id, az = new Map()); }
+        for (const [k, zeile] of a) {
+          const alt = az.get(k);
+          if (!alt) { az.set(k, zeile); n++; continue; }
+          const f = verbinde(def, alt.f, zeile.f);
+          if (f !== alt.f) { az.set(k, { t: alt.t, f }); n++; }
+        }
+      }
+    }
+    return n;
+  };
+  const enthaelt = (ziel, quelle) => {
+    for (const [name, rq] of quelle.reihen) {
+      const rz = ziel.reihen.get(name);
+      const def = rz && gemeinsam(rz.def, rq.def), q = rz && angleichen(def, rq), z = rz && angleichen(def, rz);
+      for (const [id, a] of (q || rq).abschnitte) {
+        const az = z && z.abschnitte.get(id);
+        for (const [k, zeile] of a) {
+          const alt = az && az.get(k);
+          if (!alt || verbinde(def, alt.f, zeile.f) !== alt.f) { return false; }
+        }
+      }
+    }
+    return true;
+  };
+  const sekunden = (wert) => { const t = Date.parse(wert); return Number.isNaN(t) ? -Infinity : t / 1000; };
+  const loeschKennung = (reihe, id, schluessel) =>
+    [reihe, id || "-", typeof schluessel === "number" ? new Date(schluessel * 1000).toISOString().slice(0, 16) : schluessel].join(" ");
+  const regeln = (zustand) => {
+    const lies = (name) => {
+      const r = zustand && zustand.reihen.get("zustand"), a = r && r.abschnitte.get(name);
+      return a ? [...a.values()].filter((z) => z.f[0]).map((z) => [z.t, z.f[0]]) : [];
+    };
+    const vergessen = new Map(lies("vergessen").map(([id, w]) => [id, sekunden(w)]));
+    const umgezogen = new Map(lies("umgezogen")), geloescht = new Set(lies("geloescht").map((x) => x[0]));
+    const kennung = Blatt.pruefsumme(JSON.stringify([[...vergessen], [...umgezogen], [...geloescht]].map((l) => l.sort())));
+    const leer = !vergessen.size && !umgezogen.size && !geloescht.size;
+    const nummer = (id) => { for (let n = 0; umgezogen.has(id) && n < 50; n++) { id = umgezogen.get(id); } return id; };
+    const pruefe = (def, id, schluessel, t) => {
+      if (def.art === "eintrag") { return id; }
+      if (vergessen.has("alles") && t <= vergessen.get("alles")) { return null; }
+      for (let n = 0; ; n++) {
+        if (geloescht.size && geloescht.has(loeschKennung(def.name, id, schluessel))) { return null; }
+        if (def.je !== "Kolonie") { return id; }
+        if (vergessen.has(id) && t <= vergessen.get(id)) { return null; }
+        if (!umgezogen.has(id) || n >= 50) { return id; }
+        id = umgezogen.get(id);
+      }
+    };
+    return { kennung, leer, nummer, pruefe, vergessen };
+  };
+  const bereinige = (b, r) => {
+    if (r.leer) { return 0; }
+    let n = 0;
+    for (const [name, { def, abschnitte }] of [...b.reihen]) {
+      if (def.art === "eintrag") { continue; }
+      const spalte = def.art === "ereignis" ? def.felder.findIndex((f) => f.name === "kolonie") : -1;
+      const bleibt = Blatt.neu(b.server, b.monat, b.name), umgeschrieben = [];
+      let anders = 0;
+      for (const [id, a] of abschnitte) {
+        const um = Blatt.neu(b.server, b.monat, b.name);
+        for (const [k, z] of a) {
+          let ziel = r.pruefe(def, id, k, z.t), f = z.f;
+          if (ziel !== null && spalte >= 0 && f[spalte] !== null) { // Ereignisse nennen die Kolonie als Feld
+            const kolonie = r.pruefe({ name, art: "tick", je: "Kolonie" }, f[spalte], k, z.t);
+            if (kolonie === null) { ziel = null; }
+            else if (kolonie !== f[spalte]) { f = f.slice(); f[spalte] = kolonie; }
+          }
+          if (ziel === id && f === z.f) { Blatt.setze(bleibt, def, id, z.t, f); continue; }
+          anders++;
+          if (ziel !== null) { Blatt.setze(um, def, ziel, z.t, f); }
+        }
+        umgeschrieben.push(um);
+      }
+      if (!anders) { continue; }
+      n += anders;
+      umgeschrieben.forEach((um) => hinein(bleibt, um));
+      if (bleibt.reihen.size) { b.reihen.set(name, bleibt.reihen.get(name)); } else { b.reihen.delete(name); }
+    }
+    return n;
+  };
+  const blatt = (a, b) => {
+    if (!a && !b) { return ""; }
+    if (!a || !b) { return Blatt.schreibe(Blatt.lies(a || b)); }
+    const x = Blatt.lies(a), y = Blatt.lies(b);
+    if (x.server !== y.server || Blatt.kennung(x) !== Blatt.kennung(y)) { throw Blatt.kaputt("Verschiedene Blätter"); }
+    hinein(x, y);
+    return Blatt.schreibe(x);
+  };
+  return { blatt, hinein, enthaelt, verbinde, vergleiche, regeln, bereinige, loeschKennung };
+})();
+/* MODULE ENDE */
+</script>
+
+<script id="umwandlung">
+// Rechnet eine Exportdatei von openEBA (Schema 4) in Blätter um. Reine Rechnung ohne Seite, läuft auch in Node.
+const Umwandlung = (() => {
+  // ---------- Einstellungen ----------
+  const OPTIONEN = { // hinter eba_enable_
+    max_points: "max_punkte", growth_percent: "auswachsen", overview_escape: "schutz_uebersicht", overview_escape_bar: "schutz_balken",
+    copy_percentages: "hunger_genau", max_habitat: "behausung_noetig", formi_mark: "kolonie_marke", key_navi: "kolonie_tasten",
+    formi_move_form: "fuettern_oben", form_move_form: "formi_oben", stock_filter: "lager_ameisen", stock_sort: "lager_groesse",
+    show_inventory: "inventar", zucht_rechner: "zucht_rechner", food_move_form: "zucht_oben", always_show_shop_prices: "ankauf_menue",
+    highlight_shop_prices: "ankauf_farben", shop_price_minmax: "ankauf_minmax", shop_filter: "anzeigen_filter",
+    shop_sumMultipleShopLines: "anzeigen_gleiche", shop_filterAdditionalShopLines: "anzeigen_erstes", shop_separator: "anzeigen_linien",
+    shop_filter_by_category: "verkauf_kategorie", shop_move_selection: "verkauf_oben", shop_remember_prices: "verkauf_merken",
+    shop_move_form: "anzeigen_form_oben", search_species: "suche_arten", search_wanted: "suche_gesucht", search_history_view: "suche_alte",
+    process_jobs: "job_info", research_level: "forschung_stufe", sound_on_job_end: "ton", sum_multiple_messages: "nachrichten_gleiche",
+    message_filter: "nachrichten_filter", mark_shop_messages: "nachrichten_anzeigen", profile_nav: "profil_blaettern",
+    profile_hotkeys: "profil_tasten", stat_beautify: "statistik_lesbar", formi_statistic: "rec_kolonien", food_snapshot: "rec_futter",
+    global_statistic: "rec_konto", stock_history: "rec_lager", shop_price_history: "rec_preise", zucht_log: "rec_zucht",
+    feed_log: "rec_fuetterung", search_statistic: "rec_suche", history_charts: "verlauf", bg_indicator: "abruf_hinweis",
+    note: "notiz", spielhilfe: "spielhilfe", lexikon_food_life: "lexikon_haltbarkeit",
+  };
+  const ANDERE = { eba_disable_reload: "bleib_da", eba_modify_gui: "aussehen", eba_sort_filter_options: "listen_sortieren", eba_snow: "schnee", eba_enableBookmarks: "links" };
+  // Die alte Filterliste galt für Kleinanzeigen und Nachrichten zugleich, jetzt sind es zwei
+  const FELDER = { eba_stock_items: ["inventar"], eba_shopfilter: ["anzeigen_filter", "nachrichten_filter"], eba_bookmarks: ["links"], eba_note: ["notiz"] };
+  const ENTFALLEN = {
+    eba_enable_spielhilfe_everywhere: "„Spielhilfe überall“ gibt es nicht mehr, sie steht jetzt auf jeder Seite im Menü",
+    eba_enable_history_compaction: "„Historien ausdünnen“ ist nicht mehr nötig, das neue Format ist klein genug",
+    eba_enable_webdav_sync: "Der Abgleich mit Nextcloud: Zugangsdaten stehen nie in einer Exportdatei. Bitte in Myrmidon neu einrichten, mit einem neuen leeren Ordner",
+  };
+  const ZWISCHEN = /^eba_(tickdur|points|hours|inventory|shop_prices|saved_state|sh_imgcache|profile|schemaversion|formi_active)(_|$)/;
+  const SAMMLUNG = { open: "offen", ready: "bereit", active: "aktiv", done: "fertig" };
+  const MARKE = { none: "", star: "stern", excl: "ausruf", check: "haken" }, NACH_NUMMER = ["", "stern", "ausruf", "haken"];
+  // openEBA kürzte die Namen in der Übersicht, Myrmidon schreibt sie wie das Spiel
+  const BEHAUSUNG = {
+    "kleines Formi": "kleines Formicarium", "mittl. Formi": "mittleres Formicarium", "großes Formi": "großes Formicarium", "mittl. Anlage": "mittlere Anlage",
+    "ries. Anlage": "riesige Anlage", "mittl. YTong": "mittleres YTong Nest", "großes YTong": "großes YTong Nest", "ries. YTong": "riesiges YTong Nest",
+  };
+  const PILZZUECHTER = /^(Acromyrmex|Atta)\b/;
+  const LAGER = { stock_food: "lager.futter", stock_acc: "lager.zubehoer", stock_nest: "lager.nester", stock_furn: "lager.moebel", stock_ants: "lager.ameisen" };
+  const NAME = { n: "Normalserver", s: "Speedserver" };
+  const TITEL = {
+    kolonie: "Kolonien: Werte je Tick", detail: "Futter, Ausbruchschutz, Belegung", konto: "Geld, Punkte, Ticklänge", preise: "Ankaufspreise",
+    "lager.futter": "Lager: Futter", "lager.zubehoer": "Lager: Zubehör", "lager.nester": "Lager: Behausungen", "lager.moebel": "Lager: Möbel", "lager.ameisen": "Lager: Ameisen",
+    zucht: "Futtertierzucht", "zucht.wechsel": "Futtertierzucht, weitere Ablesungen im selben Tick", fuetterung: "Fütterungen", funde: "Suchergebnisse",
+    sammlung: "Sammlung", markierung: "Markierte Kolonien", gesucht: "Gesuchte Arten", verkaufspreis: "Gemerkte Verkaufspreise",
+  };
+
+  // ---------- Hilfen ----------
+  const zahl = (s) => {
+    const t = String(s === undefined || s === null ? "" : s).trim().replace(",", ".");
+    return /^-?\d+(\.\d+)?$/.test(t) ? String(Math.round(Number(t) * 1e4) / 1e4 || 0) : null;
+  };
+  // Berliner Wanduhr → ms. Die doppelte Stunde im Oktober zählt als die frühere, wie in Myrmidon selbst.
+  const fmt = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Berlin", hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" });
+  const versatz = (ms) => {
+    const p = {};
+    for (const { type, value } of fmt.formatToParts(new Date(ms))) { p[type] = Number(value); }
+    return Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute) - Math.floor(ms / 60000) * 60000;
+  };
+  const vonBerlin = (j, m, t, h, min) => {
+    const w = Date.UTC(j, m - 1, t, h, min), sommer = w - versatz(w - 3 * 3600000), winter = w - versatz(w + 3 * 3600000);
+    return sommer + versatz(sommer) === w ? sommer : winter + versatz(winter) === w ? winter : sommer;
+  };
+  const zeitpunkt = (s) => {
+    const m = /^(\d\d)\.(\d\d)\.(\d\d) (\d\d):(\d\d)$/.exec(s.trim());
+    return m ? vonBerlin(2000 + Number(m[3]), Number(m[2]), Number(m[1]), Number(m[4]), Number(m[5])) : null;
+  };
+  const mengen = (paare) => paare.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map((p) => p.join(Katalog.TEIL)).join(Katalog.EINTRAG);
+
+  const oeffne = (text) => {
+    const roh = String(text || "").replace(/^\uFEFF/, "").trim();
+    if (/^Ameisenblatt\t/.test(roh)) { throw new Error("Diese Datei ist schon eine Myrmidon-Datei. Du kannst sie direkt importieren."); }
+    let j = null;
+    try { j = JSON.parse(roh); } catch (err) { throw new Error(/"openEBA-history"/.test(roh.slice(0, 2000)) ? "Die Datei ist abgeschnitten oder beschädigt. Bitte in openEBA neu exportieren, am besten als Datei speichern." : "Das ist keine Exportdatei von openEBA."); }
+    if (!j || j.format !== "openEBA-history" || !j.values || typeof j.values !== "object") { throw new Error("Das ist keine Exportdatei von openEBA."); }
+    if (!(j.schema >= 4)) { throw new Error("Die Datei stammt von einer älteren Fassung. Bitte erst openEBA auf 35.16 aktualisieren, das Spiel einmal öffnen und dann neu exportieren."); }
+    if (j.schema > 4) { throw new Error("Diese Fassung der Exportdatei (" + j.schema + ") kennt der Umwandler nicht."); }
+    return j;
+  };
+
+  // ---------- Umwandlung ----------
+  const wandle = (text) => {
+    const j = oeffne(text), werte = j.values, exportiert = Number(j.exported) || 0;
+    const blaetter = new Map(), anzahl = { n: new Map(), s: new Map() }, hinweise = [], ausgelassen = [], verworfen = [];
+    const zaehle = (s, was, n = 1) => anzahl[s].set(was, (anzahl[s].get(was) || 0) + n);
+    const blatt = (s, monat, name) => {
+      const k = s + monat + name;
+      if (!blaetter.has(k)) { blaetter.set(k, Blatt.neu(s, monat, name)); }
+      return blaetter.get(k);
+    };
+    const lege = (s, reihe, id, t, f) => { const def = Katalog.reihe(reihe); Blatt.setze(blatt(s, Blatt.monatVon(t), def.blatt), def, id, t, f); zaehle(s, reihe); };
+    const eintrag = (s, name, wer, wert, ms) => {
+      Blatt.setze(blatt(s, "", Katalog.blattVon("zustand", name)), Katalog.reihe("zustand"), name, wer, [wert, new Date(ms || exportiert).toISOString()]);
+      if (wert) { zaehle(s, name); }
+    };
+    const einstellung = (reihe, name, wert) => Blatt.setze(blatt("b", "", "einstellungen"), Katalog.reihe(reihe), "", name, [wert]);
+    const teile = (k) => { const m = /^eba_(?:(statistic|food)_(speed_)?(\d+)|hist_(speed_)?([a-z_]+))$/.exec(k); return m && (m[1] ? { art: m[1], s: m[2] ? "s" : "n", id: m[3] } : { art: m[5], s: m[4] ? "s" : "n" }); };
+
+    // Vom Nutzer gelöschte Zeilen. Der Export enthält sie sonst nicht mehr, sicher ist sicher.
+    const geloescht = new Set();
+    for (const k of Object.keys(werte)) { if (/^eba_rowdel_(speed_)?list$/.test(k)) { String(werte[k]).split("\n").slice(1).forEach((z) => geloescht.add(z)); } }
+
+    const schlecht = (k, zeile) => { verworfen.push({ schluessel: k, zeile, grund: "nicht lesbar" }); };
+    // Datenzeilen einer Reihe: fn(Felder) liefert false, wenn die Zeile nicht lesbar ist
+    const zeilen = (k, abZeile, wer, fn) => {
+      String(werte[k]).replace(/\r/g, "").split("\n").slice(abZeile).forEach((z) => {
+        if (z === "") { return; }
+        if (geloescht.has(k + "\t" + wer(z))) { verworfen.push({ schluessel: k, zeile: z, grund: "in openEBA gelöscht" }); return; }
+        if (fn(z.split("\t")) === false) { schlecht(k, z); }
+      });
+    };
+    const ersteZahl = (z) => String(parseFloat(z));
+    // Ticks liegen auf dem Raster des Servers. Was daneben liegt, gehört zum Tick davor.
+    let neben = 0;
+    const tick = (s, minuten) => { const takt = Katalog.TAKT[s], t = Math.floor(minuten / takt) * takt; if (t !== minuten) { neben++; } return t; };
+
+    const arten = { n: new Map(), s: new Map() }, detail = { n: new Map(), s: new Map() };
+    const zuDetail = (s, id, t, felder) => { const k = id + " " + t; detail[s].set(k, { ...(detail[s].get(k) || { id, t }), ...felder }); };
+    // Mehrere Werte im selben Tick: {schlüssel → [[wert, zeile]]}. Der erste Seitenaufruf nach dem Tickwechsel zeigte manchmal
+    // noch den alten Stand. Es bleibt der Wert, der am besten zu den Nachbarn passt.
+    const waehle = (k, map) => {
+      const t = [...map.keys()].sort((a, b) => a - b), aus = new Map();
+      t.forEach((x, i) => {
+        let l = [...new Set(map.get(x))];
+        if (l.length > 1) {
+          const vor = i ? aus.get(t[i - 1]) : undefined, nach = i + 1 < t.length ? map.get(t[i + 1]) : [];
+          const alle = l;
+          if (l.includes(vor)) { l = [vor]; }
+          else { const ohne = l.filter((w) => !nach.includes(w)); if (ohne.length) { l = ohne; } }
+          l = [l.sort((a, b) => parseFloat(a) - parseFloat(b))[0]];
+          alle.filter((w) => w !== l[0]).forEach((w) => verworfen.push({ schluessel: k, zeile: x + "\t" + w, grund: "zweiter Wert im selben Tick, behalten: " + l[0] }));
+        }
+        aus.set(x, l[0]);
+      });
+      return aus;
+    };
+    const sammle = (map, k, w) => { if (!map.has(k)) { map.set(k, []); } map.get(k).push(w); };
+
+    // ---- Messreihen
+    for (const k of Object.keys(werte).sort()) {
+      const q = teile(k);
+      if (!q || typeof werte[k] !== "string" || !werte[k]) { continue; }
+      const { s, art, id } = q;
+      if (art === "statistic") {
+        const kopf = werte[k].split("\n", 1)[0].split("\t"), basis = parseFloat(kopf[0]), name = (kopf[1] || "").trim() || null;
+        if (!Number.isFinite(basis)) { schlecht(k, kopf.join("\t")); continue; }
+        arten[s].set(id, name);
+        zeilen(k, 1, (z) => String(Math.round((basis + parseFloat(z)) * 60)), (z) => {
+          if (!/^-?\d+(\.\d+)?$/.test(z[0]) || z.length < 11) { return false; }
+          const t = tick(s, Math.round((basis + Number(z[0])) * 60)), pilz = PILZZUECHTER.test(name || ""), nest = (z[7] || "").trim(), formi = (z[8] || "").trim();
+          lege(s, "kolonie", id, t * 60, [zahl(z[2]), zahl(z[3]), zahl(z[4]), zahl(z[5]), zahl(z[6]), zahl(z[9]), pilz ? null : zahl(z[10]), pilz ? zahl(z[10]) : null,
+            zahl(z[1]), BEHAUSUNG[nest] || nest || null, BEHAUSUNG[formi] || formi || null, name]);
+          return true;
+        });
+      } else if (art === "food") {
+        zeilen(k, 0, ersteZahl, (z) => {
+          if (!/^\d+$/.test(z[0]) || z.length < 3) { return false; }
+          const posten = z[2] === "leer" || z[2] === "" ? [] : z[2].split(" | ").map((p) => {
+            const m = /^(.+) (\d+(?:,\d+)?)g (\d+(?:,\d+)?)%(?: #(\d+))?$/.exec(p.trim());
+            return m && [m[1], zahl(m[2]), zahl(m[3]), m[4] || ""];
+          });
+          if (posten.includes(null)) { return false; }
+          const m = /^(.*\S) (\d+(?:[.,]\d+)?)$/.exec((z[3] || "").trim()), art2 = m ? m[1] : (z[3] || "").trim();
+          zuDetail(s, id, tick(s, Number(z[0])), { futter: Blatt.postenZelle(posten), schutzArt: art2 || "keiner", schutz: m ? zahl(m[2]) : null });
+          return true;
+        });
+      } else if (art === "belegung") {
+        const je = new Map();
+        zeilen(k, 1, ersteZahl, (z) => { if (!/^\d+$/.test(z[0]) || !/^\d+$/.test(z[1])) { return false; } if (!je.has(z[1])) { je.set(z[1], new Map()); } sammle(je.get(z[1]), Number(z[0]), (zahl(z[2]) || "?") + "|" + (zahl(z[3]) || "?")); return true; });
+        for (const [wer, map] of je) { for (const [t, w] of waehle(k, map)) { const [formi, nest] = w.split("|").map((x) => (x === "?" ? null : x)); zuDetail(s, wer, tick(s, t), { formi, nest }); } }
+      } else if (art === "money" || art === "points" || art === "tickdur") {
+        const map = new Map(), feld = { money: 0, points: 1, tickdur: 2 }[art];
+        zeilen(k, 1, ersteZahl, (z) => { if (!/^\d+$/.test(z[0]) || zahl(z[1]) === null) { return false; } sammle(map, Number(z[0]), zahl(z[1])); return true; });
+        const def = Katalog.reihe("konto");
+        for (const [t, w] of waehle(k, map)) {
+          const sek = tick(s, t) * 60, b = blatt(s, Blatt.monatVon(sek), "konto"), r = b.reihen.get("konto"), a = r && r.abschnitte.get("");
+          const f = a && a.has(sek) ? a.get(sek).f.slice() : def.felder.map(() => null);
+          f[feld] = w;
+          Blatt.setze(b, def, "", sek, f);
+          zaehle(s, "konto");
+        }
+      } else if (art === "shopprice" || LAGER[art]) {
+        zeilen(k, 1, ersteZahl, (z) => {
+          if (!/^\d+$/.test(z[0])) { return false; }
+          const paare = z.slice(1).filter(Boolean).map((p) => { const i = p.lastIndexOf("="); return [p.slice(0, i), p.slice(i + 1).split("/").map((x) => zahl(x) || "?").join(":")]; });
+          if (paare.some((p) => !p[0])) { return false; }
+          lege(s, LAGER[art] || "preise", "", tick(s, Number(z[0])) * 60, [mengen(paare)]);
+          return true;
+        });
+      } else if (art === "zucht") {
+        const erste = new Map();
+        zeilen(k, 1, ersteZahl, (z) => {
+          if (!/^\d+$/.test(z[0]) || !/^\d+$/.test(z[1])) { return false; }
+          const t = tick(s, Number(z[0])), menge = zahl(z[4]), groesse = zahl(z[3]), platz = zahl(z[5]), kennung = z[1] + " " + t;
+          // Der Platz folgt aus Menge und Behälter; nur eine Abweichung ist eine eigene Angabe
+          const p = menge !== null && Number(groesse) > 0 && Math.floor(menge / groesse * 100) === Number(platz) ? null : platz;
+          if (!erste.has(kennung)) { erste.set(kennung, z.join("\t")); lege(s, "zucht", z[1], t * 60, [menge, zahl(z[6]), p, zahl(z[7]), z[2] || null, groesse]); }
+          else if (erste.get(kennung) !== z.join("\t")) { lege(s, "zucht.wechsel", "", Number(z[8]) || t * 60, [z[1], menge, zahl(z[6]), z[2] || null, groesse, z[9] || null]); }
+          return true;
+        });
+      } else if (art === "feed") {
+        zeilen(k, 1, ersteZahl, (z) => {
+          if (!/^\d+$/.test(z[0]) || !/^\d+$/.test(z[1])) { return false; }
+          lege(s, "fuetterung", "", Number(z[6]) || Number(z[0]) * 60, [z[1], z[3] || null, zahl(z[4]), zahl(z[5])]);
+          return true;
+        });
+      } else if (art === "antsearch" || art === "foodsearch") {
+        zeilen(k, 1, (z) => z.slice(z.indexOf("\t") + 1), (z) => {
+          const l = z[0] === "H" ? z.slice(1) : z, ms = zeitpunkt(l[1] || "");
+          if (ms === null || !l[2]) { return false; }
+          lege(s, "funde", "", ms / 1000, [art === "antsearch" ? "ameisen" : "futter", l.slice(2).join(" ")]);
+          return true;
+        });
+      } else { ausgelassen.push(["Reihe „" + art + "“ (" + NAME[s] + ")", "kennt der Umwandler nicht"]); }
+    }
+    for (const s of ["n", "s"]) {
+      for (const d of detail[s].values()) {
+        lege(s, "detail", d.id, d.t * 60, [d.futter, d.schutz, d.formi, d.nest, d.schutzArt].map((x) => (x === undefined ? null : x)));
+      }
+    }
+
+    // ---- Listen, Einstellungen, Rest
+    const zwischen = [];
+    let an = 0, aus = 0, felder = 0;
+    const objekt = (w, leer) => { try { const o = typeof w === "string" ? JSON.parse(w) : w; return o && typeof o === "object" ? o : leer; } catch (err) { return leer; } };
+    const listeAus = (w, map) => String(w || "").split("\n").slice(1).map((z) => z.split("\t")).filter((z) => z[0] && z[1] in map);
+    for (const k of Object.keys(werte).sort()) {
+      const w = werte[k], m = /^eba_(collection|formimark|searchwanted|shop_remember_price)_(speed_)?(.*)$/.exec(k), s = m && m[2] ? "s" : "n";
+      if (teile(k) || /^eba_rowdel_/.test(k)) { continue; }
+      if (k === "eba_coll_export_opt") { if (w) { einstellung("geraet", "sammlung_text", typeof w === "string" ? w : JSON.stringify(w)); } continue; }
+      if (m && m[1] === "collection") {
+        const ziel = { ants: ["sammlung", SAMMLUNG], formimark: ["markierung", MARKE], wanted: ["gesucht", { off: "", on: "ja" }] }[m[3]];
+        if (!ziel) { ausgelassen.push([k, "unbekannt"]); continue; }
+        // Bei Markierungen gilt, was auf den Seiten zu sehen war; diese Liste liefert dazu die Zeitpunkte
+        const sicht = { formimark: "eba_formimark_" + (m[2] || ""), wanted: "eba_searchwanted_" + (m[2] || "") + "list" }[m[3]];
+        if (sicht && werte[sicht] !== undefined) { continue; }
+        listeAus(w, ziel[1]).forEach((z) => eintrag(s, ziel[0], z[0], ziel[1][z[1]], Number(z[2])));
+        continue;
+      }
+      if (m && (m[1] === "formimark" || m[1] === "searchwanted")) {
+        const marke = m[1] === "formimark", name = marke ? "markierung" : "gesucht", o = objekt(w, marke ? {} : []);
+        const da = marke ? Object.entries(o).filter(([, x]) => NACH_NUMMER[x]).map(([wer, x]) => [wer, NACH_NUMMER[x]]) : o.map((wer) => [String(wer), "ja"]);
+        const alt = new Map(listeAus(werte["eba_collection_" + (m[2] || "") + (marke ? "formimark" : "wanted")], marke ? MARKE : { off: "", on: "ja" }).map((z) => [z[0], [marke ? MARKE[z[1]] : z[1] === "on" ? "ja" : "", Number(z[2])]]));
+        da.forEach(([wer, wert]) => { const a = alt.get(wer); eintrag(s, name, wer, wert, a && a[0] === wert ? a[1] : exportiert); alt.delete(wer); });
+        alt.forEach(([wert, ms], wer) => eintrag(s, name, wer, "", wert ? exportiert : ms));
+        continue;
+      }
+      if (m && m[1] === "shop_remember_price") {
+        // Bei Ameisen gibt es keine Menge, openEBA schrieb dort "undefined|5.00"
+        const [m0, p0] = String(w).split("|"), menge = zahl(m0), preis = zahl(p0);
+        if (preis === null || (menge === null && m0 !== "undefined")) { ausgelassen.push(["Gemerkter Verkaufspreis für " + m[3], "nicht lesbar"]); } else { eintrag(s, "verkaufspreis", m[3], "=" + JSON.stringify({ menge: menge === null ? null : Number(menge), preis: Math.round(preis * 100) }), exportiert); }
+        continue;
+      }
+      if (ENTFALLEN[k]) { if (w) { ausgelassen.push(["Einstellung", ENTFALLEN[k]]); } continue; }
+      const neu = ANDERE[k] || (k.startsWith("eba_enable_") && OPTIONEN[k.slice(11)]);
+      if (neu) { einstellung("option", neu, w === true || w === "true" ? "an" : "aus"); if (w === true || w === "true") { an++; } else { aus++; } continue; }
+      if (FELDER[k]) { if (String(w)) { FELDER[k].forEach((f) => { einstellung("feld", f, String(w)); felder++; }); } continue; }
+      if (ZWISCHEN.test(k)) { zwischen.push(k); continue; }
+      ausgelassen.push([k, "unbekannt, vermutlich aus einer sehr alten Fassung"]);
+    }
+    if (zwischen.length) { ausgelassen.push([zwischen.length + " zwischengespeicherte Werte", "holt sich Myrmidon beim nächsten Seitenaufruf neu"]); }
+    if (werte.eba_shopfilter) { hinweise.push("Die alte Filterliste steht jetzt in beiden neuen Listen, für Kleinanzeigen und für Nachrichten. Du kannst sie dort einzeln kürzen."); }
+    const wegen = (grund) => verworfen.filter((v) => v.grund.startsWith(grund)).length;
+    if (wegen("zweiter")) { hinweise.push(wegen("zweiter") + " Werte entfallen, weil es im selben Tick zwei verschiedene gab. Behalten wurde der, der zu den Nachbarn passt."); }
+    if (wegen("in openEBA")) { hinweise.push(wegen("in openEBA") + " Zeilen hattest du in openEBA gelöscht, sie bleiben weg."); }
+    if (wegen("nicht lesbar")) { ausgelassen.push([wegen("nicht lesbar") + " Zeilen", "nicht lesbar: " + [...new Set(verworfen.filter((v) => v.grund === "nicht lesbar").map((v) => v.schluessel))].join(", ")]); }
+    if (neben) { hinweise.push(neben + " Messungen lagen zwischen zwei Ticks und zählen jetzt zum Tick davor."); }
+
+    const texte = [...blaetter.values()].filter((b) => !Blatt.leer(b)).sort((a, b) => Blatt.textVor(a.server + Blatt.kennung(a), b.server + Blatt.kennung(b))).map((b) => Blatt.schreibe(b));
+    if (!texte.length) { throw new Error("In der Datei steht nichts, was sich übernehmen lässt."); }
+    const uebernommen = [];
+    for (const s of ["n", "s"]) {
+      const kolonien = new Set([...arten[s].keys(), ...[...detail[s].values()].map((d) => d.id)]).size;
+      if (kolonien) { uebernommen.push([NAME[s] + ": Kolonien", kolonien]); }
+      for (const was of Object.keys(TITEL)) { if (anzahl[s].get(was)) { uebernommen.push([NAME[s] + ": " + TITEL[was], anzahl[s].get(was)]); } }
+    }
+    if (an + aus) { uebernommen.push(["Optionen, davon " + an + " an", an + aus]); }
+    if (felder) { uebernommen.push(["Textfelder (Filter, Links, Notiz, Inventar)", felder]); }
+    return { datei: Blatt.buendeln(texte), uebernommen, ausgelassen, hinweise, verworfen };
+  };
+
+  return { wandle, vonBerlin, OPTIONEN, ANDERE, FELDER, ENTFALLEN };
+})();
+</script>
+
+<script id="seite">
+(() => {
+  if (typeof document === "undefined") { return; }
+  const $ = (id) => document.getElementById(id);
+  const bau = (tag, attr, ...kinder) => { const e = document.createElement(tag); Object.assign(e, attr); e.append(...kinder); return e; };
+  const zahl = (n) => n.toLocaleString("de-DE");
+  const tabelle = (zeilen, rechts) => bau("table", {}, ...zeilen.map((z) => bau("tr", {}, bau("td", {}, z[0]), bau("td", { className: rechts ? "zahl" : "" }, rechts ? zahl(z[1]) : z[1]))));
+
+  const zeige = (dateiname, alt, e) => {
+    const speichern = bau("button", { type: "button", onclick() {
+      const a = bau("a", { href: URL.createObjectURL(new Blob([e.datei], { type: "text/plain" })), download: dateiname.replace(/^openEBA/i, "myrmidon").replace(/\.\w+$/, "") + ".txt" });
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    } }, "Myrmidon-Datei speichern");
+    $("ergebnis").replaceChildren(
+      bau("div", { className: "kasten" }, bau("p", {}, "Fertig. Aus " + zahl(Math.round(alt / 1000)) + " kB sind " + zahl(Math.round(e.datei.length / 1000)) + " kB geworden."), speichern,
+        bau("p", { className: "leise", style: "margin:12px 0 0" }, "Danach in Myrmidon: Einstellungen, Reiter „Daten“, „Datei importieren“. Bei mehreren Geräten für jedes Gerät wiederholen, doppelte Messungen erkennt Myrmidon.")),
+      ...(e.hinweise.length ? [bau("h2", {}, "Bitte beachten"), bau("ul", {}, ...e.hinweise.map((h) => bau("li", {}, h)))] : []),
+      bau("h2", {}, "Übernommen"), tabelle(e.uebernommen, true),
+      ...(e.ausgelassen.length ? [bau("h2", {}, "Nicht übernommen"), tabelle(e.ausgelassen)] : []));
+  };
+  const nimm = (datei) => {
+    if (!datei) { return; }
+    $("ergebnis").replaceChildren(bau("p", { className: "kasten" }, "Einen Moment …"));
+    // Kurz warten, damit der Hinweis noch gezeichnet wird: Das Umrechnen hält die Seite an
+    datei.text().then((text) => setTimeout(() => {
+      try { zeige(datei.name, text.length, Umwandlung.wandle(text)); } catch (err) { $("ergebnis").replaceChildren(bau("p", { className: "kasten schlecht" }, err.message)); }
+    }, 30));
+  };
+  $("datei").addEventListener("change", (ev) => { nimm(ev.target.files[0]); ev.target.value = ""; });
+  const feld = $("ablage");
+  ["dragover", "dragenter"].forEach((n) => feld.addEventListener(n, (ev) => { ev.preventDefault(); feld.classList.add("drueber"); }));
+  ["dragleave", "drop"].forEach((n) => feld.addEventListener(n, (ev) => { ev.preventDefault(); feld.classList.remove("drueber"); }));
+  feld.addEventListener("drop", (ev) => nimm(ev.dataTransfer.files[0]));
+})();
+</script>
+</body>
+</html>
