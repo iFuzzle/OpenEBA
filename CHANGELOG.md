@@ -1,8 +1,39 @@
 # Änderungsprotokoll
 
-Alle Änderungen an openEBA seit dem Fork des Skripts von Pepper (Version 31, siehe [README](README.md)). Neueste Version zuerst.
+## Myrmidon
 
-## Seit dem Fork
+Eigenes Skript mit eigenem Speicher, Nachfolger von openEBA. Der Umstieg steht in der [README](README.md).
+
+### 2.0.0 (noch nicht freigegeben, bis dahin 1.9.x)
+
+Neu geschrieben. Alle Funktionen von openEBA 35.16 sind dabei, außer „Historien ausdünnen“ und der Bildersuche.
+
+**Neu**
+- Eigener Block im Menü auf jeder Seite, dahinter Einstellungen, Verlauf und Spielhilfe als eigene Seiten. Einstellungen mit Reitern, Suche und „Grundausstattung“.
+- „Modernes Aussehen“ ersetzt „GUI anpassen“.
+- „Forschungsstufen merken“: Forschungsbaum und Haltbarkeit in der Spielhilfe richten sich nach deinem Stand.
+- „Aufgestellt seit“: wie lange eine Kolonie schon steht.
+- Kann eine Stelle der Seite nicht gelesen werden, erscheint unten rechts eine Meldung. Alles andere läuft weiter.
+
+**Anders**
+- Neues Speicherformat, rund ein Viertel so groß. Alte Daten übernimmt der Umwandler, siehe README.
+- Der Körnervorrat (Messor) und der Pilz sind eigene Werte und zählen nicht mehr als Hunger.
+- Getrennte Filterlisten für Kleinanzeigen und Nachrichten.
+- Der Ton am Ende einer Aktion entsteht im Skript. Es wird nichts mehr von fremden Adressen geladen, auch kein jQuery.
+- Der Abgleich überschreibt nie mehr ungeprüft und schaut im selben Tick noch einmal nach, wenn ein anderes Gerät aufzeichnet.
+- Beim Umziehen einer Kolonie bleibt immer die größere Nummer.
+
+**Behoben** (in openEBA 35.16 noch vorhanden)
+- Auswahllisten wählten ohne gemerkte Wahl den falschen Eintrag vor.
+- Der Stundenlohn war ab 1.000 € falsch.
+- Beim Zusammenfassen von Nachrichten konnten verschiedene Absender und Betreffs zusammenfallen, und nach „+N“ blieben die Haken gekoppelt.
+- Die Tasten Z und P fütterten auch beim Schreiben in ein Eingabefeld.
+- Der Zucht-Rechner nannte auf dem Speedserver Ticks „Stunden“.
+- Bei zwei schnellen Fütterungen ging die erste in der Aufzeichnung verloren.
+
+## openEBA
+
+Alle Änderungen an openEBA seit dem Fork des Skripts von Pepper (Version 31, siehe [OPENEBA.md](OPENEBA.md)). Neueste Version zuerst.
 
 - **35.17 Kleinanzeigen: Kaufen und Verkaufen bei gewählter Kategorie (Fehlerbehebung):** Mit der Option `eba_enable_shop_filter_by_category` und gewählter Unterkategorie gingen die Formulare an eine falsche Adresse (`[object HTMLInputElement]?subcat=1`), weil ihr Feld `name="action"` die Eigenschaft `form.action` verdeckt. Die Adresse wird jetzt über das Attribut `action` gelesen und geschrieben, `subcat` mit `?` bzw. `&` angehängt und nicht doppelt. Formulare ohne Adresse bleiben unverändert. Außerdem steht die Ersatz-Versionsnummer `EBA_VERSION_FALLBACK` (bisher 35.14) wieder auf dem Stand von `@version`.
 - **35.16 Zucht-Rechner nur noch „nach dem Aufstellen nicht versorgt“:** Die Auswahl „Variante nur beim Aufstellen / stündlich versorgt“ ist entfernt. Wer stündlich da ist, stellt ohnehin jede Stunde 600 bei 100 % auf; der Rechner ist für „ich bin X Stunden weg, kein Versorgen dazwischen“. Es gilt immer die frühere Variante A.
