@@ -206,7 +206,7 @@ Festgelegt wird es in Schritt 2. Vorgaben aus der Inventur und dem Datenkonzept:
 
 Das neue Skript kann den Speicher des alten nicht direkt lesen, weil der Skript-Manager beide trennt. Der Weg führt über die Exportdatei:
 
-1. Altes openEBA auf 35.16 bringen, falls nötig. Name und Adresse sind seit 31.0 gleich, die neue Fassung ersetzt also die alte samt Speicher.
+1. Altes openEBA auf 35.16 bringen, falls nötig. Name und Adresse sind seit 31.0 gleich, die neue Fassung ersetzt also die alte und behält deren Speicher.
 2. Dort *Exportieren* drücken.
 3. Im neuen Skript *Aus openEBA übernehmen* wählen und die Datei öffnen. Vorher zeigt es an, was drin ist.
 
