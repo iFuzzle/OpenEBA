@@ -56,7 +56,7 @@ font:13px/1.4 sans-serif;text-align:left;box-shadow:0 2px 10px rgba(0,0,0,.4)}
     if (!laeuft.length && !wartet.length) return "Myrmidon: fertig" + (kaputt ? " · " + kaputt + " Fehler" : "");
     return ["Myrmidon " + (alle.length - laeuft.length - wartet.length) + "/" + alle.length,
       laeuft.map((a) => a.titel + (a.anzahl > 1 ? " " + a.fertig + "/" + a.anzahl : " …")).join(", "),
-      wartet.length ? "noch: " + wartet.map((a) => a.titel).join(", ") : ""].filter(Boolean).join(" · ");
+      wartet.length ? "noch: " + wartet.map((a) => a.titel + (a.anzahl > 1 ? " " + (a.anzahl - a.fertig) : "")).join(", ") : ""].filter(Boolean).join(" · ");
   };
 
   // ---- Anzeige. Viele Meldungen auf einmal ergeben eine einzige Darstellung.

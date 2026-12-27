@@ -91,16 +91,15 @@ const Abruf = (() => {
         return "neu";
       }
 
-      while (!Zeit.tick().fertig) {
-        if (Zeit.tick().nr !== nr) return "spaeter";
-        await schlaf(Math.max(500, Zeit.tick().fertigAb - Zeit.jetzt()));
-      }
-      if (Zeit.tick().nr !== nr) return "spaeter";
       const vorab = hindernis(zettel(id, nr), tick.minuten);
       if (vorab) return vorab;
+      // Schon vor dem Warten anmelden: Die Anzeige soll sagen, was noch kommt, auch solange das Spiel den Tick rechnet
       const anzeige = melde(titel);
       let ergebnis = "fehler";
-      try { ergebnis = await reiheEin(() => versuche({ id, titel, pfad, wenn, tick, verarbeite, anzeige })); } finally { anzeige.fertig(ergebnis !== "fehler"); }
+      try {
+        while (!Zeit.tick().fertig && Zeit.tick().nr === nr) await schlaf(Math.max(500, Zeit.tick().fertigAb - Zeit.jetzt()));
+        ergebnis = await reiheEin(() => versuche({ id, titel, pfad, wenn, tick, verarbeite, anzeige }));
+      } finally { anzeige.fertig(ergebnis !== "fehler"); }
       return ergebnis;
     } catch (err) {
       Meldung.fehler("Hintergrundabruf „" + titel + "“", err);
