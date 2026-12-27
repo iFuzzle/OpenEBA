@@ -3014,9 +3014,10 @@ const Reihen = (() => {
     const in_ = (b) => { const r = b && b.reihen.get(def.name), a = r && r.abschnitte.get(""); return !!a && a.has(k); };
     return in_(Ablage.aktuell(s).blatt) || (t < Ablage.grenze() && in_(monatsteil(s, Blatt.monatVon(t) + ":" + def.blatt, def, "")));
   };
-  const loesche = (reihe, { tick, id }, s = Seite.server) => {
+  const loesche = (reihe, { tick, id, zeit, werte }, s = Seite.server) => {
     const def = defVon(reihe), nr = nummer(s, def, alsText(id)) || "";
-    Zustand.setze("geloescht", Mischen.loeschKennung(reihe, nr, tick * 60), "ja", s);
+    const schluessel = def.art === "ereignis" ? Katalog.kennung(def, Math.floor(zeit / 1000), zellen(def, werte)) : tick * 60;
+    Zustand.setze("geloescht", Mischen.loeschKennung(reihe, nr, schluessel), "ja", s);
     Ablage.pflege(s);
   };
   const letzteUebersicht = (s) => {
@@ -4118,7 +4119,8 @@ const Diagramm = (() => {
         if (o.null0 && y0 < 0 && y1 > 0) teile.push(svg("line", { x1: l, x2: W - r, y1: Y(0), y2: Y(0), stroke: "#e6f5ea", "stroke-dasharray": "4 3" }));
       }
       for (const re of reihen) {
-        const d = re.punkte.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join("");
+        const neu = (p, i) => !i || (o.luecke && p[0] - re.punkte[i - 1][0] > o.luecke);
+        const d = re.punkte.map((p, i) => (neu(p, i) ? "M" : "L") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1) + (neu(p, i) ? "h0" : "")).join("");
         teile.push(svg("path", { d, fill: "none", stroke: re.farbe, "stroke-width": klein ? 1.5 : 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
         for (const p of re.punkte) {
           if (re.punkte.length === 1 || (re.marke && re.marke(p))) teile.push(svg("circle", { cx: X(p[0]), cy: Y(p[1]), r: 3.5, fill: "#0b1c11", stroke: re.farbe, "stroke-width": 1.5 }));
@@ -4657,6 +4659,412 @@ const Einstellungen = (() => {
     Rahmen.anmelden({ name: "einstellungen", titel: "Einstellungen", rang: 10, reiter: reiterLinks, kopf, zeige });
   };
   return { start };
+})();
+// oberflaeche/verlauf.js
+const Verlauf = (() => {
+  const TAG = 86400000, MINUTE = 60000;
+  const LUECKE = 2 * TAG; // länger nichts gemessen (eingelagert, Pause): Die Linie wird unterbrochen
+  const RAEUME = [["24h", "24 Stunden", TAG], ["7d", "7 Tage", 7 * TAG], ["30d", "30 Tage", 30 * TAG], ["alles", "Alles", 0]];
+  const GRUEN = "#3cac56", ORANGE = "#e8963c", GELB = "#f2d14b", BLAU = "#5bc0eb", LILA = "#c77dff";
+  const PALETTE = [GRUEN, ORANGE, BLAU, GELB, LILA, "#ff6b6b", "#a5d6a7", "#ffb74d", "#90a4ae", "#f06292", "#80deea", "#d4e157"];
+  const CSS = `
+.myr-kasten{margin:0 0 18px;min-width:0}
+.myr-kasten>.myr-platz{min-height:var(--m-hoehe)}
+.myr-kasten p.myr-kennzahl{margin:-4px 0 4px;font-size:12px;color:var(--m-leise)}
+.myr-preisraster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px}
+.myr-seite.myr-preise{margin:14px 0;min-height:0}
+.myr-seite button.myr-knopf[aria-pressed=true]{background:var(--m-akzent);color:var(--m-auf-akzent);font-weight:bold}
+.myr-messungen .myr-tabelle td{white-space:nowrap}
+.myr-messungen .myr-tabelle td.myr-umbruch{white-space:normal;min-width:340px}
+.myr-seite button.myr-knopf.myr-weg{padding:3px 8px}
+.myr-verlauf-link{display:block;margin:4px 0 0;text-align:center}
+#status a.myr-kurve{color:inherit;text-decoration:none;cursor:pointer}
+#status a.myr-kurve:hover,#status a.myr-kurve:focus-visible{text-decoration:underline dotted;text-underline-offset:3px}
+.myr-kurvenfenster{position:absolute;z-index:9999;box-sizing:border-box;width:270px;padding:7px 9px;background:var(--m-flaeche);color:var(--m-text);border:1px solid var(--m-akzent);border-radius:5px;
+  font:11px/1.45 Verdana,Arial,sans-serif;text-align:left;box-shadow:0 3px 14px rgba(0,0,0,.55);pointer-events:none}
+.myr-kurvenfenster b{display:block;margin:0 0 3px;font-size:12px}
+@media (max-width:959px){.myr-preisraster{grid-template-columns:minmax(0,1fr)}.myr-verlauf-link a{display:inline-block;padding:8px 14px}}`;
+  const stil = () => { Stil.laden(); Dom.stil("myr-verlauf", CSS); };
+  const spanne = (raum, ende) => {
+    const dauer = (RAEUME.find((r) => r[0] === raum) || RAEUME[1])[2], bis = ende || Zeit.jetzt();
+    return { seit: dauer ? bis - dauer : 0, bis };
+  };
+  const zeitraum = (raum, beim) => {
+    stil();
+    return Dom.bau("div", { class: "myr-leiste", role: "group", "aria-label": "Zeitraum" }, RAEUME.map(([id, titel]) => {
+      const k = Ui.knopf(titel, () => { if (id !== raum) beim(id); });
+      k.setAttribute("aria-pressed", String(id === raum));
+      return k;
+    }));
+  };
+  const wennSichtbar = (el, fn) => {
+    const sicher = () => { try { fn(); } catch (err) { Meldung.fehler("Diagramm im Verlauf", err); el.textContent = "Dieses Diagramm lässt sich gerade nicht zeichnen."; } };
+    if (!window.IntersectionObserver) { sicher(); return; }
+    const waechter = new IntersectionObserver((liste) => { if (liste.some((x) => x.isIntersecting)) { waechter.disconnect(); sicher(); } }, { rootMargin: "250px" });
+    waechter.observe(el);
+  };
+  const diagramm = ({ titel, daten, hoehe = 220, kennzahlen, leer, unten }) => {
+    stil();
+    const platz = Dom.bau("div", { class: "myr-platz", style: "--m-hoehe:" + hoehe + "px" });
+    const kasten = Dom.bau("section", { class: "myr-kasten" }, Dom.bau("h3", { class: "myr-h" }, titel), platz);
+    queueMicrotask(() => wennSichtbar(platz, () => {
+      const o = daten(), reihen = o.reihen.map((r) => ({ ...r, punkte: r.punkte.filter((p) => p[1] != null) }));
+      const da = Diagramm.linien(platz, { titel, hoehe, luecke: LUECKE, ...o, reihen });
+      platz.style.minHeight = "0";
+      if (!da) platz.append(Dom.bau("p", { class: "myr-leise" }, leer || "Im gewählten Zeitraum gibt es noch keine (ausreichenden) Messungen."));
+      const zeile = (text) => { if (text) kasten.append(Dom.bau("p", { class: "myr-kennzahl" }, text)); };
+      if (da && kennzahlen) {
+        const p = reihen[0].punkte, text = (w) => (o.text || Format.ganz)(w);
+        let von = Infinity, bis = -Infinity;
+        for (const [, w] of p) { von = Math.min(von, w); bis = Math.max(bis, w); }
+        if (p.length) zeile("Min " + text(von) + " · Max " + text(bis) + " · Zuletzt " + text(p[p.length - 1][1]) + " (" + Format.ganz(p.length) + " Messungen)");
+      }
+      if (unten) zeile(unten(o));
+    }));
+    return kasten;
+  };
+  const takt = () => Zeit.tick().minuten;
+  const inTicks = ({ seit, bis }) => ({ ab: Math.ceil(seit / MINUTE), bis: Math.floor(bis / MINUTE) });
+  const punkteVon = (zeilen, feld) => zeilen.map((z) => [z.tick * MINUTE, z.werte[feld]]);
+  const eins = (w) => (Math.abs(w) >= 1000 ? Format.ganz(Math.round(w)) : Format.dez(w, 1));
+  const prozent = (w) => Format.prozent(w, 1);
+  const mit = (text, einheit) => (w) => text(w) + " " + einheit;
+  const jeTick = (zeilen) => {
+    const da = zeilen.filter((z) => z.werte.punkte !== null), t = takt();
+    return da.slice(1).map((z, i) => { const n = Math.max(1, Math.round((z.tick - da[i].tick) / t)); return [z.tick * MINUTE, (z.werte.punkte - da[i].werte.punkte) / n, n]; });
+  };
+  const VIELE = 500;
+  const jeTagEine = (zeilen) => (zeilen.length <= VIELE ? zeilen : zeilen.filter((z, i) => !i || Math.floor(z.tick / 1440) !== Math.floor(zeilen[i - 1].tick / 1440)));
+  const zuwachs = (zeilen) => ({ ...zuwachsReihe(jeTick(jeTagEine(zeilen.filter((z) => z.werte.punkte !== null)))), ...(zeilen.length > VIELE ? { marke: () => false } : {}) });
+  const zuwachsReihe = (punkte) => ({ name: "", punkte, farbe: ORANGE, marke: (p) => p[2] > 1, text: (w, p) => (w > 0 ? "+" : "") + eins(w) + (p && p[2] > 1 ? " (Ø über " + Format.ganz(p[2]) + " Ticks)" : "") });
+  const ausStand = (abschnitte, wertVon) => abschnitte.flatMap(({ tick, bis, werte }) => {
+    const w = wertVon(werte);
+    return bis > tick ? [[tick * MINUTE, w], [bis * MINUTE, w]] : [[tick * MINUTE, w]];
+  });
+  const hat = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  let raum = "7d";
+  const offen = new Set(); // aufgeklappte Bereiche
+  const waehle = (r) => { raum = r; Rahmen.neu(); };
+  const klappe = (id, titel, fuelle) => {
+    const ziel = Dom.bau("div", {});
+    const neu = () => { ziel.replaceChildren(); fuelle(ziel, neu); };
+    let gefuellt = false;
+    const beim = (auf) => { if (auf) offen.add(id); else offen.delete(id); if (auf && !gefuellt) { gefuellt = true; neu(); } };
+    const k = Ui.klappe(titel, ziel, { offen: offen.has(id), beim });
+    if (offen.has(id)) beim(true);
+    return k;
+  };
+  const weg = (beschriftung, fn) => {
+    const k = Ui.knopf("✕", fn, { art: "ernst" });
+    k.classList.add("myr-weg");
+    k.setAttribute("aria-label", beschriftung);
+    k.title = beschriftung;
+    return k;
+  };
+  const ENDGUELTIG = "Das lässt sich nicht rückgängig machen. Mit eingeschaltetem Abgleich gilt es auch auf deinen anderen Geräten.";
+  const absatz = (...t) => Dom.bau("p", {}, ...t);
+  const optionLink = (schluessel, text) => Dom.bau("a", { href: Rahmen.adresse("einstellungen", "daten", schluessel) }, text);
+  const LAGER = [["futter", "Futter"], ["zubehoer", "Zubehör"], ["nester", "Nester und Formicarien"], ["moebel", "Möbel"], ["ameisen", "Ameisen"]];
+  const listeText = (werte, text) => Object.keys(werte).sort((a, b) => a.localeCompare(b, "de")).map((n) => n + ": " + text(werte[n])).join(", ") || "leer";
+  const menge = (n) => (n === null ? "?" : Format.dez(n, 2).replace(/,00$/, ""));
+  const kontoText = ({ geld, punkte, tickdauer }) => [geld !== null && Format.euro(geld), punkte !== null && Format.ganz(punkte) + " Punkte", tickdauer !== null && "Tick " + eins(tickdauer / 1000) + " s"].filter(Boolean).join(" · ");
+  const MESSREIHEN = [
+    { id: "konto", titel: "Geld, Punkte, Ticklänge", reihe: "konto", text: kontoText },
+    { id: "ameisen", titel: "Ameisensuchen", reihe: "funde", suche: "ameisen", text: (w) => w.text },
+    { id: "futter", titel: "Futtersuchen", reihe: "funde", suche: "futter", text: (w) => w.text },
+    ...LAGER.map(([a, titel]) => ({ id: "lager." + a, titel: "Lager: " + titel, reihe: "lager." + a, stand: true,
+      text: (w) => listeText(w, a === "ameisen" ? (x) => menge(x.koeniginnen) + " Kön. / " + menge(x.arbeiterinnen) + " Arb." : menge) })),
+    { id: "preise", titel: "Ankaufspreise", reihe: "preise", text: (w) => listeText(w, Format.euro) }
+  ];
+  let messreihe = "konto", messzeilen = 30, alleReihen = true;
+  const neueste = (m, n) => {
+    if (m.suche) return Reihen.lies("funde").filter((z) => z.werte.suche === m.suche).slice(-n).reverse().map((z) => ({ ms: z.zeit, werte: z.werte }));
+    const aus = [];
+    for (const z of Reihen.letzte(m.reihe, null, n)) {
+      for (let t = m.stand ? z.bis : z.tick; t >= z.tick && aus.length < n; t -= takt()) aus.push({ ms: t * MINUTE, tick: t, werte: z.werte });
+    }
+    return aus;
+  };
+  const reihenUm = (tick) => ["konto", "preise", ...LAGER.map((l) => "lager." + l[0]), "zucht", "kolonie", "detail"]
+    .flatMap((reihe) => Reihen.lies(reihe, { ab: tick, bis: tick }).map(({ id }) => ({ reihe, id })));
+  const loescheZeile = (m, z) => {
+    if (m.suche) Reihen.loesche("funde", { zeit: z.ms, werte: z.werte });
+    else (alleReihen ? reihenUm(z.tick) : [{ reihe: m.reihe, id: null }]).forEach(({ reihe, id }) => Reihen.loesche(reihe, { tick: z.tick, id }));
+  };
+  const messungen = (ziel, neu) => {
+    const m = MESSREIHEN.find((x) => x.id === messreihe), zeilen = neueste(m, messzeilen + 1), mehr = zeilen.length > messzeilen;
+    const platz = Dom.bau("div", {});
+    const frage = (z) => {
+      const reihen = !m.suche && alleReihen ? reihenUm(z.tick) : [], n = new Set(reihen.filter((r) => r.reihe === "kolonie").map((r) => r.id)).size;
+      platz.replaceChildren(Ui.nachfrage({
+        inhalt: Dom.bau("div", {}, absatz(Dom.bau("b", {}, "Diese Zeile löschen?")), absatz(m.titel + ", " + Zeit.text(z.ms) + ": " + m.text(z.werte)),
+          reihen.length > 1 ? absatz("Gelöscht wird alles, was in diesem Tick gemessen wurde: " + Format.ganz(reihen.length) + " Einträge" + (n ? ", darunter " + Format.ganz(n) + (n === 1 ? " Kolonie" : " Kolonien") : "") + ".") : null, absatz(ENDGUELTIG)),
+        ja: "Löschen", art: "ernst", beim() { loescheZeile(m, z); Rahmen.neu(); }
+      }));
+    };
+    ziel.append(Dom.bau("div", { class: "myr-messungen" },
+      Ui.feld({ titel: "Reihe", art: "wahl", wert: messreihe, wahl: MESSREIHEN.map((x) => [x.id, x.titel]), beim(w) { messreihe = w; messzeilen = 30; neu(); } }),
+      m.suche ? null : Ui.schalter("Beim Löschen alle Reihen dieses Zeitpunkts löschen", alleReihen, (an) => { alleReihen = an; }, { kurz: "Geld, Punkte, Ticklänge, Lager, Preise, Zucht und Kolonien. Ein falscher Aufruf betrifft meist alle." }),
+      platz,
+      zeilen.length ? Ui.tabelle({ spalten: ["Zeitpunkt", m.suche ? "Ergebnis" : "Wert", ""],
+        zeilen: zeilen.slice(0, messzeilen).map((z) => [Zeit.text(z.ms), { zeige: m.text(z.werte), klasse: "myr-umbruch" }, weg("Zeile von " + Zeit.text(z.ms) + " löschen", () => frage(z))]) }) : absatz("Keine Messungen."),
+      mehr ? Ui.knopf("Weitere anzeigen", () => { messzeilen += 100; neu(); }) : null));
+  };
+  const ueberblick = (ziel) => {
+    const { seit, bis } = spanne(raum);
+    let konto = null;
+    const zeilen = () => konto || (konto = Reihen.lies("konto", inTicks({ seit, bis })));
+    const ohne = Option.an("rec_konto") ? null : "Im gewählten Zeitraum gibt es keine Messungen. Zum Mitschreiben „Geld, Punkte, Ticklänge“ einschalten.";
+    ziel.append(zeitraum(raum, waehle),
+      Option.an("rec_konto") ? "" : absatz("Neue Werte kommen nur dazu, wenn ", optionLink("rec_konto", "Geld, Punkte, Ticklänge"), " aufgezeichnet wird, hier oder auf einem abgeglichenen Gerät."),
+      diagramm({ titel: "Geld", kennzahlen: true, leer: ohne, daten: () => ({ reihen: [{ name: "", punkte: punkteVon(zeilen(), "geld") }], text: Format.euro }) }),
+      diagramm({ titel: "Punkte", kennzahlen: true, leer: ohne, daten: () => ({ reihen: [{ name: "", punkte: punkteVon(zeilen(), "punkte"), farbe: BLAU }] }) }),
+      diagramm({ titel: "Punkte je Tick", kennzahlen: true, leer: ohne, daten: () => ({ reihen: [zuwachs(zeilen())], text: eins, null0: true }) }),
+      diagramm({ titel: "Ticklänge", kennzahlen: true, leer: ohne, daten: () => ({ reihen: [{ name: "", punkte: zeilen().map((z) => [z.tick * MINUTE, z.werte.tickdauer === null ? null : z.werte.tickdauer / 1000]), farbe: LILA }], text: mit(eins, "s") }) }),
+      klappe("messungen", "Einzelne Messungen ansehen und löschen", messungen));
+  };
+  const nameVon = (k) => k.art || "unbekannte Art";
+  const vergissKnopf = (k, platz, danach) => Ui.knopf("Vergessen", () => {
+    platz.replaceChildren(Ui.nachfrage({
+      inhalt: Dom.bau("div", {}, absatz(Dom.bau("b", {}, "Diese ehemalige Kolonie vergessen?")), absatz(nameVon(k) + ", Nummer " + k.id + ", gemessen von " + Zeit.text(k.von * MINUTE) + " bis " + Zeit.text(k.bis * MINUTE) + "."),
+        absatz("Verlauf, Futterdaten und Markierung werden gelöscht. " + ENDGUELTIG)),
+      ja: "Vergessen", art: "ernst", beim() { Kolonien.vergiss(k.id); danach(); }
+    }));
+  }, { art: "ernst" });
+  const kolonienListe = (ziel) => {
+    const alle = Reihen.kolonien();
+    if (!alle.length) {
+      ziel.append(absatz("Noch keine Kolonie aufgezeichnet. Dafür muss ", optionLink("rec_kolonien", "Kolonien"), " eingeschaltet sein; danach einmal die Formicarien-Übersicht öffnen."));
+      return;
+    }
+    const zeile = (k, ...mehr) => {
+      const z = Reihen.lies("kolonie", { id: k.id, ab: k.bis, bis: k.bis })[0], w = z ? z.werte : { arbeiterinnen: null, punkte: null };
+      return [{ wert: nameVon(k), zeige: Dom.bau("a", { href: Rahmen.adresse("verlauf", "kolonie", k.id) }, nameVon(k)) }, Number(k.id),
+        ...["arbeiterinnen", "punkte"].map((f) => ({ wert: w[f], zeige: Format.ganz(w[f]) })), { wert: k.bis, zeige: Zeit.kurz(k.bis * MINUTE) }, ...mehr];
+    };
+    const spalten = ["Kolonie", { titel: "Nummer", zahl: true }, { titel: "Arbeiterinnen", zahl: true }, { titel: "Punkte", zahl: true }, "Zuletzt gemessen"];
+    const nachName = (a, b) => nameVon(a).localeCompare(nameVon(b), "de") || a.id - b.id;
+    const aktive = alle.filter((k) => k.aktiv).sort(nachName), ehemalige = alle.filter((k) => !k.aktiv).sort((a, b) => b.bis - a.bis);
+    ziel.append(Dom.bau("h3", { class: "myr-h" }, "Kolonien (" + aktive.length + ")"),
+      aktive.length ? Ui.tabelle({ spalten, sortierbar: true, zeilen: aktive.map((k) => zeile(k)) }) : absatz("Zurzeit ist keine Kolonie aufgestellt."));
+    if (ehemalige.length) {
+      ziel.append(klappe("ehemalige", "Ehemalige Kolonien (" + ehemalige.length + ")", (z) => {
+        const platz = Dom.bau("div", {});
+        z.append(absatz("Eingelagert, verkauft oder ausgewildert. Wer eine Kolonie wieder aufstellt, bekommt vom Spiel eine neue Nummer; beide Verläufe lassen sich in den ",
+          Dom.bau("a", { href: Rahmen.adresse("einstellungen") }, "Einstellungen"), " zusammenführen."), platz,
+          Ui.tabelle({ spalten: [...spalten, ""], sortierbar: true, zeilen: ehemalige.map((k) => zeile(k, { wert: null, zeige: vergissKnopf(k, platz, () => Rahmen.neu()) })) }));
+      }));
+    }
+  };
+  const futterText = (f) => (f === null ? "" : f.length ? f.map((p) => p.name + " " + (p.gramm === null ? "?" : Format.dez(p.gramm, 2)) + "g " + (p.zustand === null ? "?" : prozent(p.zustand)) + "%").join(" | ") : "leer");
+  const schutzText = (d) => (d.schutzArt === "keiner" ? "keiner" : [d.schutzArt, d.schutz === null ? null : String(d.schutz).replace(".", ",")].filter(Boolean).join(" "));
+  const komma = (w) => (w === null || w === undefined ? "" : String(w).replace(".", ","));
+  const LEER = { futter: null, schutzArt: null, schutz: null, belegungNest: null, belegungFormi: null };
+  const SPALTEN = [
+    ["Kön.", (w) => komma(w.koeniginnen), true], ["Arb.", (w) => komma(w.arbeiterinnen), true], ["Eier", (w) => komma(w.eier), true], ["Larven", (w) => komma(w.larven), true],
+    ["Puppen", (w) => komma(w.puppen), true], ["Punkte", (w) => komma(w.punkte), true], ["Nest", (w) => w.nest || ""], ["Formicarium", (w) => w.formi || ""],
+    ["Zucker (%)", (w) => komma(w.hungerZucker), true, "hungerZucker"], ["Körnervorrat (%)", (w) => komma(w.koerner), true, "koerner"],
+    ["Protein (%)", (w) => komma(w.hungerProtein), true, "hungerProtein"], ["Pilz (%)", (w) => komma(w.pilz), true, "pilz"],
+    ["Futter", (w, d) => futterText(d.futter)], ["Ausbruchschutz", (w, d) => schutzText(d)], ["Formi-Bel. (%)", (w, d) => komma(d.belegungFormi), true], ["Nest-Bel. (%)", (w, d) => komma(d.belegungNest), true]
+  ];
+  const spaltenFuer = (zeilen) => SPALTEN.filter((s) => !s[3] || zeilen.some((z) => z.werte[s[3]] != null));
+  const ladeCsv = (k) => {
+    const zeilen = Reihen.lies("kolonie", { id: k.id }), detail = new Map(Reihen.lies("detail", { id: k.id }).map((d) => [d.tick, d.werte])), spalten = spaltenFuer(zeilen);
+    const zelle = (v) => (/[;"\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v);
+    const text = [["Zeit (h)", "Uhrzeit", ...spalten.map((s) => s[0])],
+      ...zeilen.map((z) => [komma(Math.round((z.tick - zeilen[0].tick) / 0.6) / 100), Zeit.text(z.tick * MINUTE), ...spalten.map((s) => s[1](z.werte, detail.get(z.tick) || LEER))])]
+      .map((z) => z.map(zelle).join(";")).join("\r\n");
+    const b = Zeit.berlin(Zeit.jetzt()), zwei = (n) => String(n).padStart(2, "0");
+    const adresse = URL.createObjectURL(new Blob(["\uFEFF" + text + "\r\n"], { type: "text/csv;charset=utf-8" }));
+    const a = Dom.bau("a", { href: adresse, download: "Myrmidon_" + nameVon(k).replace(/[^\wäöüÄÖÜß-]+/g, "_") + "_" + k.id + "_" + b.j + "-" + zwei(b.m) + "-" + zwei(b.t) + ".csv" });
+    document.body.append(a);
+    a.click();
+    setTimeout(() => { a.remove(); URL.revokeObjectURL(adresse); }, 1000);
+  };
+  let koloniezeilen = 60;
+  const kolonieTabelle = (k) => (ziel, neu) => {
+    const alle = Reihen.letzte("kolonie", k.id, koloniezeilen + 1), zeilen = alle.slice(0, koloniezeilen), platz = Dom.bau("div", {});
+    if (!zeilen.length) { ziel.append(absatz("Keine Messungen.")); return; }
+    const detail = new Map(Reihen.lies("detail", { id: k.id, ab: zeilen[zeilen.length - 1].tick, bis: zeilen[0].tick }).map((d) => [d.tick, d.werte])), spalten = spaltenFuer(zeilen);
+    const frage = (z) => platz.replaceChildren(Ui.nachfrage({
+      inhalt: Dom.bau("div", {}, absatz(Dom.bau("b", {}, "Diese Zeile löschen?")), absatz(nameVon(k) + ", " + Zeit.text(z.tick * MINUTE) + ": " + Format.ganz(z.werte.arbeiterinnen) + " Arbeiterinnen, " + Format.ganz(z.werte.punkte) + " Punkte"),
+        absatz("Futter, Ausbruchschutz und Belegung dieses Zeitpunkts verschwinden mit. " + ENDGUELTIG)),
+      ja: "Löschen", art: "ernst", beim() { Reihen.loesche("kolonie", { tick: z.tick, id: k.id }); Reihen.loesche("detail", { tick: z.tick, id: k.id }); Rahmen.neu(); }
+    }));
+    ziel.append(platz, Dom.bau("div", { class: "myr-messungen" }, Ui.tabelle({
+      spalten: ["Zeitpunkt", "", ...spalten.map((s) => ({ titel: s[0], zahl: s[2] }))],
+      zeilen: zeilen.map((z) => [Zeit.text(z.tick * MINUTE), weg("Zeile von " + Zeit.text(z.tick * MINUTE) + " löschen", () => frage(z)),
+        ...spalten.map((s) => { const t = s[1](z.werte, detail.get(z.tick) || LEER) || "–"; return s[0] === "Futter" && t.length > 30 ? { zeige: t, klasse: "myr-umbruch" } : t; })])
+    })), alle.length > koloniezeilen ? Ui.knopf("Weitere anzeigen", () => { koloniezeilen += 200; neu(); }) : "");
+  };
+  const fuetterungen = (k) => (ziel) => {
+    const alle = Reihen.lies("fuetterung").filter((z) => String(z.werte.kolonie) === k.id), zeilen = alle.slice(-30).reverse();
+    if (!zeilen.length) { ziel.append(absatz("Keine Fütterung aufgezeichnet.")); return; }
+    ziel.append(absatz("Neueste zuerst, " + zeilen.length + " von " + Format.ganz(alle.length) + "."),
+      Ui.tabelle({ spalten: ["Zeit", "Futter", { titel: "Gramm", zahl: true }, { titel: "Posten", zahl: true }], zeilen: zeilen.map(({ zeit, werte }) => [Zeit.text(zeit), werte.sorte || "–", menge(werte.gramm), werte.posten === null ? "–" : String(werte.posten)]) }));
+  };
+  const zuwachsText = (k, zeilen, punkte) => {
+    const aus = [], letzte = zeilen.filter((z) => z.werte.punkte !== null).pop(), mitKoenigin = zeilen.filter((z) => z.werte.koeniginnen !== null).pop();
+    const max = letzte && k.art ? Arten.max(k.art, mitKoenigin ? mitKoenigin.werte.koeniginnen : 1, Seite.server === "s") : null;
+    if (max && max.punkte !== null) {
+      const rest = max.punkte - letzte.werte.punkte;
+      aus.push(rest > 0 ? "Bis zum Maximum von " + Format.ganz(max.punkte) + " Punkten fehlen " + Format.ganz(Math.ceil(rest)) + "." : "Das Maximum von " + Format.ganz(max.punkte) + " Punkten ist erreicht.");
+    }
+    let still = 0, i = punkte.length - 1;
+    for (; i >= 0 && punkte[i][1] <= 0; i--) still += punkte[i][2];
+    if (still >= 2) {
+      const stunden = still * takt() / 60;
+      aus.push((i < 0 ? "Im ganzen Zeitraum" : "Seit " + Format.dez(stunden, stunden < 10 && stunden % 1 ? 1 : 0) + " h") + " ohne Zuwachs (" + Format.ganz(still) + " Ticks).");
+    }
+    return aus.join(" ");
+  };
+  const kolonie = (ziel, id) => {
+    const alle = Reihen.kolonien(), k = alle.find((x) => x.id === id);
+    if (!k) {
+      ziel.append(Ui.hinweis("Zur Kolonie " + id + " gibt es keinen Verlauf.", "warn"));
+      kolonienListe(ziel);
+      return;
+    }
+    const wahl = [...alle].sort((a, b) => b.aktiv - a.aktiv || nameVon(a).localeCompare(nameVon(b), "de") || a.id - b.id);
+    const zeitspanne = spanne(raum, k.aktiv ? null : k.bis * MINUTE), ticks = inTicks(zeitspanne);
+    let zeilen = null, details = null;
+    const lies = () => zeilen || (zeilen = Reihen.lies("kolonie", { id, ...ticks }));
+    const liesDetail = () => details || (details = Reihen.lies("detail", { id, ...ticks }));
+    const letzte = Reihen.lies("kolonie", { id, ab: k.bis, bis: k.bis })[0], w = letzte ? letzte.werte : {}, platz = Dom.bau("div", {});
+    const brut = (z) => (z.werte.eier === null || z.werte.larven === null || z.werte.puppen === null ? null : z.werte.eier + z.werte.larven + z.werte.puppen);
+    const koerner = w.koerner != null, pilz = w.pilz != null;
+    const hunger = [!koerner && { name: "Zucker", feld: "hungerZucker", farbe: GRUEN }, !pilz && { name: "Protein", feld: "hungerProtein", farbe: ORANGE }].filter(Boolean);
+    const vorrat = (titel, feld, farbe) => diagramm({ titel: titel + " (100 % ist gut)", hoehe: 180, kennzahlen: true, daten: () => ({ reihen: [{ name: "", farbe, punkte: punkteVon(lies(), feld) }], text: mit(prozent, "%"), von: 0, bisWert: 100 }) });
+    ziel.append(
+      Ui.feld({ titel: "Kolonie", art: "wahl", wert: id, wahl: wahl.map((x) => [x.id, nameVon(x) + " (" + x.id + ")" + (x.aktiv ? "" : ", ehemalig")]), beim(neu) { location.href = Rahmen.adresse("verlauf", "kolonie", neu); } }),
+      Dom.bau("h3", { class: "myr-h" }, nameVon(k) + " (Nummer " + id + ")"),
+      absatz(Format.ganz(w.arbeiterinnen) + " Arbeiterinnen · " + Format.ganz(w.punkte) + " Punkte · zuletzt gemessen " + Zeit.kurz(k.bis * MINUTE)),
+      k.aktiv ? "" : absatz(Ui.marke("warn", "ehemalig"), " Der Zeitraum endet mit der letzten Messung."),
+      zeitraum(raum, waehle), platz,
+      diagramm({ titel: "Arbeiterinnen", kennzahlen: true, daten: () => ({ reihen: [{ name: "", punkte: punkteVon(lies(), "arbeiterinnen") }] }) }),
+      diagramm({ titel: "Punkte", kennzahlen: true, daten: () => ({ reihen: [{ name: "", punkte: punkteVon(lies(), "punkte"), farbe: BLAU }] }) }),
+      diagramm({ titel: "Punktezuwachs je Tick", kennzahlen: true, daten() { const reihe = zuwachs(lies()); return { reihen: [reihe], text: eins, null0: true, ...nullDabei(reihe.punkte) }; }, unten: () => zuwachsText(k, lies(), jeTick(lies())) }),
+      diagramm({ titel: "Brut", daten: () => ({ reihen: [["Eier", "eier", GELB], ["Larven", "larven", BLAU], ["Puppen", "puppen", LILA]].map(([name, feld, farbe]) => ({ name, farbe, punkte: punkteVon(lies(), feld) }))
+        .concat({ name: "Gesamt", farbe: GRUEN, punkte: lies().map((z) => [z.tick * MINUTE, brut(z)]) }) }) }),
+      hunger.length ? diagramm({ titel: hunger.length > 1 ? "Hunger" : "Hunger auf " + hunger[0].name, hoehe: 180, daten: () => ({ reihen: hunger.map(({ name, feld, farbe }) => ({ name, farbe, punkte: punkteVon(lies(), feld) })), text: mit(prozent, "%") }) }) : "",
+      koerner ? vorrat("Körnervorrat", "koerner", GELB) : "",
+      pilz ? vorrat("Pilz", "pilz", LILA) : "",
+      diagramm({ titel: "Ausbruchschutz", hoehe: 180, kennzahlen: true, leer: "Im gewählten Zeitraum noch keine Werte. Sie kommen aus der Aufzeichnung „Futter, Ausbruchschutz, Belegung“.",
+        daten: () => ({ text: mit(prozent, "%"), von: 0, bisWert: 100, reihen: [{ name: "", farbe: BLAU, punkte: liesDetail().map((z) => [z.tick * MINUTE, z.werte.schutz, z.werte.schutzArt]),
+          text: (wert, p) => prozent(wert) + " %" + (p && p[2] ? " " + p[2] : "") }] }) }),
+      klappe("tabelle", "Einzelne Messungen ansehen und löschen", kolonieTabelle(k)),
+      klappe("fuetterungen", "Fütterungen", fuetterungen(k)),
+      Dom.bau("div", { class: "myr-leiste" }, Ui.knopf("Als Tabelle speichern (CSV)", () => { try { ladeCsv(k); } catch (err) { Meldung.fehler("Verlauf als CSV", err); } }),
+        k.aktiv ? null : vergissKnopf(k, platz, () => { location.href = Rahmen.adresse("verlauf", "kolonie"); })));
+  };
+  const nullDabei = (punkte) => { let von = 0, bis = 0; for (const [, w] of punkte) { von = Math.min(von, w); bis = Math.max(bis, w); } return von < bis ? { von, bisWert: bis } : {}; };
+  const artNachName = (n) => (/(körner|samen)$/i.test(n) ? "Körner" : /blätter$/i.test(n) ? "Blätter" : "Protein");
+  const GRUPPEN = [["Zuckerhaltig", "Zucker", GELB], ["Protein", "Protein", ORANGE], ["Körner", "Körner", LILA], ["Blätter", "Blätter", GRUEN]];
+  const gewicht = (hoechstens) => (hoechstens >= 5000 ? { text: (g) => Format.dez(g / 1000, g >= 100000 ? 0 : 1) + " kg" } : { text: mit(Format.ganz, "g") });
+  const hoechster = (reihen) => reihen.reduce((m, r) => r.punkte.reduce((n, p) => Math.max(n, p[1] || 0), m), 0);
+  const lager = (ziel) => {
+    const ticks = inTicks(spanne(raum));
+    let futter = null, zubehoer = null, gruppen = null;
+    const liesFutter = () => futter || (futter = Reihen.lies("lager.futter", ticks)), liesZubehoer = () => zubehoer || (zubehoer = Reihen.lies("lager.zubehoer", ticks));
+    const namen = (abschnitte) => [...new Set(abschnitte.flatMap((z) => Object.keys(z.werte)))];
+    const gruppeVon = (name) => {
+      if (!gruppen) { const arten = new Set(GRUPPEN.map((g) => g[0])); gruppen = new Map(namen(liesFutter()).map((n) => { const f = Futter.finde(n); return [n, f && arten.has(f.art) ? f.art : artNachName(n)]; })); }
+      return gruppen.get(name);
+    };
+    const jeName = (abschnitte, liste) => liste.map((name) => ({ name, punkte: ausStand(abschnitte, (w) => (hat(w, name) ? w[name] : 0)) }))
+      .map((r) => ({ ...r, max: hoechster([r]) })).filter((r) => r.max > 0).sort((a, b) => b.max - a.max).map((r, i) => ({ ...r, farbe: PALETTE[i % PALETTE.length] }));
+    const summe = (w, gruppe) => { let s = 0; for (const n of Object.keys(w)) if (gruppeVon(n) === gruppe) { if (w[n] === null) return null; s += w[n]; } return s; };
+    const leer = "Im gewählten Zeitraum kein Bestand.";
+    if (!Reihen.letzte("lager.futter", null, 1).length && !Reihen.letzte("lager.zubehoer", null, 1).length) {
+      ziel.append(absatz("Noch kein Lagerbestand aufgezeichnet. Dafür muss ", optionLink("rec_lager", "Lagerbestand"), " eingeschaltet sein."));
+      return;
+    }
+    ziel.append(zeitraum(raum, waehle),
+      diagramm({ titel: "Futtervorrat nach Art", leer, daten() {
+        const reihen = GRUPPEN.map(([art, name, farbe]) => ({ name, farbe, punkte: ausStand(liesFutter(), (w) => summe(w, art)) }));
+        return { reihen, von: 0, ...gewicht(hoechster(reihen)) };
+      }, unten() {
+        const z = liesFutter()[liesFutter().length - 1];
+        return z ? "Zuletzt: " + GRUPPEN.map(([art, name]) => { const g = summe(z.werte, art); return name + " " + (g === null ? "–" : Format.dez(g / 1000, 1) + " kg"); }).join(" · ") : null;
+      } }),
+      ...GRUPPEN.map(([art, name]) => diagramm({ titel: name + " nach Sorte", leer, daten() {
+        const reihen = jeName(liesFutter(), namen(liesFutter()).filter((n) => gruppeVon(n) === art));
+        return { reihen, von: 0, ...gewicht(hoechster(reihen)) };
+      } })),
+      diagramm({ titel: "Zubehör (Stück)", leer, daten: () => ({ reihen: jeName(liesZubehoer(), namen(liesZubehoer())), von: 0 }) }));
+  };
+  let fenster = null;
+  const zu = () => { if (fenster) { fenster.remove(); fenster = null; } };
+  const kleineKurve = (link, feld, titel, text) => {
+    zu();
+    const liesSeit = (ab) => punkteVon(Reihen.lies("konto", ab ? { ab: Math.ceil(ab / MINUTE) } : {}), feld).filter((p) => p[1] !== null);
+    let punkte = liesSeit(Zeit.jetzt() - 7 * TAG);
+    if (punkte.length < 2) punkte = liesSeit(0);
+    const bild = Dom.bau("div", {});
+    fenster = Dom.bau("div", { class: "myr-kurvenfenster" }, Dom.bau("b", {}, titel), bild);
+    document.body.append(fenster);
+    if (Diagramm.linien(bild, { reihen: [{ name: "", punkte }], klein: true, hoehe: 80, text, titel, luecke: LUECKE })) {
+      const werte = punkte.map((p) => p[1]), von = werte.reduce((a, b) => Math.min(a, b)), bis = werte.reduce((a, b) => Math.max(a, b));
+      fenster.append(Dom.bau("div", {}, "Min " + text(von) + " · Max " + text(bis)), Dom.bau("div", {}, "Zuletzt " + text(werte[werte.length - 1])),
+        Dom.bau("div", { class: "myr-leise" }, Zeit.text(punkte[0][0]) + " bis " + Zeit.text(punkte[punkte.length - 1][0])), Dom.bau("div", { class: "myr-leise" }, "Klick: Verlauf"));
+    } else bild.append("Noch zu wenige Messungen. Einschalten unter Daten: „Geld, Punkte, Ticklänge“.");
+    const r = link.getBoundingClientRect(), b = fenster.getBoundingClientRect();
+    fenster.style.left = Math.max(4, Math.min(r.left, document.documentElement.clientWidth - b.width - 4)) + window.scrollX + "px";
+    fenster.style.top = r.bottom + 4 + window.scrollY + "px";
+  };
+  const kopf = () => {
+    const status = document.getElementById("status");
+    if (!status || !Seite.angemeldet || Dom.eins(".myr-kurve", status)) return;
+    const texte = document.createTreeWalker(status, NodeFilter.SHOW_TEXT), da = [];
+    while (texte.nextNode()) da.push(texte.currentNode);
+    for (const [muster, feld, titel, text] of [[/^\s*Geld:/, "geld", "Geld", Format.euro], [/^\s*Punkte:/, "punkte", "Punkte", Format.ganz]]) {
+      const n = da.find((x) => muster.test(x.nodeValue) && !x.parentElement.closest("#message,#error,#headercountdown,script,a"));
+      if (!n) { Meldung.fehler("Kurven bei Geld und Punkten", new Error(titel + " im Seitenkopf nicht gefunden")); continue; }
+      const link = Dom.bau("a", { class: "myr-kurve", "data-myr-huelle": true, href: Rahmen.adresse("verlauf") });
+      n.replaceWith(link);
+      link.append(n);
+      const zeige = () => { try { kleineKurve(link, feld, titel, text); } catch (err) { zu(); Meldung.fehler("Kurven bei Geld und Punkten", err); } };
+      link.addEventListener("pointerenter", (ev) => { if (ev.pointerType === "mouse") zeige(); });
+      link.addEventListener("pointerleave", zu);
+      link.addEventListener("focus", () => { if (link.matches(":focus-visible")) zeige(); });
+      link.addEventListener("blur", zu);
+      link.addEventListener("click", zu);
+    }
+  };
+  const links = () => {
+    const einzeln = Seite.art === "kolonie" ? LeseKolonie(document) : null;
+    for (const k of einzeln ? [einzeln] : Seite.art === "uebersicht" ? LeseUebersicht(document) || [] : []) {
+      if (!k.id || !k.el || Dom.eins(".myr-verlauf-link", k.el)) continue;
+      const anschauen = Dom.mitText("a", /^Formicarium anschauen$/, k.el)[0], tabelle = k.zellen.punkte && k.zellen.punkte.closest("table"), anker = anschauen || tabelle;
+      if (!anker) { Meldung.fehler("Link zum Verlauf einer Kolonie", new Error("kein Platz gefunden")); continue; }
+      anker.after(Dom.bau("div", { class: "myr-verlauf-link" }, Dom.bau("a", { href: Rahmen.adresse("verlauf", "kolonie", k.id) }, "Verlauf")));
+    }
+  };
+  Register.funktion({
+    schluessel: "verlauf",
+    titel: "Verlauf mit Diagrammen", kurz: "Kurven bei Geld und Punkten, Seite „Verlauf“",
+    mehr: "Eigene Seite mit Diagrammen aus den aufgezeichneten Werten: Geld, Punkte und Ticklänge, jede Kolonie mit Arbeiterinnen, Punkten, Brut, Hunger und Ausbruchschutz, dazu der Futtervorrat. Einzelne falsche Messungen lassen sich dort löschen und ehemalige Kolonien vergessen. "
+      + "Bei jeder Kolonie steht ein Link „Verlauf“. Fährst du oben auf der Seite mit der Maus über Geld oder Punkte, erscheint eine kleine Kurve der letzten sieben Tage; ein Klick öffnet den Verlauf.",
+    reiter: "daten", gruppe: "Ansehen", hinweis: ["rec_kolonien", "rec_konto"], seiten: "*", rang: 60, alt: "eba_enable_history_charts",
+    start() {
+      stil();
+      Rahmen.anmelden({
+        name: "verlauf", titel: "Verlauf", rang: 20,
+        reiter: [["ueberblick", "Überblick"], ["kolonie", "Kolonien"], ["lager", "Lager"]],
+        zeige(ziel, { reiter, teile, frisch }) {
+          if (frisch) { messzeilen = 30; koloniezeilen = 60; }
+          if (reiter === "lager") lager(ziel);
+          else if (reiter !== "kolonie") ueberblick(ziel);
+          else if (teile[1]) kolonie(ziel, teile[1]);
+          else kolonienListe(ziel);
+        }
+      });
+      kopf();
+      links();
+    },
+    erneut() { kopf(); links(); }
+  });
+  return { zeitraum, spanne, diagramm };
 })();
 // bereiche/aktionen.js
 try {
@@ -5564,6 +5972,345 @@ button.myr-stern:focus-visible{outline:2px solid var(--m-merk)}
   });
 })();
 } catch (err) { Meldung.fehler("Laden von bereiche/ameisenzimmer.js", err); }
+// bereiche/aufzeichnung.js
+try {
+(() => {
+  const GRUPPE = { reiter: "daten", gruppe: "Je Tick aufzeichnen" }, GELEGENHEIT = { reiter: "daten", gruppe: "Bei Gelegenheit aufzeichnen" };
+  const FRUEH = 10; // vor allen Anzeigen: Die bauen Tabellen um
+  const melde = (wo, text) => Meldung.fehler(wo, new Error(text));
+  const seitentick = () => {
+    const t = Zeit.geladen === null || !Seite.angemeldet ? null : Zeit.tick(Zeit.geladen);
+    return t && t.fertig ? t : null;
+  };
+  const werteVon = (e, felder) => Object.fromEntries(felder.map((f) => [f, (e.gerundet || []).includes(f) ? null : e[f]]));
+  const meldeLuecken = (wo, liste, felder) => {
+    const weg = new Set(liste.flatMap((e) => [...e.fehlt, ...(e.gerundet || []).map((f) => f + " (nur gerundet)")]).filter((f) => felder.includes(f.split(" ")[0])));
+    if (weg.size) melde(wo, "nicht lesbar: " + [...weg].join(", "));
+  };
+  const HALTBAR = 120000;
+  const merkzettel = (name) => ({
+    lies() {
+      try {
+        const l = JSON.parse(sessionStorage.getItem(name) || "[]"), jetzt = Date.now();
+        return Array.isArray(l) ? l.filter((x) => x && jetzt >= x.t && jetzt - x.t <= HALTBAR) : [];
+      } catch { return []; }
+    },
+    setze(liste) { try { if (liste.length) sessionStorage.setItem(name, JSON.stringify(liste)); else sessionStorage.removeItem(name); } catch { /* ohne Speicher geht nur der Weg ohne Neuladen */ } }
+  });
+  const beimAbschicken = (fn) => {
+    let klick = null;
+    const horch = (ev) => {
+      const ziel = ev.target, form = ziel && ziel.closest ? ziel.closest("form") : null;
+      if (!form) return;
+      if (ev.type === "click") {
+        const knopf = ziel.closest("input[type='submit'],input[type='image'],button");
+        if (!knopf || knopf.type === "button") return;
+        klick = { form, um: Date.now() };
+        lauf(form, knopf);
+      } else if (klick && klick.form === form && Date.now() - klick.um < 1000) klick = null;
+      else lauf(form, ev.submitter);
+    };
+    const lauf = (form, knopf) => { try { fn(form, knopf); } catch (err) { Meldung.fehler("Aufzeichnung beim Abschicken", err); } };
+    document.addEventListener("click", horch, true);
+    document.addEventListener("submit", horch, true);
+  };
+  const feldwert = (form, name) => { const e = Dom.eins("[name='" + name + "']", form); return e ? String(e.value).trim() : ""; };
+  const KOLONIE = ["art", "koeniginnen", "arbeiterinnen", "eier", "larven", "puppen", "punkte", "nest", "formi", "hungerZucker", "hungerProtein", "pilz", "koerner"];
+  const nummernDerLinks = () => new Set(Dom.alle("#main a[href*='cat=9']").map((a) => Lesen.parameter(Lesen.verweis(a), "id")).filter(Boolean));
+  const ENTWICKLUNG = ["arbeiterinnen", "eier", "larven", "puppen", "punkte"];
+  const entwicklung = (k, tick) => {
+    const vor = Reihen.lies("kolonie", { id: k.id, ab: tick.nr - 7 * 1440, bis: tick.nr - 1 }).pop();
+    if (!vor) return;
+    const stunden = (tick.nr - vor.tick) / 60;
+    for (const feld of ENTWICKLUNG) {
+      if (k[feld] === null || vor.werte[feld] === null || !k.zellen[feld]) continue;
+      const je = (k[feld] - vor.werte[feld]) / stunden;
+      const text = (je < 0 ? "" : "+") + Format.dez(je, 1).replace(",0", "") + " je Stunde" + (tick.nr - vor.tick > tick.minuten ? " (Ø über " + Format.dez(stunden, 1).replace(",0", "") + " h)" : "");
+      if (feld === "punkte") k.zellen[feld].title = text; else Ui.tip(k.zellen[feld], text);
+    }
+  };
+  Register.funktion({
+    schluessel: "rec_kolonien", ...GRUPPE,
+    titel: "Kolonien", kurz: "Arbeiterinnen, Brut, Punkte, Hunger; beim Öffnen der Übersicht",
+    mehr: "Hält beim Öffnen der Formicarien-Übersicht einmal je Tick jede Kolonie fest: Königinnen, Arbeiterinnen, Brut, Punkte, Nest, Formicarium und Hunger. Daraus entstehen die Kurven im Verlauf und der Zuwachs. "
+      + "In der Übersicht nennt der Tooltip an den Zahlen, wie viele es seit der letzten Messung je Stunde mehr oder weniger wurden. Kein zusätzlicher Abruf. Gleich nach dem Tickwechsel rechnet das Spiel noch, dann wird nichts festgehalten.",
+    marken: [["daten", "ca. 35 B je Kolonie und Tick"]], seiten: ["uebersicht"], rang: FRUEH, alt: "eba_enable_formi_statistic",
+    start() {
+      const wo = "Kolonien aufzeichnen", liste = LeseUebersicht(document), tick = seitentick();
+      if (!liste) { melde(wo, "Übersicht nicht erkannt"); return; }
+      if (!tick) return;
+      meldeLuecken(wo, liste, ["id", ...KOLONIE]);
+      const lesbar = liste.filter((k) => k.id);
+      if (lesbar.length) Reihen.schreibe("kolonie", lesbar.map((k) => ({ tick: tick.nr, id: k.id, werte: werteVon(k, KOLONIE) })));
+      const gelesen = new Set(lesbar.map((k) => k.id)), links = nummernDerLinks();
+      if (lesbar.length === liste.length && gelesen.size === liste.length && [...links].every((id) => gelesen.has(id))) {
+        Reihen.schreibe("konto", { tick: tick.nr, werte: { kolonien: liste.length } });
+      } else melde(wo, "Übersicht unvollständig: " + gelesen.size + " von " + Math.max(liste.length, links.size) + " Kolonien");
+      lesbar.forEach((k) => entwicklung(k, tick));
+    }
+  });
+  const DETAIL = ["futter", "schutzArt", "schutz", "belegungNest", "belegungFormi"];
+  const schreibeDetail = (k, tick) => {
+    const ohneNest = !k.nest || /^kein/i.test(k.nest);
+    meldeLuecken("Futter und Ausbruchschutz aufzeichnen", [ohneNest ? { ...k, fehlt: k.fehlt.filter((f) => f !== "belegungNest") } : k], DETAIL);
+    const werte = werteVon(k, DETAIL);
+    if (DETAIL.every((f) => werte[f] === null)) return false;
+    if (werte.futter) werte.futter = werte.futter.map(({ name, gramm, zustand, posten }) => ({ name, gramm, zustand, posten }));
+    Reihen.schreibe("detail", { tick: tick.nr, id: k.id, werte });
+    return true;
+  };
+  Register.funktion({
+    schluessel: "rec_futter", ...GRUPPE,
+    titel: "Futter, Ausbruchschutz, Belegung", kurz: "aus der Detailansicht",
+    mehr: "Hält je Tick und Kolonie fest, was im Formicarium liegt, wie gut der Ausbruchschutz ist und wie voll Nest und Formicarium sind. Diese Werte stehen nur in der Einzelansicht: Beim ersten Öffnen der Übersicht nach einem Tick holt Myrmidon sie im Hintergrund, eine Kolonie nach der anderen. "
+      + "Hast du die Einzelansicht in diesem Tick schon geöffnet, entfällt der Abruf. Der Ausbruchschutz in der Übersicht kommt aus dieser Aufzeichnung.",
+    unter: "rec_kolonien", braucht: ["rec_kolonien"],
+    marken: [["abruf", "1 Abruf je Kolonie und Tick"], ["daten", "größter Anteil"]], seiten: ["uebersicht", "kolonie"], rang: FRUEH + 1, alt: "eba_enable_food_snapshot",
+    start() {
+      if (Seite.art === "kolonie") {
+        const tick = seitentick(), k = tick && LeseKolonie(document);
+        if (!tick) return;
+        if (!k || !k.id) { melde("Futter und Ausbruchschutz aufzeichnen", "Einzelansicht nicht lesbar"); return; }
+        if (!Reihen.hat("detail", tick.nr, k.id)) schreibeDetail(k, tick);
+        return;
+      }
+      for (const { id, el } of LeseUebersicht(document) || []) {
+        if (!id) continue;
+        const link = Dom.alle("a[href*='cat=9']", el).map((a) => new URL(a.getAttribute("href"), location.href)).find((u) => u.origin === location.origin && u.searchParams.get("id") === id);
+        Abruf.jeTick({
+          id: "detail:" + id, titel: "Futter und Ausbruchschutz", pfad: link ? link.pathname + link.search : "/ameisenzimmer.php?cat=9&id=" + id,
+          wenn: (tick) => !Reihen.hat("detail", tick.nr, id),
+          dann(doc, tick) {
+            const k = LeseKolonie(doc);
+            if (!k || k.id !== id) throw new Error("Einzelansicht nicht lesbar");
+            return schreibeDetail(k, tick);
+          }
+        });
+      }
+    },
+    zustand() {
+      const { nr } = Zeit.tick(), da = Reihen.kolonien().filter((k) => k.aktiv), n = da.filter((k) => Reihen.hat("detail", nr, k.id)).length;
+      return { text: da.length ? n + " von " + da.length + " Kolonien in diesem Tick" : "noch keine Kolonie bekannt", art: da.length && n === da.length ? "gut" : "" };
+    }
+  });
+  Register.funktion({
+    schluessel: "rec_konto", ...GRUPPE,
+    titel: "Geld, Punkte, Ticklänge", kurz: "von jeder Seite",
+    mehr: "Hält einmal je Tick fest, wie viel Geld und wie viele Punkte du hast (steht oben auf jeder Seite), und wie lange das Spiel für den Tick gerechnet hat. Die Ticklänge steht nur in der Serverstatistik und wird einmal je Tick geholt. "
+      + "Sie hilft auch, das Ende der Berechnung genauer zu treffen.",
+    marken: [["abruf", "1 Abruf je Tick"]], seiten: "*", rang: FRUEH, alt: "eba_enable_global_statistic",
+    start() {
+      const tick = seitentick(), stand = tick && LeseStatus(document);
+      if (stand) {
+        meldeLuecken("Geld und Punkte aufzeichnen", [stand], ["geld", "punkte"]);
+        Reihen.schreibe("konto", { tick: tick.nr, werte: { geld: stand.geld, punkte: stand.punkte } });
+      }
+      Abruf.jeTick({
+        id: "tickdauer", titel: "Ticklänge", pfad: "/stats.php?s=serverstats", offen: Seite.art === "statistik-server",
+        wenn({ nr }) {
+          const da = Reihen.letzte("konto", null, 1)[0], ms = da && da.tick === nr ? da.werte.tickdauer : null;
+          if (ms) Zeit.setzeTickdauer(ms);
+          return !ms;
+        },
+        dann(doc, { nr }) {
+          const s = LeseServer(doc);
+          if (!s || s.tickDauer === null) throw new Error("Dauer des letzten Ticks nicht lesbar");
+          Zeit.setzeTickdauer(s.tickDauer);
+          Reihen.schreibe("konto", { tick: nr, werte: { tickdauer: s.tickDauer } });
+        }
+      });
+    }
+  });
+  const LAGER = ["futter", "zubehoer", "nester", "moebel", "ameisen"];
+  const schreibeLager = (doc, { nr }) => {
+    const l = LeseLager(doc);
+    if (!l) throw new Error("Lager nicht erkannt");
+    if (l.fehlt.length) melde("Lagerbestand aufzeichnen", "nicht lesbar: " + l.fehlt.join(", "));
+    const da = LAGER.filter((a) => l[a]);
+    for (const a of da) {
+      let werte;
+      if (a === "ameisen") {
+        const je = new Map();
+        for (const { art, koeniginnen, arbeiterinnen } of l.ameisen) {
+          const e = je.get(art) || { koeniginnen: 0, arbeiterinnen: 0 };
+          je.set(art, { koeniginnen: e.koeniginnen + koeniginnen, arbeiterinnen: e.arbeiterinnen + arbeiterinnen });
+        }
+        werte = Object.fromEntries(je);
+      } else werte = Object.fromEntries(l[a].map((p) => [p.name, p.menge]));
+      Reihen.schreibe("lager." + a, { tick: nr, werte });
+    }
+    return da.length > 0;
+  };
+  Register.funktion({
+    schluessel: "rec_lager", ...GRUPPE,
+    titel: "Lagerbestand", kurz: "Futter, Zubehör, Behausungen, Möbel, Ameisen",
+    mehr: "Hält einmal je Tick den ganzen Lagerbestand fest. Öffnest du das Lager selbst, wird die offene Seite gelesen, sonst kommt sie mit einem Abruf im Hintergrund. Das Inventar in der Seitenleiste nutzt denselben Abruf.",
+    marken: [["abruf", "1 Abruf je Tick"]], seiten: "*", rang: FRUEH, alt: "eba_enable_stock_history",
+    start() {
+      Abruf.jeTick({
+        id: "lager", titel: "Lager", pfad: "/ameisenzimmer.php?cat=2", offen: Seite.art === "lager",
+        wenn: ({ nr }) => !LAGER.every((a) => Reihen.hat("lager." + a, nr, null)),
+        dann: schreibeLager
+      });
+    }
+  });
+  let raum = "alles";
+  const preisDiagramme = (a) => {
+    const alt = Dom.eins(".myr-preise");
+    const { seit, bis } = Verlauf.spanne(raum), messungen = new Map(a.preise.map((p) => [p.art, []]));
+    for (const { tick, werte } of Reihen.lies("preise", { ab: Math.ceil(seit / 60000), bis: Math.floor(bis / 60000) })) {
+      for (const [art, liste] of messungen) if (werte[art] != null) liste.push([tick * 60000, werte[art]]);
+    }
+    const kaesten = [...messungen].map(([art, punkte]) => {
+      const werte = punkte.map((p) => p[1]), von = Math.min(...werte), hoch = Math.max(...werte);
+      return Verlauf.diagramm({
+        titel: art, hoehe: 170, daten: () => ({ reihen: [{ name: "", punkte }], text: Format.euro }),
+        leer: punkte.length ? "Erst eine Messung: " + Format.euro(von) + " am " + Zeit.text(punkte[0][0]) + "." : "Im gewählten Zeitraum noch keine Messung.",
+        unten: () => (punkte.length ? "min. " + Format.euro(von) + " · max. " + Format.euro(hoch) + " · Spanne: " + Format.euro(hoch - von) : null)
+      });
+    });
+    const neu = Dom.bau("div", { class: "myr-seite myr-preise" }, Dom.bau("h3", { class: "myr-h" }, "Preisverlauf (eigene Messungen)"),
+      Verlauf.zeitraum(raum, (r) => { raum = r; Beobachter.still(() => preisDiagramme(a)); }), Dom.bau("div", { class: "myr-preisraster" }, kaesten));
+    if (alt) alt.replaceWith(neu); else a.tabelle.after(neu);
+  };
+  Register.funktion({
+    schluessel: "rec_preise", ...GRUPPE,
+    titel: "Ankaufspreise", kurz: "mit Diagrammen im Ankauf",
+    mehr: "Hält fest, was der Ameisenshop für Königinnen bezahlt: bei jedem Abruf für „Ankaufspreise im Menü“ und immer, wenn du die Seite „Ankauf“ selbst öffnest. Eigene Abrufe gibt es nicht; ohne die Menüpreise wächst die Reihe also nur mit deinen Besuchen. "
+      + "Unter der Kurstabelle erscheint je Art ein Diagramm mit Minimum, Maximum und Spanne.",
+    hinweis: ["ankauf_menue"], seiten: ["ankauf"], rang: FRUEH, alt: "eba_enable_shop_price_history",
+    start() {
+      const a = LeseAnkauf(document), tick = seitentick();
+      if (!a || !a.preise || !a.preise.length) { melde("Ankaufspreise aufzeichnen", "Kurstabelle nicht lesbar"); return; }
+      if (a.fehlt.length) melde("Ankaufspreise aufzeichnen", "nicht lesbar: " + a.fehlt.join(", "));
+      if (tick) Reihen.schreibe("preise", { tick: tick.nr, werte: Object.fromEntries(a.preise.map((p) => [p.art, p.cent])) });
+      preisDiagramme(a);
+    },
+    erneut() {
+      if (Dom.eins(".myr-preise")) return;
+      const a = LeseAnkauf(document);
+      if (a && a.preise && a.preise.length) preisDiagramme(a);
+    },
+    zustand: () => (Option.an("ankauf_menue") ? { text: "stündlich mit den Menüpreisen, sonst beim Öffnen der Seite „Ankauf“" } : { text: "nur beim Öffnen der Seite „Ankauf“, denn die Menüpreise sind aus", art: "warn" })
+  });
+  const ZUCHT = ["sorte", "menge", "status", "groesse", "platz", "lager"], WECHSEL = ["sorte", "menge", "status", "groesse"];
+  const zuchtZettel = merkzettel("myr-zucht");
+  const schreibeZucht = (boxen, tick) => {
+    if (!boxen.length) return;
+    meldeLuecken("Futtertierzucht aufzeichnen", boxen, ZUCHT);
+    Reihen.schreibe("zucht", boxen.map((b) => ({ tick: tick.nr, id: b.box, werte: werteVon(b, ZUCHT) })));
+  };
+  const schreibeWechsel = (boxen, tick, absicht) => {
+    const bisher = new Map();
+    const merke = (box, w) => bisher.set(box, JSON.stringify(WECHSEL.map((f) => w[f])));
+    for (const b of boxen) { const z = Reihen.letzte("zucht", b.box, 1)[0]; if (z && z.bis === tick.nr) merke(b.box, z.werte); }
+    for (const { werte } of Reihen.lies("zucht.wechsel", { ab: tick.beginn })) merke(String(werte.box), werte);
+    const neu = [];
+    for (const b of boxen) {
+      const w = werteVon(b, WECHSEL), aktion = absicht && absicht.box === b.box ? absicht.aktion : null;
+      if (WECHSEL.some((f) => w[f] === null)) continue;
+      const da = bisher.get(b.box), anders = da !== undefined && da !== JSON.stringify(WECHSEL.map((f) => w[f]));
+      if (anders || (da === undefined && aktion)) neu.push({ zeit: Zeit.geladen, werte: { box: b.box, ...w, aktion } });
+    }
+    if (neu.length) Reihen.schreibe("zucht.wechsel", neu);
+  };
+  Register.funktion({
+    schluessel: "rec_zucht", ...GRUPPE,
+    titel: "Futtertierzucht", kurz: "Anzahl und Status je Box",
+    mehr: "Hält je Tick und Zuchtbox fest: Futtertier, Behälter, Anzahl, Platzverbrauch, Status und den Vorrat im Lager. Öffnest du die Seite Futtertierzucht selbst, wird sie direkt gelesen; ändert sich im selben Tick etwas, etwa durch + oder −, kommt das dazu. "
+      + "Sonst wird sie einmal je Tick im Hintergrund geholt, auch wenn gerade keine Zucht aufgestellt ist.",
+    marken: [["abruf", "1 Abruf je Tick"]], seiten: "*", rang: FRUEH, alt: "eba_enable_zucht_log",
+    start() {
+      const hier = Seite.art === "zucht", tick = hier ? seitentick() : null;
+      if (hier) {
+        const absicht = zuchtZettel.lies()[0] || null;
+        zuchtZettel.setze([]);
+        beimAbschicken((form, knopf) => {
+          const aktion = feldwert(form, "action"), kachel = form.closest("[id='shopitem']"), box = feldwert(form, "boxid") || (kachel ? feldwert(kachel, "boxid") : "");
+          if (!aktion || !/^\d+$/.test(box)) return;
+          const wort = aktion === "changeamount" && knopf ? { add: "plus", remove: "minus" }[knopf.name] : null, menge = feldwert(form, "amount").replace(/[\s:]+/g, "");
+          zuchtZettel.setze(wort ? [{ box, aktion: menge ? wort + ":" + menge : wort, t: Date.now() }] : []);
+        });
+        const boxen = LeseZucht(document);
+        if (!boxen) melde("Futtertierzucht aufzeichnen", "Seite nicht erkannt");
+        if (boxen && tick) {
+          schreibeWechsel(boxen, tick, absicht);
+          schreibeZucht(boxen, tick);
+          if (tick.nr === Zeit.tick().nr) Abruf.hakeAb("zucht");
+          return;
+        }
+      }
+      Abruf.jeTick({ id: "zucht", titel: "Futtertierzucht", pfad: "/ameisenzimmer.php?cat=8", dann: (doc, t) => { schreibeZucht(LeseZucht(doc) || [], t); } });
+    }
+  });
+  const futterZettel = merkzettel("myr-fuetterung");
+  const glatt = (s) => String(s).toLowerCase().replace(/\s+/g, " ").trim();
+  const bestaetigungen = () => {
+    const texte = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), stuecke = [];
+    while (texte.nextNode()) if (!/^(SCRIPT|STYLE)$/.test(texte.currentNode.parentNode.nodeName)) stuecke.push(texte.currentNode.nodeValue);
+    return [...stuecke.join(" ").replace(/\s+/g, " ").matchAll(/(?:^|\s)(\d+(?:[.,]\d+)?)\s?g\s+([^|<>]{1,80}?)\s+gefüttert/g)]
+      .map((m) => ({ sorte: m[2].trim(), gramm: Number(m[1].replace(",", ".")) }));
+  };
+  const pruefeFuetterung = (neuGeladen) => {
+    const alle = futterZettel.lies();
+    if (!alle.length || !Zeit.sicher()) return;
+    const k = LeseKolonie(document);
+    if (!k || !k.id || !k.futter) return; // das Spiel baut gerade um
+    const offene = alle.filter((x) => x.kolonie === k.id), andere = alle.filter((x) => x.kolonie !== k.id);
+    if (!offene.length) return;
+    const nummern = k.futter.map((f) => f.posten).filter(Boolean), vorher = offene[0].vorher, zeilen = [];
+    for (const f of vorher ? k.futter.filter((x) => x.posten && !vorher.includes(x.posten)).sort((x, y) => x.posten - y.posten) : []) {
+      const i = offene.findIndex((x) => glatt(x.sorte) === glatt(f.name));
+      if (i >= 0) zeilen.push({ sorte: f.name, gramm: offene.splice(i, 1)[0].menge, posten: f.posten });
+    }
+    if (neuGeladen) {
+      const meldungen = bestaetigungen(), m = meldungen[meldungen.length - 1];
+      if (m && !zeilen.length) zeilen.push({ ...m, posten: null });
+      else if (m && zeilen.length === 1 && glatt(m.sorte) === glatt(zeilen[0].sorte)) zeilen[0].gramm = m.gramm;
+    }
+    const zeit = neuGeladen && Zeit.geladen !== null ? Zeit.geladen : Zeit.jetzt();
+    if (zeilen.length) Reihen.schreibe("fuetterung", zeilen.map((w) => ({ zeit, werte: { kolonie: k.id, ...w } })));
+    if (neuGeladen) futterZettel.setze(andere);
+    else if (zeilen.length) futterZettel.setze([...andere, ...offene.map((x) => ({ ...x, vorher: nummern }))]);
+  };
+  Register.funktion({
+    schluessel: "rec_fuetterung", ...GELEGENHEIT,
+    titel: "Fütterungen", kurz: "was du selbst fütterst",
+    mehr: "Schreibt jede Fütterung in der Einzelansicht mit: Zeit, Kolonie, Futter und Gramm, egal ob mit dem Knopf oder mit den Tasten z und p. Nur wenn das Spiel sie bestätigt hat; reicht der Vorrat nicht, wird nichts notiert. "
+      + "Die Fütterungen stehen im Verlauf bei der Kolonie. Kein zusätzlicher Abruf.",
+    seiten: ["kolonie"], rang: FRUEH, alt: "eba_enable_feed_log",
+    start() {
+      pruefeFuetterung(true);
+      beimAbschicken((form) => {
+        if (feldwert(form, "action") !== "addfood") return;
+        const wahl = Dom.eins("select[name='foodid']", form), eintrag = wahl && wahl.selectedOptions[0], kolonie = feldwert(form, "id");
+        if (!eintrag || !/^\d+$/.test(kolonie)) { melde("Fütterung aufzeichnen", "Formular nicht lesbar"); return; }
+        const k = LeseKolonie(document);
+        futterZettel.setze([...futterZettel.lies(), { kolonie, sorte: Dom.text(eintrag).replace(/\s*\(max[^)]*\)\s*$/, ""), menge: Number(feldwert(form, "amount").replace(",", ".")) || null,
+          vorher: k && k.futter ? k.futter.map((f) => f.posten).filter(Boolean) : null, t: Date.now() }]);
+      });
+    },
+    erneut() { pruefeFuetterung(false); }
+  });
+  Register.funktion({
+    schluessel: "rec_suche", ...GELEGENHEIT,
+    titel: "Suchergebnisse", kurz: "Futter- und Ameisensuchen",
+    mehr: "Das Spiel zeigt nur die letzten zehn Ergebnisse jeder Suche. Öffnest du die Seite mit den Ergebnissen, werden sie dauerhaft gespeichert, jedes einmal und mit der Zeit aus der Liste. "
+      + "Wer länger nicht nachsieht, verliert Ergebnisse. Ansehen lassen sie sich mit „Ältere Suchergebnisse zeigen“ und im Verlauf.",
+    seiten: ["suche-ergebnis"], rang: FRUEH, alt: "eba_enable_search_statistic",
+    start() {
+      const wo = "Suchergebnisse aufzeichnen", s = LeseSuche(document);
+      if (!s || !s.ergebnisse) { melde(wo, "keine Ergebnisliste gefunden"); return; }
+      if (s.fehlt.length) melde(wo, "nicht lesbar: " + s.fehlt.join(", "));
+      for (const suche of ["ameisen", "futter"]) {
+        const liste = s.ergebnisse[suche] || [], lesbar = liste.filter((e) => e.zeit !== null && e.text);
+        if (lesbar.length < liste.length) melde(wo, "Zeile ohne Zeit oder Text");
+        if (lesbar.length) Reihen.schreibe("funde", lesbar.map((e) => ({ zeit: e.zeit, werte: { suche, text: e.text } })));
+      }
+    }
+  });
+})();
+} catch (err) { Meldung.fehler("Laden von bereiche/aufzeichnung.js", err); }
 // bereiche/aussehen.js
 try {
 (() => {
