@@ -8,7 +8,7 @@
 // @include        https://*.eatenbyants.de/*
 // @exclude        http://forum.eatenbyants.de/*
 // @exclude        https://forum.eatenbyants.de/*
-// @version        35.16
+// @version        35.17
 // @require        http://ajax.googleapis.com/ajax/libs/jquery/1/jquery.min.js
 // @grant          GM_getValue
 // @grant          GM_setValue
@@ -18,7 +18,7 @@
 // ==/UserScript==
 
 // Fallback für die angezeigte Skriptversion, falls GM_info fehlt (bei Versionserhöhung mit @version angleichen).
-const EBA_VERSION_FALLBACK = "35.14";
+const EBA_VERSION_FALLBACK = "35.17";
 function ebaScriptVersion() {
   try { if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) { return String(GM_info.script.version); } } catch (e) { /* ignorieren */ }
   return EBA_VERSION_FALLBACK;
@@ -4705,8 +4705,12 @@ function shopFilterList() {
   if (subcat==0) {return}
 
   //store subcat in form URLs because otherwise it is not available after post
+  // Nicht this.action: die Formulare haben ein Feld name="action", das diese Eigenschaft verdeckt.
   $("form").each(function (){
-    this.action += "?subcat="+subcat;
+    var url = this.getAttribute("action");
+    // ohne Adresse geht das Formular an die aktuelle Seite, dort steht subcat schon drin
+    if (!url || /[?&]subcat=/.test(url)) { return; }
+    this.setAttribute("action", url + (url.indexOf("?") < 0 ? "?" : "&") + "subcat=" + subcat);
   });
   var inMisc = $("#shopitem").find("h3:contains('Sonstiges')").length;
   $("select.dropdown option").each(function (i, o) {
