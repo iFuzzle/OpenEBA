@@ -286,5 +286,10 @@ const Forschung = (() => {
     });
     return erfuellt.includes(false) ? "gesperrt" : erfuellt.includes(null) ? "unklar" : "moeglich";
   }
-  return { ZIELE, BONUS_BASIS, alle, zweig, summe, stufeMit, prozent, fuerArt, bedingungen, lage };
+  // Bilder der Zweige im Spiel: /img/tasks/research_….jpg. Für die übrigen ist keines bekannt
+  const BILDER = {
+    allg: "allgemeinwissen", einh: "ameisen_einheimisch", sued: "ameisen_suedeurop", exot: "ameisen_exotisch", blaetter: "blaetter", bonus: "forschungsbonus", find: "ameisenfinden",
+    futt: "futter", zucht: "futtertierzucht", samen: "seeds", zucker: "sugarwater", hand: "werkzeug", poly: "polygyny", wachs: "wachstum", asw: "asw", jf: "gabelstapler"
+  };
+  return { ZIELE, BONUS_BASIS, BILDER, alle, zweig, summe, stufeMit, prozent, fuerArt, bedingungen, lage };
 })();

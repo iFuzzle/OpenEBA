@@ -8,27 +8,27 @@ const HilfeBaum = (() => {
   // Zeile 0 hängt an der Leiste unter der Wurzel. Eingerückt (1) = links daneben läuft der Ast vom Vorgänger.
   // Ohne bekanntes Bild steht der Anfangsbuchstabe da.
   const KARTEN = [
-    // Kennung    Name (| = Umbruch)                   Bild /img/tasks/research_….jpg  Gruppe    Spalte Zeile eingerückt
-    ["allg",     "Allgemeines|über Ameisen",           "allgemeinwissen",              "stamm",  0, -1, 0],
-    ["einh",     "Einheimische|Arten",                 "ameisen_einheimisch",          "arten",  0,  0, 0],
-    ["sued",     "Südeuropäische|Arten",               "ameisen_suedeurop",            "arten",  0,  1, 1],
-    ["exot",     "Exotische|Arten",                    "ameisen_exotisch",             "arten",  0,  2, 1],
-    ["blaetter", "Blätter-|sammeln",                   "blaetter",                     "futter", 0,  3, 1],
-    ["ausb",     "Ausbruchschutz",                     "",                             "futter", 1,  0, 1],
-    ["bonus",    "Forschungs-|bonus",                  "forschungsbonus",              "bio",    1,  1, 1],
-    ["find",     "Ameisen finden|und bestimmen",       "ameisenfinden",                "arten",  1,  2, 1],
-    ["jobs",     "Jobver-|besserungen",                "gabelstapler",                 "jobs",   1,  3, 1],
-    ["futt",     "Futtertiere",                        "futter",                       "futter", 2,  0, 0],
-    ["zucht",    "Futtertier-|zucht",                  "futtertierzucht",              "futter", 2,  1, 1],
-    ["samen",    "Samen-|sammeln",                     "seeds",                        "futter", 2,  2, 1],
-    ["zucker",   "Zuckerwasser|selbst|herstellen",     "sugarwater",                   "futter", 2,  3, 1],
-    ["hand",     "Handwerkliches|Geschick",            "werkzeug",                     "hand",   2,  4, 1],
-    ["bio",      "Biologie der|Ameisen",               "",                             "bio",    3,  0, 0],
-    ["poly",     "Polygynie",                          "polygyny",                     "bio",    3,  1, 1],
-    ["wachs",    "Ameisen-|wachstum",                  "wachstum",                     "bio",    3,  2, 1],
-    ["form",     "Formicarien-|bau",                   "",                             "hand",   3,  3, 1],
-    ["nest",     "Nestbau",                            "",                             "hand",   3,  4, 1],
-    ["asw",      "Ameisen-|schutzwarte",               "asw",                          "jobs",   3,  5, 1]
+    // Kennung    Name (| = Umbruch)             Gruppe    Spalte Zeile eingerückt
+    ["allg",     "Allgemeines|über Ameisen",     "stamm",  0, -1, 0],
+    ["einh",     "Einheimische|Arten",           "arten",  0,  0, 0],
+    ["sued",     "Südeuropäische|Arten",         "arten",  0,  1, 1],
+    ["exot",     "Exotische|Arten",              "arten",  0,  2, 1],
+    ["blaetter", "Blätter-|sammeln",             "futter", 0,  3, 1],
+    ["ausb",     "Ausbruchschutz",               "futter", 1,  0, 1],
+    ["bonus",    "Forschungs-|bonus",            "bio",    1,  1, 1],
+    ["find",     "Ameisen finden|und bestimmen", "arten",  1,  2, 1],
+    ["jobs",     "Jobver-|besserungen",          "jobs",   1,  3, 1],
+    ["futt",     "Futtertiere",                  "futter", 2,  0, 0],
+    ["zucht",    "Futtertier-|zucht",            "futter", 2,  1, 1],
+    ["samen",    "Samen-|sammeln",               "futter", 2,  2, 1],
+    ["zucker",   "Zuckerwasser|selbst|herstellen", "futter", 2,  3, 1],
+    ["hand",     "Handwerkliches|Geschick",      "hand",   2,  4, 1],
+    ["bio",      "Biologie der|Ameisen",         "bio",    3,  0, 0],
+    ["poly",     "Polygynie",                    "bio",    3,  1, 1],
+    ["wachs",    "Ameisen-|wachstum",            "bio",    3,  2, 1],
+    ["form",     "Formicarien-|bau",             "hand",   3,  3, 1],
+    ["nest",     "Nestbau",                      "hand",   3,  4, 1],
+    ["asw",      "Ameisen-|schutzwarte",         "jobs",   3,  5, 1]
   ];
   // Drei kleine Zweige teilen sich eine Karte
   const ZWEIGE = { jobs: ["jk", "jv", "jf"] };
@@ -69,9 +69,9 @@ const HilfeBaum = (() => {
     const HOCH = forschung ? 78 : 66, ZEILE = HOCH + 24, LEISTE = HOCH + 14, OBEN = LEISTE + 24; // mit Stand eine Zeile mehr je Karte
     // Links jeder Spalte; vor der letzten ist Platz für die Leitungen vom Handwerk
     const spalten = [RAND, 0, 0, 0], platz = new Map();
-    for (let s = 1; s < 4; s++) spalten[s] = spalten[s - 1] + BREIT + RUECK * (KARTEN.some((k) => k[4] === s - 1 && k[6]) ? 1 : 0) + (s === 3 ? 46 : 10);
-    KARTEN.forEach(([id, , , gruppe, spalte, zeile, rueck]) => platz.set(id, { x: spalten[spalte] + rueck * RUECK, y: zeile < 0 ? 3 : OBEN + zeile * ZEILE, spalte, rueck, farbe: GRUPPEN[gruppe][1] }));
-    const breite = spalten[3] + BREIT + RUECK + RAND, hoehe = OBEN + Math.max(...KARTEN.map((k) => k[5])) * ZEILE + HOCH + 6;
+    for (let s = 1; s < 4; s++) spalten[s] = spalten[s - 1] + BREIT + RUECK * (KARTEN.some((k) => k[3] === s - 1 && k[5]) ? 1 : 0) + (s === 3 ? 46 : 10);
+    KARTEN.forEach(([id, , gruppe, spalte, zeile, rueck]) => platz.set(id, { x: spalten[spalte] + rueck * RUECK, y: zeile < 0 ? 3 : OBEN + zeile * ZEILE, spalte, rueck, farbe: GRUPPEN[gruppe][1] }));
+    const breite = spalten[3] + BREIT + RUECK + RAND, hoehe = OBEN + Math.max(...KARTEN.map((k) => k[4])) * ZEILE + HOCH + 6;
     const wurzel = platz.get("allg"), abzweige = LINIEN.filter((l) => l[0] === "allg").map((l) => platz.get(l[1])).map((p) => (p.rueck ? p.x - 7 : p.x + 20));
     const links = Math.min(...abzweige), rechts = Math.max(...abzweige), mitte = (links + rechts) / 2;
     wurzel.x = mitte - BREIT / 2;
@@ -99,7 +99,8 @@ const HilfeBaum = (() => {
     });
     Object.entries(BEDINGUNG).forEach(([id, text]) => { const p = platz.get(id); plakette(p.x + 32, p.y - 8, text, p.farbe, "Voraussetzung: " + Forschung.zweig(id).braucht); });
 
-    const karten = KARTEN.map(([id, name, bild]) => {
+    const karten = KARTEN.map(([id, name]) => {
+      const bild = Forschung.BILDER[id === "jobs" ? "jf" : id];
       const p = platz.get(id), zweige = ZWEIGE[id] || [id], s = Forschung.summe(zweige), zeilen = name.split("|"), braucht = Forschung.zweig(zweige[0]).braucht;
       const lage = forschung && lageVon(forschung, zweige), stand = forschung && standVon(forschung, zweige);
       const g = svg("g", { class: "myr-knoten" + (lage ? " myr-" + lage : ""), transform: `translate(${p.x} ${p.y})`, "data-myr-zweig": id },

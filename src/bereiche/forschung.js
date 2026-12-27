@@ -16,9 +16,6 @@
   const sichere = (g) => Manager.setze(SCHLUESSEL, JSON.stringify(g));
 
   // ---- Welcher Zweig steht da? "Polygynie: Adoption neuer Königinnen", "Blätter sammeln: Ertrag erhöhen"
-  // Bilder aus /img/tasks/research_….jpg, falls der Name von der Community-Tabelle abweicht
-  const BILD = { allgemeinwissen: "allg", ameisen_einheimisch: "einh", ameisen_suedeurop: "sued", ameisen_exotisch: "exot", blaetter: "blaetter", forschungsbonus: "bonus", ameisenfinden: "find",
-    futter: "futt", futtertierzucht: "zucht", seeds: "samen", sugarwater: "zucker", werkzeug: "hand", polygyny: "poly", wachstum: "wachs" };
   const glatt = (s) => String(s || "").replace(/\(.*?\)/g, "").toLowerCase().replace(/[^a-zäöüß0-9]/g, "");
   const zweigVon = (a) => {
     const name = glatt(a.name), zweige = Forschung.alle();
@@ -26,7 +23,8 @@
     // "Jobverbesserung: Kloputz-Ausrüstung" könnte auch nur mit dem hinteren Teil dastehen
     const hinten = zweige.filter((z) => z.name.includes(": ") && name.includes(glatt(z.name.split(": ")[1])));
     const bild = /research_(\w+)\.\w+$/.exec((Dom.eins("img", a.el) || { getAttribute: () => "" }).getAttribute("src") || "");
-    const nachBild = (bild && BILD[bild[1]]) || null, nachName = vorn ? vorn.id : hinten.length === 1 ? hinten[0].id : null;
+    // Das Bild hilft, falls der Name von der Community-Tabelle abweicht
+    const nachBild = (bild && Object.keys(Forschung.BILDER).find((id) => Forschung.BILDER[id] === bild[1])) || null, nachName = vorn ? vorn.id : hinten.length === 1 ? hinten[0].id : null;
     if (nachName && nachBild && nachName !== nachBild) return null;
     const z = Forschung.zweig(nachName || nachBild);
     return z && a.stufe >= 1 && a.stufe <= z.stufen.length ? z.id : null;
