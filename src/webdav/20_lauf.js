@@ -214,12 +214,34 @@ const Abgleich = (() => {
     return gescheitert;
   };
 
+  // ---------- Wartet dieses Gerät auf Messungen eines anderen? ----------
+  // Zeichnet ein anderes Gerät auf, liegen seine Werte erst einige Minuten nach dem Tick im Ordner. Darum wird gemerkt, welche der letzten
+  // Ticks erst durch einen Abgleich hierher kamen. Fehlt der laufende Tick, obwohl zwei der drei davor so ankamen, lohnt das Nachfassen.
+  // Fällt das andere Gerät aus, gilt das nur noch für zwei Ticks, danach ist Ruhe.
+  const QUELLEN = { kolonie: "rec_kolonien", konto: "rec_konto" }, RUECK = 3;
+  // Reihe → Ticks mit Messung, vom laufenden bis RUECK davor
+  const juengste = (s) => {
+    const { nr, minuten } = Zeit.tick();
+    return Object.fromEntries(Object.keys(QUELLEN).map((r) => [r, [...new Set(Reihen.lies(r, { ab: nr - RUECK * minuten }, s).map((x) => x.tick))]]));
+  };
+  const merkeFremde = (alt, davor, danach) => {
+    const { nr, minuten } = Zeit.tick(), ab = nr - RUECK * minuten;
+    return Object.fromEntries(Object.keys(QUELLEN).map((r) => [r, [...((alt || {})[r] || []).filter((t) => t >= ab), ...danach[r].filter((t) => !davor[r].includes(t))]]));
+  };
+  const wartet = (s) => {
+    const { nr } = Zeit.tick(), { fremd = {} } = json(STAND(s));
+    const moeglich = Object.keys(QUELLEN).filter((r) => !Option.an(QUELLEN[r]) && (fremd[r] || []).filter((t) => t < nr && t >= nr - RUECK * Zeit.tick().minuten).length >= 2);
+    if (!moeglich.length) return false;
+    const da = juengste(s);
+    return moeglich.some((r) => !da[r].includes(nr));
+  };
+
   // ---------- Drumherum: Sperre, Ergebnis, Meldungen ----------
   const TEXTE = {
     neuer: "Im Abgleich-Ordner liegen Daten eines neueren Myrmidon. Bitte das Skript aktualisieren",
     kaputt: "Eine beschädigte Datei im Abgleich-Ordner ließ sich nicht ersetzen", ungesichert: "Der Server für den Abgleich ist nicht geeignet"
   };
-  let laufend = null; // {sperre, s, nr}
+  let laufend = null; // {sperre, s}
   window.addEventListener("pagehide", () => {
     if (!laufend) return;
     laufend.sperre.gibFrei();
@@ -233,13 +255,16 @@ const Abgleich = (() => {
     try { z = brauchbar(); sp = await nimm(); } catch (err) { return { art: "fehler", text: err.message }; }
     if (!sp) return { art: "besetzt", text: "Es läuft schon ein Abgleich, vielleicht in einem anderen Tab." };
     const { nr } = Zeit.tick(), vorher = json(TICK(s)), anlauf = vorher.nr === nr ? (vorher.anlauf || 0) + 1 : 1;
-    const tick = (stand) => merke(TICK(s), { nr, anlauf, stand });
+    // Ein Nachfassen zählt extra und lässt den Tick auf „fertig“ stehen: Bricht es ab, wartet auch der nächste Versuch seine Zeit ab
+    const folge = !manuell && vorher.nr === nr && vorher.stand === "fertig", nach = (vorher.nr === nr && vorher.nach || 0) + (folge ? 1 : 0);
+    const tick = (stand) => merke(TICK(s), { nr, anlauf, stand: folge ? "fertig" : stand, nach, zeit: Zeit.jetzt() });
     laufend = { sperre: sp, s };
     tick("laeuft");
     const anzeige = Meldung.aufgabe("abgleich", "Abgleich", 1), dav = Dav.oeffne(z, sp.halte), alt = json(STAND(s));
     anzeige.start();
-    let ergebnis = { art: "besetzt", text: "Ein anderer Tab hat den Abgleich übernommen." };
+    let ergebnis = { art: "besetzt", text: "Ein anderer Tab hat den Abgleich übernommen." }, davor = null;
     try {
+      davor = juengste(s);
       const gescheitert = await lauf(s, z, dav, manuell, fortschritt), arten = [...new Set([...gescheitert.values()].map((e) => e.art))];
       for (const [, err] of gescheitert) if (TEXTE[err.art]) Meldung.fehler(TEXTE[err.art], err);
       Manager.loesche(PAUSE);
@@ -265,8 +290,8 @@ const Abgleich = (() => {
       anzeige.schritt(ergebnis.art !== "fehler");
       anzeige.ende();
     }
-    const zeit = Zeit.jetzt();
-    merke(STAND(s), { zeit, art: ergebnis.art, text: ergebnis.text, gut: ergebnis.art === "ok" ? zeit : alt.gut || 0 });
+    const zeit = Zeit.jetzt(), fremd = davor ? merkeFremde(alt.fremd, davor, juengste(s)) : alt.fremd;
+    merke(STAND(s), { fremd, zeit, art: ergebnis.art, text: ergebnis.text, gut: ergebnis.art === "ok" ? zeit : alt.gut || 0 });
     return { ...ergebnis, ...dav.zahlen };
   };
 
@@ -290,17 +315,40 @@ const Abgleich = (() => {
     } finally { if (sp) sp.gibFrei(); }
   };
 
-  // ---------- Von selbst: höchstens ein vollständiger Lauf je Tick ----------
+  // ---------- Von selbst: ein vollständiger Lauf je Tick, dazu das Nachfassen ----------
+  const ABSTAND = 5 * 60000, nochmal = () => (Zeit.tick().minuten < 60 ? 2 : 6); // so oft wird je Tick höchstens nachgefasst
+  // Der Lauf dieses Ticks ist fertig, aber es fehlt noch etwas, das ein anderes Gerät bringen dürfte
+  const offen = (s) => {
+    const t = json(TICK(s));
+    return t.nr === Zeit.tick().nr && t.stand === "fertig" && (t.nach || 0) < nochmal() && !json(PAUSE).angehalten && zugang().geprueft && wartet(s);
+  };
   const faellig = (s) => {
     if (!zugang().geprueft || besetzt()) return false;
     const p = json(PAUSE), t = json(TICK(s));
     // Eine Wartezeit über der längsten Stufe stammt von einer verstellten Uhr
     if (p.angehalten || (p.bis > Zeit.jetzt() && p.bis - Zeit.jetzt() <= 61 * 60000)) return false;
-    return t.nr !== Zeit.tick().nr || (t.stand !== "fertig" && t.anlauf < ANLAEUFE);
+    if (t.nr !== Zeit.tick().nr) return true;
+    return t.stand === "fertig" ? Math.abs(Zeit.jetzt() - t.zeit) >= ABSTAND && offen(s) : t.anlauf < ANLAEUFE;
+  };
+  // Bleibt die Seite offen und sichtbar, fasst ein Wecker nach, aber nur in dem Tick, in dem sie geladen wurde
+  let wecker = null, geladenIn = null;
+  const stelleWecker = () => {
+    clearTimeout(wecker);
+    const s = Seite.server, dran = () => !document.hidden && Zeit.tick().nr === geladenIn && offen(s);
+    if (!dran()) return;
+    const wann = Math.max(json(TICK(s)).zeit + ABSTAND, json(PAUSE).bis || 0) - Zeit.jetzt();
+    wecker = setTimeout(() => { if (dran()) vonSelbst().catch((err) => Meldung.fehler("Abgleich mit dem eigenen Ordner", err)); }, Math.max(60000, Math.min(wann, 60 * 60000)) + 1000);
   };
   const vonSelbst = async () => {
-    const s = Seite.server;
-    if (!Seite.angemeldet || !Zeit.sicher() || !faellig(s)) return;
+    if (!Seite.angemeldet || !Zeit.sicher()) return;
+    if (geladenIn === null) {
+      geladenIn = Zeit.tick().nr;
+      document.addEventListener("visibilitychange", stelleWecker);
+    }
+    try { await einmal(Seite.server); } finally { stelleWecker(); }
+  };
+  const einmal = async (s) => {
+    if (!faellig(s)) return;
     const { nr } = Zeit.tick(), imTick = () => Zeit.tick().nr === nr;
     while (!Zeit.tick().fertig) {
       await schlaf(Math.max(500, Zeit.tick().fertigAb - Zeit.jetzt()));

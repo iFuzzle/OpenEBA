@@ -63,9 +63,10 @@
   };
 
   Register.funktion({
-    schluessel: "abgleich", titel: "WebDAV / Nextcloud", kurz: "höchstens einmal je Tick",
+    schluessel: "abgleich", titel: "WebDAV / Nextcloud", kurz: "einmal je Tick, bei Bedarf öfter",
     mehr: "Myrmidon legt seine Aufzeichnungen in einen eigenen WebDAV-Ordner und mischt sie mit denen deiner anderen Geräte. Dabei geht auf keinem Gerät etwas verloren, auch wenn zwei gleichzeitig schreiben. "
       + "Abgeglichen wird immer der Server, auf dem du gerade spielst. Von selbst läuft der Abgleich erst, wenn auf diesem Gerät einmal „Verbindung testen“ oder „Jetzt abgleichen“ geklappt hat. "
+      + "Zeichnet ein anderes Gerät für dich auf und fehlen seine Werte aus dem laufenden Tick noch, schaut Myrmidon alle fünf Minuten nach, höchstens sechsmal je Tick (Speedserver zweimal). "
       + "Optionen, Eingabefelder, Notizen und Zugangsdaten werden nie übertragen.",
     reiter: "daten", gruppe: "Zwischen Geräten abgleichen",
     feld, zustand: () => Abgleich.zustand(), seiten: "*", rang: 95, alt: "eba_enable_webdav_sync",
