@@ -6,7 +6,10 @@
 - Der Abschnitt „Branches“ unten (Übernahme nach `beta`, Versionssprung, CHANGELOG bei jedem Push) gilt hier nicht. Gearbeitet und gepusht wird nur in `Refactor`.
 - Fehlerbehebungen wandern von `beta` nach `Refactor`, nie umgekehrt.
 - Gespeicherte Spielseiten, die Replika und echte Daten bleiben außerhalb des Repos.
-- Plan und Entscheidungen: `refactor/PLAN.md`.
+- Plan und Entscheidungen: `refactor/PLAN.md`, Aufbau und Absprachen für den Code: `refactor/ARCHITEKTUR.md`.
+- Das neue Skript heißt **Myrmidon**. Quelltext nur in `src/`, `Myrmidon.user.js` wird gebaut und nie von Hand geändert. `OpenEBA.js` bleibt in diesem Branch unverändert.
+- Keine fremden Quellen und keine Bibliotheken im Skript (kein jQuery, kein `@require`).
+- Mehrere Helfer dürfen gleichzeitig arbeiten, wenn jeder eigene Dateien hat. Für den Umbau sind es Opus-5.6-Agenten (Chris, 27.12.2026).
 
 ## Branches
 

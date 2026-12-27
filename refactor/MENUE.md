@@ -58,7 +58,7 @@ Alle drei nutzen denselben Rahmen: Titel, Reiter, Inhalt. Die bisherigen Links f
 ## 4 Regeln, die gleich bleiben
 
 - Alles ist ab Werk aus. Der Knopf **„Grundausstattung einschalten“** ist eine bewusste Aktion und listet vorher auf, was er einschaltet. Er enthält keine Funktion, die Abrufe je Kolonie auslöst.
-- Optionsschlüssel dürfen neu benannt werden. Alte Einstellungen kommen über die Übernahme aus 35.16 (PLAN, Abschnitt 4).
+- Optionsschlüssel dürfen neu benannt werden. Alte Einstellungen kommen über den Umwandler mit (PLAN, Abschnitt 4).
 - Spielhilfe-Regeln gelten weiter: keine Spieltexte in Karten, Tooltips im openEBA-Stil.
 
 ## 5 Zusammenlegen
@@ -68,7 +68,7 @@ Chris hat am 25.12.2026 allen vier Punkten zugestimmt. Den Block auf jeder Seite
 | Vorschlag | Folge |
 |---|---|
 | Ein openEBA-Block auf jeder Seite, auch wenn sonst alles aus ist | „Spielhilfe überall zugänglich“ wird überflüssig |
-| Getrennte Listen für Kleinanzeigen und Nachrichten | bei der Übernahme bekommen beide Listen die alten Einträge |
+| Getrennte Listen für Kleinanzeigen und Nachrichten | der Umwandler trägt die alten Einträge in beide Listen ein |
 | „Historien ausdünnen“ streichen | löscht Messpunkte, sperrt WebDAV; ein sparsameres Format löst das besser |
 | Bildersuche streichen | rund 12 kB weniger, Suche ist abgeschlossen |
 
@@ -91,3 +91,13 @@ Die Farben der Spielhilfe werden zu benannten Variablen und gelten für alle dre
 **Ankaufspreise im Menü am Handy:** Die auf 15 % verkleinerte Tabelle ist dort nicht lesbar und verdeckt den Nachbarknopf. Am Handy bleibt der Knopf „Ameisenshop“ unverändert, die Preise stehen zugeklappt im openEBA-Block.
 
 **Handy:** ab 959 px Breite abwärts, wie im Spiel. Beim Öffnen springt die Seite zum openEBA-Rahmen, weil darüber sonst Kopf und Spielmenü den ganzen Bildschirm füllen. Reiter brechen um, Marken rutschen unter den Text, Tooltips öffnen per Antippen.
+
+## 7 Modernes Aussehen der Spielseiten
+
+„GUI anpassen“ macht heute drei Dinge: etwas mehr Abstand im Seitenmenü, kein Zeilenumbruch in den Kleinanzeigen, Meldungen in den Kopf schieben. Daraus wird **„Modernes Aussehen“**, weiterhin eine Option und ab Werk aus.
+
+- **Nur Stil, kein Umbau.** Reines CSS auf den vorhandenen Elementen. Ist die Option aus oder fehlt ein Element, sieht die Seite aus wie im Spiel.
+- **Direkte Verbesserungen:** ruhige Tabellen mit klaren Zeilen und Hervorhebung unter der Maus, einheitliche Knöpfe, Felder und Auswahllisten, Karten für Kolonien, Forschung und Jobs, lesbare Abstände, Meldungen als eigener Hinweis statt mitten im Layout.
+- **Das Spiel bleibt erkennbar:** Grün, Logo und das jahreszeitliche Kopfbild bleiben.
+- **Handy:** Das Spiel hat ab 959 px ein eigenes Layout. Das neue Aussehen ergänzt es und ersetzt es nicht.
+- Farben und Bausteine sind dieselben wie in Abschnitt 6.

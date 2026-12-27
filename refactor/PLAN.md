@@ -1,10 +1,10 @@
-# Refactoring: Plan
+# Myrmidon: Plan für den Umbau von openEBA
 
-Stand 27.12.2026 (abends), Branch `Refactor` (von `beta` 35.16). **Es ist noch nichts am Skript geändert.** Die Entscheidungen stehen in Abschnitt 7.
+Stand 27.12.2026 (abends), Branch `Refactor` (von `beta` 35.16). Freigegeben von Chris am 27.12.2026. Der Stand der fertigen Planung ist mit dem Git-Tag `planung-fertig` markiert. Die Entscheidungen stehen in Abschnitt 7.
 
 > **Nichts aus diesem Branch geht nach `beta`, bis Chris den fertigen Umbau freigibt.** Mindestens ein dauerhaft laufender Browser installiert `beta` von selbst.
 
-**Kurz:** Der Umbau wird ein eigenes, neu geschriebenes Skript mit neuem Namen und Version 2.0.0. Es braucht nichts außer dem Spiel und einem Skript-Manager, damit es auch in zehn Jahren noch läuft. Einstellungen und Verläufe lassen sich aus dem alten openEBA übernehmen. Das alte Skript bleibt unverändert liegen.
+**Kurz:** Der Umbau wird ein eigenes, neu geschriebenes Skript: **Myrmidon**, Version 2.0.0. Es braucht nichts außer dem Spiel und einem Skript-Manager, damit es auch in zehn Jahren noch läuft. Einstellungen und Verläufe lassen sich aus dem alten openEBA mitnehmen; das beschreibt die README, das Skript selbst bleibt frei davon. Das alte Skript bleibt unverändert liegen.
 
 - [INVENTUR.md](INVENTUR.md): Optionen, Daten, Code und Messwerte
 - [MENUE.md](MENUE.md) und [menue-entwurf.html](menue-entwurf.html): neues Menü und gemeinsamer Stil
@@ -18,7 +18,7 @@ Der ältere [V35_PLAN.md](../V35_PLAN.md) bleibt als Checkliste für die Bereich
 3. **Kürzer.** Ausgeliefertes Skript von 594 auf etwa 420–450 kB (Schätzung). Rund 120 kB davon sind Kommentare, die nur im Quelltext bleiben.
 4. **Schnell bleiben.** Der Start kostet heute wenige Millisekunden. Das darf nicht schlechter werden; der Speicher wird gemessen und bei Bedarf verkleinert.
 5. **Haltbar.** Keine fremden Quellen, keine Bibliotheken (Abschnitt 2).
-6. **Neuanfang ohne Altlasten, aber mit den alten Daten.** Verstanden wird genau ein altes Format: die Exportdatei von 35.16.
+6. **Neuanfang ohne Altlasten.** Das Skript kennt nur sein eigenes Format. Alte Daten wandelt ein getrenntes kleines Werkzeug um.
 
 Nicht Ziel: neue Funktionen (Ausnahme: Forschungsstufen, Abschnitt 8).
 
@@ -28,15 +28,15 @@ Nicht Ziel: neue Funktionen (Ausnahme: Forschungsstufen, Abschnitt 8).
 
 | | Neu | Alt |
 |---|---|---|
-| Name in Tampermonkey | neuer Name (offen, Abschnitt 7) | `openEBA` |
+| Name in Tampermonkey | `Myrmidon` | `openEBA` |
 | Version | 2.0.0 bei der Freigabe, bis dahin 1.9.x | bleibt bei 35.16 |
-| Datei | eigene Datei, `<name>.user.js` | `OpenEBA.js`, unverändert |
-| Speicher | eigener, gefüllt durch die Übernahme | bleibt unberührt |
+| Datei | `Myrmidon.user.js` | `OpenEBA.js`, unverändert |
+| Speicher | eigener, anfangs leer | bleibt unberührt |
 
 - **Der neue Name ist der entscheidende Teil.** Tampermonkey erkennt ein Skript an `@name` und `@namespace`. Mit neuem Namen ist es ein eigenes Skript mit eigenem Speicher und wird bewusst installiert. Bliebe der Name gleich, wäre 2.0.0 ein Rückschritt über den alten Daten.
 - **Niemand wird automatisch umgestellt.** Alte Installationen holen Updates von der Adresse der `OpenEBA.js`; die Datei bleibt, wie sie ist.
 - **Beide gleichzeitig darf nicht unbemerkt bleiben.** Das neue Skript benutzt eigene Element-Namen und zeigt einen Hinweis, solange es das alte auf der Seite erkennt.
-- **Der Name steht nur an einer Stelle.** Speicherschlüssel, Dateinamen im Datenordner und Element-Namen hängen nicht davon ab. Er lässt sich also bis zur Freigabe ändern.
+- **Der Name steht nur an einer Stelle.** Speicherschlüssel, Dateinamen im Datenordner und Element-Namen hängen nicht davon ab.
 
 ### Haltbarkeit: zehn Jahre
 
@@ -55,7 +55,7 @@ Regeln für das neue Skript:
 2. **Anfragen gehen nur an das Spiel** und, wenn eingeschaltet, an den eigenen Datenordner. GitHub wird nur für Updates gebraucht; ein installiertes Skript läuft ohne weiter.
 3. **Der Skript-Manager steckt hinter einer einzigen Datei.** Gebraucht werden nur fünf Funktionen (Wert lesen, schreiben, löschen, auflisten, Anfrage senden). Ändert sich dort etwas, ist es eine Stelle.
 4. **Nur bewährte Browser-Funktionen.** Der Ton ist kaputt, weil er auf einem abgeschafften Ereignis (`DOMNodeInserted`) beruhte.
-5. **Lieber nichts als etwas Falsches.** Gelesen wird nach Beschriftung statt nach Position. Fehlt die erwartete Stelle, hört nur diese Funktion auf und meldet es im Reiter „Start“; es werden keine falschen Werte gespeichert.
+5. **Lieber nichts als etwas Falsches.** Gelesen wird nach Beschriftung statt nach Position. Fehlt die erwartete Stelle, wird dieser eine Wert übersprungen und unten rechts erscheint eine Meldung. **Die Funktion bleibt eingeschaltet** und versucht es beim nächsten Seitenaufruf wieder. So fallen auch Fälle auf, an die niemand gedacht hat, zum Beispiel neue Konten ohne Kolonien.
 6. **Spielwerte liegen getrennt** (`spieldaten/`) als einfache Tabellen. Ändert das Spiel etwas, ist es eine Zeile.
 7. **Bauen braucht nur Node, keine Pakete.** Die GitHub Action ist Komfort, `node bauen.js` reicht. Das gebaute Skript bleibt lesbar und ließe sich zur Not direkt ändern.
 8. **Daten bleiben einfacher Text,** ohne das Skript lesbar. Kurzzeichen erklärt die Datei selbst am Anfang.
@@ -94,7 +94,7 @@ Bei jedem Push, der `src/` oder `bauen.js` ändert, baut eine GitHub Action die 
 src/
   kopf.js               Userskript-Kopf
   kern/                 manager (GM-Funktionen), dom, speicher, zeit, server, seite, abruf, beobachter, format, register
-  daten/                reihen, format, zusammenfuehren, export, uebernahme, loeschliste
+  daten/                reihen, format, zusammenfuehren, export, loeschliste
   webdav/               anfrage, index, lauf
   oberflaeche/          stil, bausteine, diagramm, rahmen, einstellungen, verlauf
   bereiche/             ameisenzimmer, lager, zucht, markt, draussen, arbeit, nachrichten, profil, allgemein
@@ -103,6 +103,7 @@ src/
   start.js              letzte Datei: Seite bestimmen, Funktionen starten
   helfer/               nur für das Helferskript: Zeitplan, Rundgang, spielweite Statistik
 bauen.js
+werkzeuge/umwandler.html   macht aus einem Export von 35.16 eine Myrmidon-Datei
 ```
 
 ### Register statt Optionsliste
@@ -174,7 +175,7 @@ Das Helferskript ist nur für die Dauer-Instanz gedacht und erfasst dort jede St
 - **Ein ausgefallener Durchlauf muss auffallen.** Der Helfer meldet je Stunde, welche Reihen vollständig sind.
 - **Eigene Version.** Sie steigt nur bewusst; sonst zieht sich die Dauer-Instanz jeden Zwischenstand.
 
-**Umstieg:** Der Helfer schreibt von Anfang an das neue Format in einen eigenen WebDAV-Ordner. Das alte openEBA zeichnet daneben weiter auf. Nach einem Tag werden die alten Reihen mit der Übernahme (Abschnitt 4) eingelesen und mit denen des Helfers verglichen. Stimmen sie überein, übernimmt er, und die Aufzeichnung im alten Skript wird auf dieser Instanz ausgeschaltet. An dem Vergleichstag wird doppelt abgerufen, danach nicht mehr. Zugangsdaten und Adressen stehen nur im Speicher des Skripts, nie im Quelltext.
+**Umstieg:** Der Helfer schreibt von Anfang an das neue Format in einen eigenen WebDAV-Ordner. Das alte openEBA zeichnet daneben weiter auf. Nach einem Tag werden die alten Reihen mit dem Umwandler (Abschnitt 4) eingelesen und mit denen des Helfers verglichen. Stimmen sie überein, übernimmt er, und die Aufzeichnung im alten Skript wird auf dieser Instanz ausgeschaltet. An dem Vergleichstag wird doppelt abgerufen, danach nicht mehr. Zugangsdaten und Adressen stehen nur im Speicher des Skripts, nie im Quelltext.
 
 ## 4 Schritte
 
@@ -184,7 +185,7 @@ Jeder Schritt ist einzeln testbar und endet mit grünem Testsatz. Heute: 579 Pr�
 |---|---|---|
 | **0 Absichern** | Seitenvorlagen (Abschnitt 5) und Tests im privaten Repo. Automatischer Vergleich zweier Skripte: jede Option einzeln und alle zusammen auf jeder Vorlage, Normal- und Speedserver; verglichen werden Seite und Abrufe. Ein Prototyp läuft schon. Er muss in einem echten Browser laufen oder doppelte IDs umgehen: jsdom findet auf der Übersicht nur das erste von mehreren Elementen mit derselben ID, Chromium alle. Ladezeit mit vollem und leerem Speicher im Browser und am Handy messen. | 35.16 gegen sich selbst zeigt keinen Unterschied, eine absichtlich eingebaute Änderung wird gefunden; Messwerte stehen in der Inventur |
 | **1 Grundgerüst** | Quellordner, Bauskript, GitHub Action, eigene Datei, Hilfsfunktionen statt jQuery, Register und abgesicherter Start; eine einfache Funktion als Durchstich | die eine Funktion läuft im echten Browser und verhält sich wie in 35.16; der Test auf fremde Adressen schlägt bei einer eingebauten Adresse an |
-| **2 Kern und Speicherformat** | Seitenerkennung, ein Weg zum Lesen von Optionen. Speicherformat zuerst als Dokument, dann Speicher, Zusammenführen, Export und die Übernahme aus 35.16 | Übernahme mit echten Daten ohne Verlust, zurückgerechnet und verglichen; Größe und Ladezeit gemessen |
+| **2 Kern und Speicherformat** | Seitenerkennung, ein Weg zum Lesen von Optionen. Speicherformat zuerst als Dokument, dann Speicher, Zusammenführen, Export und der Umwandler für Dateien aus 35.16 | Umwandlung mit echten Daten ohne Verlust, zurückgerechnet und verglichen; Größe und Ladezeit gemessen |
 | **3 Dienste und Aufzeichnung** | Kolonien lesen, Beobachter, Tick-Dienst, Zahlen, Tooltip; alle Reihen im neuen Format, WebDAV | gleiche Messwerte wie 35.16 auf denselben Seiten, nicht mehr Abrufe |
 | **4 Helferskript** | zweites Bauziel, stündlicher Durchlauf, Statistik-Skript übernehmen, alle Spieler, eigenes Profil einmal am Tag, Abgleich mit Nachfassen (Abschnitt 3) | einen Tag lang gleiche Reihen wie das alte openEBA |
 | **5 Menü und Stil** | gemeinsamer Rahmen, neue Einstellungen, openEBA-Block, dann Verlauf und Spielhilfe | PC und Handy geprüft, von Chris angesehen |
@@ -202,17 +203,19 @@ Festgelegt wird es in Schritt 2. Vorgaben aus der Inventur und dem Datenkonzept:
 - Zeitangabe ist der Beginn des Ticks in UTC, die erste Ablesung gewinnt.
 - Zu prüfen: nur die letzten Monate lokal halten und Älteres erst im Verlauf aus dem Ordner laden.
 
-### Daten übernehmen
+### Daten mitnehmen
 
-Das neue Skript kann den Speicher des alten nicht direkt lesen, weil der Skript-Manager beide trennt. Der Weg führt über die Exportdatei:
+Der Weg steht in der README, nicht im Skript (Chris, 27.12.2026: sonst nur Ballast).
 
 1. Altes openEBA auf 35.16 bringen, falls nötig. Name und Adresse sind seit 31.0 gleich, die neue Fassung ersetzt also die alte und behält deren Speicher.
 2. Dort *Exportieren* drücken.
-3. Im neuen Skript *Aus openEBA übernehmen* wählen und die Datei öffnen. Vorher zeigt es an, was drin ist.
+3. Die Datei mit dem Umwandler im Repo öffnen (`werkzeuge/umwandler.html`): eine einzelne Seite, die lokal im Browser läuft und nichts verschickt. Heraus kommt eine Myrmidon-Datei.
+4. Diese Datei in Myrmidon importieren.
 
-- **Übernommen werden Einstellungen, Listen, Notizen und alle Verläufe,** für Normal- und Speedserver getrennt. Jede Option nennt im Register ihren alten Schlüssel; mehr Zuordnung gibt es nicht. Beide Filterlisten bekommen die alten Einträge.
-- **Auch 31.0 ist abgedeckt.** Es hat selbst keinen Export, aber 35.16 bringt die alten Daten auf den eigenen Stand. Geprüft auf gespeicherten Spielseiten: 31.0 zeichnet auf, 35.16 startet mit demselben Speicher und exportiert. Alle 12 Kolonien, Futterzeilen und 31 von 31 eingeschalteten Optionen kamen an. Nicht geprüft: Suchergebnisse und der Speedserver.
-- **WebDAV:** Zugangsdaten stehen aus gutem Grund nicht im Export und werden neu eingegeben. Das neue Skript benutzt einen eigenen Unterordner und füllt ihn beim ersten Abgleich. Der alte Ordner bleibt als Archiv.
+- **Im Skript steckt nur der eigene Export und Import,** den es zur Sicherung ohnehin braucht.
+- **Mitgenommen werden Einstellungen, Listen, Notizen und alle Verläufe,** für Normal- und Speedserver getrennt. Beide Filterlisten bekommen die alten Einträge.
+- **Auch 31.0 ist abgedeckt.** Es hat selbst keinen Export, aber 35.16 bringt die alten Daten auf den eigenen Stand. Geprüft auf gespeicherten Spielseiten: Alle 12 Kolonien, Futterzeilen und 31 von 31 eingeschalteten Optionen kamen im Export an. Nicht geprüft: Suchergebnisse und der Speedserver.
+- **WebDAV:** Zugangsdaten stehen aus gutem Grund nicht im Export und werden neu eingegeben. Myrmidon benutzt einen eigenen Unterordner. Der alte Ordner bleibt als Archiv.
 - **35.16 muss dafür abrufbar bleiben.** `OpenEBA.js` bleibt deshalb auf `main` liegen.
 
 ### Ausprobieren ohne Risiko
@@ -222,11 +225,11 @@ Durch den eigenen Namen ist das neue Skript von selbst getrennt: eigener Speiche
 ### Umstellung am Ende
 
 1. Letzten Stand von `beta` markieren (Git-Tag) und den Datenordner sichern.
-2. Chris' Daten übernehmen (Export aus 35.16). Der Helfer zeichnet auf der Dauer-Instanz schon seit Schritt 4 auf; die Umstellung kostet keine Messwerte.
+2. Chris' Daten umwandeln (Export aus 35.16). Der Helfer zeichnet auf der Dauer-Instanz schon seit Schritt 4 auf; die Umstellung kostet keine Messwerte.
 3. `Refactor` nach `beta`, einige Tage im echten Spiel, dann gibt Chris nach `main` frei. Alte und neue Datei liegen dort nebeneinander.
 4. PC und Handy: neues Skript installieren, altes ausschalten, nicht löschen.
 5. **Rückweg:** neues Skript aus, altes wieder an. Dessen Daten sind unverändert; es fehlt nur die Zeit seit dem Wechsel.
-6. Danach entscheidet Chris, ob das alte Skript in einer letzten Version auf das neue und die Übernahme hinweist.
+6. Danach entscheidet Chris, ob das alte Skript in einer letzten Version auf Myrmidon hinweist.
 
 ### `beta` während des Umbaus
 
@@ -289,19 +292,16 @@ Am 27.12.2026, nachmittags:
 | 13 | Liest der Helfer das eigene Profil einmal am Tag? | ja, aber nur der Helfer, nicht openEBA |
 | 14 | Sieben Reiter? | vorläufig ja, Chris hat sie noch nicht geprüft |
 | 15 | Privates Repo für Tests und Vorlagen? | ja, eingerichtet |
-| 16 | Neues Speicherformat? | mit dem Umbau, nicht danach. Alte Daten sollen übernommen werden können (Abschnitt 4) |
-| 17 | Version und Name? | 2.0.0 mit neuem, zeitgemäßem Namen; bewusst neu installieren |
+| 16 | Neues Speicherformat? | mit dem Umbau, nicht danach. Alte Daten sollen mitgenommen werden können (Abschnitt 4) |
+| 17 | Version und Name? | **Myrmidon** 2.0.0, bewusst neu installieren |
 | 18 | Auf Grundlage der Originalfassung 31.0? | nicht nötig, es wird neu geschrieben |
 | 19 | Fremde Quellen und Bibliotheken? | keine, das Skript soll auch in zehn Jahren noch laufen (Abschnitt 2) |
+| 20 | Import alter Daten im Skript? | nein, Abschnitt in der README; das Skript bleibt schlank |
+| 21 | Funktion findet ihre Stelle nicht mehr? | nicht abschalten, nur eine Meldung unten rechts |
+| 22 | „GUI anpassen“? | darf ein moderneres Aussehen der Spielseiten werden (MENUE, Abschnitt 7) |
+| 23 | Umsetzung? | freigegeben. Beliebig viele Helfer (Opus 5.6, Nachdenken bis extra hoch), Marker auf die fertige Planung |
 
-**Offen:**
-
-| Frage | Empfehlung |
-|---|---|
-| Wie heißt das neue Skript? | „Nestwerk“; Alternativen „Myrmidon“ (Ameisenvolk der griechischen Sage) und „Kolonieblick“. Hält den Umbau nicht auf |
-| Mit Schritt 0 und 1 beginnen? | ja |
-
-**Nächster Schritt nach Freigabe:** Schritt 0, danach Schritt 1.
+Weiter gilt Nr. 8: Nichts geht nach `beta`, bevor Chris den fertigen Umbau freigibt. Dasselbe gilt für alles, was auf der Dauer-Instanz installiert wird.
 
 ## 8 Forschungsstufen
 
