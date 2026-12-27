@@ -179,9 +179,11 @@ const Reihen = (() => {
     const in_ = (b) => { const r = b && b.reihen.get(def.name), a = r && r.abschnitte.get(""); return !!a && a.has(k); };
     return in_(Ablage.aktuell(s).blatt) || (t < Ablage.grenze() && in_(monatsteil(s, Blatt.monatVon(t) + ":" + def.blatt, def, "")));
   };
-  const loesche = (reihe, { tick, id }, s = Seite.server) => {
+  // Eine Messung: {tick, id}. Ein Ereignis: {zeit, werte}, so wie lies() es geliefert hat
+  const loesche = (reihe, { tick, id, zeit, werte }, s = Seite.server) => {
     const def = defVon(reihe), nr = nummer(s, def, alsText(id)) || "";
-    Zustand.setze("geloescht", Mischen.loeschKennung(reihe, nr, tick * 60), "ja", s);
+    const schluessel = def.art === "ereignis" ? Katalog.kennung(def, Math.floor(zeit / 1000), zellen(def, werte)) : tick * 60;
+    Zustand.setze("geloescht", Mischen.loeschKennung(reihe, nr, schluessel), "ja", s);
     Ablage.pflege(s);
   };
 

@@ -164,7 +164,7 @@ Alle Aufrufe gelten für den aktuellen Server; ein anderer steht als letzter Par
 | `Reihen.letzte(reihe, id, n)` | die `n` jüngsten, **neueste zuerst**; `id` ist `null` bei Reihen ohne Nummer |
 | `Reihen.kolonien()` | `[{id, art, aktiv, von, bis}]`; `aktiv: false` nur bei nachweislich ehemaligen |
 | `Reihen.umfang()` | je Reihe `{reihe, messungen, zeichen, letzter}`; `letzter` ist `null`, wenn nichts da ist |
-| `Reihen.loesche(reihe, {tick, id})` | eine Zeile löschen, auf allen Geräten |
+| `Reihen.loesche(reihe, {tick, id})` | eine Zeile löschen, auf allen Geräten; bei Ereignissen `{zeit, werte}` wie gelesen |
 | `Reihen.kaputte()`, `.kaputtText(schluessel)` | beiseite gelegte unlesbare Blätter `[{schluessel, blatt, zeit, zeichen}]` |
 | `Reihen.lagereAus(monate, nachweis)`, `.ausgelagert()` | ältere Monate vom Gerät nehmen, wenn sie nachweislich im WebDAV-Ordner liegen |
 | `Zustand.lies(name)` | `{Eintrag: Wert}` ohne Zeitstempel, entfernte Einträge fehlen |
@@ -243,10 +243,10 @@ Dateien in Ladereihenfolge: `10_stil.js`, `20_ui.js`, `30_diagramm.js`, `40_bloc
 | `<h3 class="myr-h">`, Klasse `myr-leiste` | keine Aufrufe, nur Stil: Zwischenüberschrift, Reihe von Knöpfen und Feldern |
 | `Ui.nachfrage({inhalt, ja, art, beim, nein})` | Kasten mit Bestätigen und Abbrechen, entfernt sich selbst |
 
-**Diagramm:** `Diagramm.linien(ziel, {reihen, einheit, text, ab, bis, hoehe, von, bisWert, null0, klein, titel})` zeichnet ein SVG in `ziel` (wird geleert) und passt sich der Breite an. Rückgabe `true`, oder `false` bei weniger als zwei Punkten (dann bleibt `ziel` leer).
+**Diagramm:** `Diagramm.linien(ziel, {reihen, einheit, text, ab, bis, hoehe, von, bisWert, null0, klein, titel, luecke})` zeichnet ein SVG in `ziel` (wird geleert) und passt sich der Breite an. Rückgabe `true`, oder `false` bei weniger als zwei Punkten (dann bleibt `ziel` leer).
 
 - `reihen: [{name, punkte: [[ms, wert], …], farbe, text(wert, punkt), marke(punkt)}]`, aufsteigend; `farbe` sonst aus `Diagramm.FARBEN` in fester Reihenfolge; `marke` zeichnet Ringe.
-- `text(wert)` formatiert Achse und Werte (sonst `Format.ganz`), `ab`/`bis` Zeitraum in ms, `von`/`bisWert` feste Grenzen der Werteachse, `null0` hebt die Nulllinie hervor, `klein` ohne Achsen und Legende.
+- `text(wert)` formatiert Achse und Werte (sonst `Format.ganz`), `ab`/`bis` Zeitraum in ms, `von`/`bisWert` feste Grenzen der Werteachse, `null0` hebt die Nulllinie hervor, `klein` ohne Achsen und Legende, `luecke` (ms) unterbricht die Linie, wenn länger nichts gemessen wurde.
 - Ablesen mit Maus, Finger und Pfeiltasten; gezeigt werden alle Reihen zum Zeitpunkt, ein fehlender Wert als „–“. Ab zwei Reihen erscheint eine Legende.
 - **Nur eine Werteachse.** Verschiedene Größen gehören in zwei Diagramme untereinander.
 

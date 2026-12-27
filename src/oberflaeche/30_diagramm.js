@@ -108,7 +108,9 @@ const Diagramm = (() => {
         if (o.null0 && y0 < 0 && y1 > 0) teile.push(svg("line", { x1: l, x2: W - r, y1: Y(0), y2: Y(0), stroke: "#e6f5ea", "stroke-dasharray": "4 3" }));
       }
       for (const re of reihen) {
-        const d = re.punkte.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join("");
+        // Nach einer Lücke neu ansetzen; "h0" macht dort auch einen einzelnen Punkt sichtbar
+        const neu = (p, i) => !i || (o.luecke && p[0] - re.punkte[i - 1][0] > o.luecke);
+        const d = re.punkte.map((p, i) => (neu(p, i) ? "M" : "L") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1) + (neu(p, i) ? "h0" : "")).join("");
         teile.push(svg("path", { d, fill: "none", stroke: re.farbe, "stroke-width": klein ? 1.5 : 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
         for (const p of re.punkte) {
           if (re.punkte.length === 1 || (re.marke && re.marke(p))) teile.push(svg("circle", { cx: X(p[0]), cy: Y(p[1]), r: 3.5, fill: "#0b1c11", stroke: re.farbe, "stroke-width": 1.5 }));
