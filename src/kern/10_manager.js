@@ -18,16 +18,19 @@ const Manager = (() => {
   // Jede Antwort des Servers erfüllt das Versprechen, auch 404 oder 412; abgelehnt wird nur, wenn keine Antwort kam.
   // zeichen: Zeichensatz der Antwort. fremd: ohne Cookies und Zwischenspeicher, für den eigenen Datenordner. Sonst entscheidet
   // Nextcloud womöglich über eine Browsersitzung statt über die Zugangsdaten.
+  // umleitung: "manual" folgt keiner Weiterleitung, damit Zugangsdaten nie auf einem anderen Rechner landen.
   // GM_xmlhttpRequest statt fetch(): Nextcloud setzt für WebDAV keine CORS-Header.
-  const anfrage = ({ methode = "GET", url, kopf, koerper, zeit = 20000, zeichen = "utf-8", fremd = false }) => new Promise((ok, nein) => {
+  const anfrage = ({ methode = "GET", url, kopf, koerper, zeit = 20000, zeichen = "utf-8", fremd = false, umleitung }) => new Promise((ok, nein) => {
     const fehler = (art, text) => { clearTimeout(notbremse); nein(Object.assign(new Error(text), { art })); };
-    // Manche Skript-Manager melden sich nach einem Neustart ihres Hintergrunddienstes nie zurück
+    // Manche Skript-Manager melden sich nach einem Neustart ihres Hintergrunddienstes nie zurück, und in Chrome gilt timeout
+    // laut Tampermonkey nicht, sobald anonymous oder redirect gesetzt ist
     const notbremse = setTimeout(() => fehler("zeit", "keine Antwort vom Skript-Manager"), zeit + 5000);
     try {
       GM_xmlhttpRequest({
         method: methode, url, headers: kopf || {}, data: koerper, timeout: zeit,
         overrideMimeType: "text/plain; charset=" + zeichen,
         ...(fremd ? { anonymous: true, nocache: true } : {}),
+        ...(umleitung ? { redirect: umleitung } : {}),
         onload: (r) => { clearTimeout(notbremse); ok({ status: r.status, text: r.responseText || "", kopf: kopfLeser(r.responseHeaders) }); },
         onerror: () => fehler("netz", "Netzfehler"),
         ontimeout: () => fehler("zeit", "Zeitüberschreitung nach " + Math.round(zeit / 1000) + " s"),

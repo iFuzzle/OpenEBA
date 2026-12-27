@@ -217,7 +217,7 @@ const Ablage = (() => {
   };
 
   // ---------- Für den Abgleich ----------
-  const PFAD = /^([ns])\/(?:(heute|zustand|marken)|\d{4}\/(\d{4}-\d\d)-([\w.-]+))\.txt$/;
+  const PFAD = /^([ns])\/(?:(heute|zustand|marken)|\d{4}\/(\d{4}-\d\d)-((?!.*\.kaputt-)[\w.-]+))\.txt$/;
   const datei = (s, name) => {
     const p = name.indexOf(":");
     return s + "/" + (p < 0 ? name : name.slice(0, 4) + "/" + name.slice(0, p) + "-" + name.slice(p + 1)) + ".txt";
