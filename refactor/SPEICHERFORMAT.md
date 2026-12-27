@@ -70,7 +70,7 @@ Ende	3f9a01c7
 
 | Reihe | Blatt | Art | Felder |
 |---|---|---|---|
-| `kolonie` | `kolonie` | je Tick und Kolonie | arbeiterinnen, eier, larven, puppen, punkte, hungerZucker, hungerProtein, pilz, koeniginnen, nest, formi, art |
+| `kolonie` | `kolonie` | je Tick und Kolonie | arbeiterinnen, eier, larven, puppen, punkte, hungerZucker, hungerProtein, pilz, koeniginnen, nest, formi, art, koerner |
 | `detail` | `detail` | je Tick und Kolonie | futter (Posten: name, gramm, zustand, posten), schutz, belegungFormi, belegungNest, schutzArt |
 | `konto` | `konto` | je Tick | geld (Cent), punkte, tickdauer (ms), kolonien (Anzahl laut vollständiger Übersicht) |
 | `preise` | `preise` | je Tick | Cent je Art |

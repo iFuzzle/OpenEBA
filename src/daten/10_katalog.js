@@ -33,10 +33,10 @@ const Katalog = (() => {
 
   const liste = [
     reihe("kolonie", "tick",
-      "arbeiterinnen eier larven puppen punkte hungerZucker hungerProtein pilz koeniginnen nest/kuerzel formi/kuerzel art/kuerzel",
+      "arbeiterinnen eier larven puppen punkte hungerZucker hungerProtein pilz koeniginnen nest/kuerzel formi/kuerzel art/kuerzel koerner",
       // Innerhalb eines Ticks verschwindet Brut nur beim Einlagern, und Hunger sinkt nur durch Füttern:
-      // Mehr Brut, dann mehr Hunger wurde früher gelesen.
-      { je: "Kolonie", naeher: [(f) => [-(zahl(f[1]) + zahl(f[2]) + zahl(f[3])), -(zahl(f[5]) + zahl(f[6]))]] }),
+      // Mehr Brut, dann mehr Hunger wurde früher gelesen. Pilz und Körner steigen durch Füttern: weniger = früher.
+      { je: "Kolonie", naeher: [(f) => [-(zahl(f[1]) + zahl(f[2]) + zahl(f[3])), zahl(f[7]) + zahl(f[12]) - zahl(f[5]) - zahl(f[6])]] }),
     reihe("detail", "tick", "futter/posten schutz belegungFormi belegungNest schutzArt/kuerzel",
       // Jede Fütterung bekommt eine neue, höhere Postennummer.
       { je: "Kolonie", naeher: [(f) => [hoechsterPosten(f[0])]] }),

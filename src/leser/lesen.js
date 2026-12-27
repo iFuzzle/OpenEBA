@@ -143,7 +143,7 @@ const Lesen = (() => {
     ["larven", /^Larven$/], ["puppen", /^Puppen$/], ["punkte", /^Punkte$/]];
   const kolonie = (kasten) => {
     const k = { id: null, art: null, koeniginnen: null, arbeiterinnen: null, eier: null, larven: null, puppen: null,
-      punkte: null, nest: null, nestbecken: false, formi: null, hungerZucker: null, hungerProtein: null, pilz: null,
+      punkte: null, nest: null, nestbecken: false, formi: null, hungerZucker: null, hungerProtein: null, pilz: null, koerner: null,
       warnung: null, el: kasten, zellen: {}, gerundet: [], fehlt: [] };
     const map = paare(kasten);
     for (const [feld, muster] of ZAHLEN) {
@@ -161,13 +161,14 @@ const Lesen = (() => {
       } else { k.fehlt.push(feld); }
     }
     const zucker = eins("span[id^='sugarhunger']", kasten), protein = eins("span[id^='proteinhunger']", kasten);
-    const hZucker = suche(map, /^Hunger \(Zucker/), hProtein = suche(map, /^(Hunger \(Prot|Pilz)/);
-    if (hZucker) { k.zellen.hungerZucker = hZucker.zelle; }
-    setzeProzent(k, "hungerZucker", zucker, kasten);
-    // Derselbe Balken heißt bei Pilzzüchtern "Pilzstatus" und bedeutet das Gegenteil (100 % ist gut)
-    const feld = hProtein && /^Pilz/.test(hProtein.name) ? "pilz" : "hungerProtein";
-    if (hProtein) { k.zellen[feld] = hProtein.zelle; }
-    setzeProzent(k, feld, protein, kasten);
+    const hZucker = suche(map, /^(Hunger \(Zucker|Körner)/), hProtein = suche(map, /^(Hunger \(Prot|Pilz)/);
+    // Dieselben Balken heißen bei Körnersammlern "Körnervorrat" und bei Pilzzüchtern "Pilzstatus" und bedeuten dort das Gegenteil (100 % ist gut)
+    for (const [paar, balken, feld] of [
+      [hZucker, zucker, hZucker && /^Körner/.test(hZucker.name) ? "koerner" : "hungerZucker"],
+      [hProtein, protein, hProtein && /^Pilz/.test(hProtein.name) ? "pilz" : "hungerProtein"]]) {
+      if (paar) { k.zellen[feld] = paar.zelle; }
+      setzeProzent(k, feld, balken, kasten);
+    }
     for (const s of [zucker, protein]) {
       const m = s && /^(?:sugar|protein)hunger(\d+)$/.exec(s.id);
       if (m && !k.id) { k.id = m[1]; }

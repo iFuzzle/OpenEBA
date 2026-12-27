@@ -61,8 +61,8 @@ const Katalog = (() => {
   };
   const liste = [
     reihe("kolonie", "tick",
-      "arbeiterinnen eier larven puppen punkte hungerZucker hungerProtein pilz koeniginnen nest/kuerzel formi/kuerzel art/kuerzel",
-      { je: "Kolonie", naeher: [(f) => [-(zahl(f[1]) + zahl(f[2]) + zahl(f[3])), -(zahl(f[5]) + zahl(f[6]))]] }),
+      "arbeiterinnen eier larven puppen punkte hungerZucker hungerProtein pilz koeniginnen nest/kuerzel formi/kuerzel art/kuerzel koerner",
+      { je: "Kolonie", naeher: [(f) => [-(zahl(f[1]) + zahl(f[2]) + zahl(f[3])), zahl(f[7]) + zahl(f[12]) - zahl(f[5]) - zahl(f[6])]] }),
     reihe("detail", "tick", "futter/posten schutz belegungFormi belegungNest schutzArt/kuerzel",
       { je: "Kolonie", naeher: [(f) => [hoechsterPosten(f[0])]] }),
     reihe("konto", "tick", "geld punkte tickdauer kolonien",
@@ -727,7 +727,8 @@ const Umwandlung = (() => {
     "kleines Formi": "kleines Formicarium", "mittl. Formi": "mittleres Formicarium", "großes Formi": "großes Formicarium", "mittl. Anlage": "mittlere Anlage",
     "ries. Anlage": "riesige Anlage", "mittl. YTong": "mittleres YTong Nest", "großes YTong": "großes YTong Nest", "ries. YTong": "riesiges YTong Nest",
   };
-  const PILZZUECHTER = /^(Acromyrmex|Atta)\b/;
+  // Bei diesen Arten bedeutet derselbe Balken das Gegenteil: 35.16 speicherte Pilzstatus und Körnervorrat trotzdem als Hunger
+  const PILZZUECHTER = /^(Acromyrmex|Atta)\b/, KOERNERSAMMLER = /^Messor\b/;
   const LAGER = { stock_food: "lager.futter", stock_acc: "lager.zubehoer", stock_nest: "lager.nester", stock_furn: "lager.moebel", stock_ants: "lager.ameisen" };
   const NAME = { n: "Normalserver", s: "Speedserver" };
   const TITEL = {
@@ -839,9 +840,9 @@ const Umwandlung = (() => {
         arten[s].set(id, name);
         zeilen(k, 1, (z) => String(Math.round((basis + parseFloat(z)) * 60)), (z) => {
           if (!/^-?\d+(\.\d+)?$/.test(z[0]) || z.length < 11) { return false; }
-          const t = tick(s, Math.round((basis + Number(z[0])) * 60)), pilz = PILZZUECHTER.test(name || ""), nest = (z[7] || "").trim(), formi = (z[8] || "").trim();
-          lege(s, "kolonie", id, t * 60, [zahl(z[2]), zahl(z[3]), zahl(z[4]), zahl(z[5]), zahl(z[6]), zahl(z[9]), pilz ? null : zahl(z[10]), pilz ? zahl(z[10]) : null,
-            zahl(z[1]), BEHAUSUNG[nest] || nest || null, BEHAUSUNG[formi] || formi || null, name]);
+          const t = tick(s, Math.round((basis + Number(z[0])) * 60)), pilz = PILZZUECHTER.test(name || ""), koerner = KOERNERSAMMLER.test(name || ""), nest = (z[7] || "").trim(), formi = (z[8] || "").trim();
+          lege(s, "kolonie", id, t * 60, [zahl(z[2]), zahl(z[3]), zahl(z[4]), zahl(z[5]), zahl(z[6]), koerner ? null : zahl(z[9]), pilz ? null : zahl(z[10]), pilz ? zahl(z[10]) : null,
+            zahl(z[1]), BEHAUSUNG[nest] || nest || null, BEHAUSUNG[formi] || formi || null, name, koerner ? zahl(z[9]) : null]);
           return true;
         });
       } else if (art === "food") {

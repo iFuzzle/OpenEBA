@@ -96,7 +96,7 @@ Reine Funktionen `(doc) → Daten`, für die offene Seite und für Hintergrundab
 | Leser | Ergebnis |
 |---|---|
 | `LeseStatus` | `{geld, punkte, name, id, aktionBis, serverzeit, ungelesen, fehlt}` aus dem Kopf. `aktionBis` ist `null` ohne laufende Aktion, `serverzeit` der Zeitpunkt des Seitenaufrufs, `ungelesen` wahr/falsch. Die Ticklänge steht nicht im Kopf, siehe `LeseServer` |
-| `LeseUebersicht` | `[{id, art, koeniginnen, arbeiterinnen, eier, larven, puppen, punkte, nest, nestbecken, formi, hungerZucker, hungerProtein, pilz, warnung, el, zellen, gerundet, fehlt}]`. Namen von Nest und Formicarium wie im Spiel, ungekürzt. Bei Pilzzüchtern ist `hungerProtein` `null`, der Wert steht in `pilz` (35.16 speicherte ihn als Protein), und `nestbecken` ist wahr. `zellen` hat dieselben Schlüssel wie die Werte und zeigt auf die Zelle neben der Beschriftung |
+| `LeseUebersicht` | `[{id, art, koeniginnen, arbeiterinnen, eier, larven, puppen, punkte, nest, nestbecken, formi, hungerZucker, hungerProtein, pilz, koerner, warnung, el, zellen, gerundet, fehlt}]`. Namen von Nest und Formicarium wie im Spiel, ungekürzt. Bei Pilzzüchtern ist `hungerProtein` `null`, der Wert steht in `pilz` (35.16 speicherte ihn als Protein), und `nestbecken` ist wahr. Bei Körnersammlern (Messor) ist ebenso `hungerZucker` `null`, der Wert steht in `koerner`. `zellen` hat dieselben Schlüssel wie die Werte und zeigt auf die Zelle neben der Beschriftung |
 | `LeseKolonie` | wie oben für eine Kolonie, dazu `{belegungNest, belegungFormi, schutzArt, schutz, futter, bildArt, futterEl}`. `futter`: `[{name, gramm, zustand, posten, el, fehlt}]`, `[]` = nichts drin, `null` = nicht lesbar. `schutzArt` ist `"keiner"`, wenn der Kasten da ist, aber kein Schutz. `bildArt` ist die Art laut Bildname, nur als Ersatz und nur nach Abgleich mit der Artentabelle |
 | `LeseLager` | `{futter, zubehoer, nester, moebel, ameisen, tabellen, fehlt}`: Listen `{name, menge, el}` (gleiche Namen addiert) bzw. `{art, koeniginnen, arbeiterinnen, nest, el}` (eine je Zeile). Ein Abschnitt mit einer unlesbaren Zahl ist ganz `null`, damit kein halber Bestand gespeichert wird. `tabellen` hat je Abschnitt die Tabelle |
 | `LeseZucht` | `[{box, sorte, behaelter, groesse (800/400), menge, platz, status, lager, el, zellen, gerundet, fehlt}]` |
@@ -130,13 +130,13 @@ Einzelheiten stehen in [SPEICHERFORMAT.md](SPEICHERFORMAT.md). Grundzüge:
 | `zeit`, nur bei Ereignissen (`fuetterung`, `funde`, `zucht.wechsel`), dort auch `ab` und `bis` | **ms** seit 1970, gespeichert auf die Sekunde |
 | `geld`, `preise` | Cent |
 | `tickdauer` | ms |
-| Prozentwerte (`hunger…`, `pilz`, `belegung…`, `schutz`, `platz`, `status`) | 0 bis 100, wie abgelesen |
+| Prozentwerte (`hunger…`, `pilz`, `koerner`, `belegung…`, `schutz`, `platz`, `status`) | 0 bis 100, wie abgelesen |
 
 ### Reihen
 
 | Reihe | Art | `werte` |
 |---|---|---|
-| `kolonie` | je Tick und Kolonie | koeniginnen, arbeiterinnen, eier, larven, puppen, punkte, nest, formi, hungerZucker, hungerProtein, **pilz**, **art** |
+| `kolonie` | je Tick und Kolonie | koeniginnen, arbeiterinnen, eier, larven, puppen, punkte, nest, formi, hungerZucker, hungerProtein, **pilz**, **koerner**, **art** |
 | `detail` | je Tick und Kolonie | belegungNest, belegungFormi, schutzArt (`"keiner"` = ohne), schutz, futter: `[{name, gramm, zustand, posten}]`, `[]` = nichts drin |
 | `konto` | je Tick | geld, punkte, tickdauer, **kolonien**. Jeder Wert darf einzeln kommen |
 | `preise` | je Tick | `{Art: Cent}` |
@@ -149,7 +149,7 @@ Einzelheiten stehen in [SPEICHERFORMAT.md](SPEICHERFORMAT.md). Grundzüge:
 
 Namen und Bedeutung wie in Abschnitt 4. Ein unbekannter Wert ist `null` oder fehlt; was ein Leser unter `fehlt` nennt, gehört nicht als 0 in die Reihe.
 
-- **`kolonie.art`** immer mitschreiben, sonst heißt die Kolonie im Verlauf „unbekannt“. **`kolonie.pilz`** ersetzt bei Pilzzüchtern `hungerProtein` (dort `null`) und bedeutet das Gegenteil: 100 ist gut.
+- **`kolonie.art`** immer mitschreiben, sonst heißt die Kolonie im Verlauf „unbekannt“. **`kolonie.pilz`** ersetzt bei Pilzzüchtern `hungerProtein` (dort `null`) und bedeutet das Gegenteil: 100 ist gut. **`kolonie.koerner`** (Körnervorrat) ersetzt bei Körnersammlern ebenso `hungerZucker`. Beide nie als Hunger anzeigen oder verrechnen.
 - **`konto.kolonien`** ist die Zahl der aufgestellten Kolonien. Sie wird **nur** geschrieben, wenn die Übersicht vollständig gelesen ist, also jede Kolonie eine Nummer hat, und **nach** den Zeilen in `kolonie`: `Reihen.schreibe("konto", {tick, werte: {kolonien: 12}})`. Nur daran erkennt `Reihen.kolonien()` ehemalige Kolonien. War etwas unlesbar, bleibt der Wert weg, dann gilt keine Kolonie als ehemalig.
 
 ### Schnittstelle
