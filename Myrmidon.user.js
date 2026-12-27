@@ -322,7 +322,7 @@ font:13px/1.4 sans-serif;text-align:left;box-shadow:0 2px 10px rgba(0,0,0,.4)}
     if (!laeuft.length && !wartet.length) return "Myrmidon: fertig" + (kaputt ? " · " + kaputt + " Fehler" : "");
     return ["Myrmidon " + (alle.length - laeuft.length - wartet.length) + "/" + alle.length,
       laeuft.map((a) => a.titel + (a.anzahl > 1 ? " " + a.fertig + "/" + a.anzahl : " …")).join(", "),
-      wartet.length ? "noch: " + wartet.map((a) => a.titel).join(", ") : ""].filter(Boolean).join(" · ");
+      wartet.length ? "noch: " + wartet.map((a) => a.titel + (a.anzahl > 1 ? " " + (a.anzahl - a.fertig) : "")).join(", ") : ""].filter(Boolean).join(" · ");
   };
   let kasten = null, bestellt = false;
   const zeichneSpaeter = () => {
@@ -504,16 +504,14 @@ const Abruf = (() => {
         hakeAb(id);
         return "neu";
       }
-      while (!Zeit.tick().fertig) {
-        if (Zeit.tick().nr !== nr) return "spaeter";
-        await schlaf(Math.max(500, Zeit.tick().fertigAb - Zeit.jetzt()));
-      }
-      if (Zeit.tick().nr !== nr) return "spaeter";
       const vorab = hindernis(zettel(id, nr), tick.minuten);
       if (vorab) return vorab;
       const anzeige = melde(titel);
       let ergebnis = "fehler";
-      try { ergebnis = await reiheEin(() => versuche({ id, titel, pfad, wenn, tick, verarbeite, anzeige })); } finally { anzeige.fertig(ergebnis !== "fehler"); }
+      try {
+        while (!Zeit.tick().fertig && Zeit.tick().nr === nr) await schlaf(Math.max(500, Zeit.tick().fertigAb - Zeit.jetzt()));
+        ergebnis = await reiheEin(() => versuche({ id, titel, pfad, wenn, tick, verarbeite, anzeige }));
+      } finally { anzeige.fertig(ergebnis !== "fehler"); }
       return ergebnis;
     } catch (err) {
       Meldung.fehler("Hintergrundabruf „" + titel + "“", err);
@@ -4211,6 +4209,134 @@ const Einstellungen = (() => {
   };
   return { start };
 })();
+// bereiche/allgemein.js
+try {
+(() => {
+  const MERKER = "myr:geraet:auswahl:" + Seite.server;
+  const gemerkt = () => { try { const g = JSON.parse(Manager.lies(MERKER, "{}")); return g && typeof g === "object" ? g : {}; } catch { return {}; } };
+  const texte = new WeakMap();  // Eintrag -> Text des Spiels, ohne angehängte Anzahl
+  const textVon = (o) => (texte.has(o) ? texte.get(o) : o.text);
+  const listen = () => Dom.alle("select.dropdown").filter((s) => !s.multiple && !s.closest(".myr-block,.myr-seite"));
+  const platz = (s, i) => s.name + "_" + i;
+  const finde = (eintraege, text) => {
+    for (const kern of [(t) => t, (t) => t.replace(/\d[\d.,]*/g, "#"), (t) => t.replace(/\s*\(.*$/, "")]) {
+      const treffer = eintraege.find((o) => kern(textVon(o)) === kern(text));
+      if (treffer) return treffer;
+    }
+    return null;
+  };
+  const vergleiche = new Intl.Collator("de").compare;
+  const sortiere = (s, i) => {
+    const alle = [...s.options];
+    if (!alle.length || alle.every((o) => texte.has(o)) || Dom.eins("optgroup", s)) return;
+    const gruppen = new Map();
+    for (const o of alle) {
+      const t = textVon(o);
+      if (gruppen.has(t)) gruppen.get(t).push(o); else gruppen.set(t, [o]);
+    }
+    const gewaehlt = s.selectedOptions[0], text = gemerkt()[platz(s, i)];
+    const vorgabe = gewaehlt ? gruppen.get(textVon(gewaehlt))[0] : null;
+    const sortiert = [...gruppen].sort((a, b) => vergleiche(a[0], b[0])).map(([t, [erster, ...rest]]) => {
+      texte.set(erster, t);
+      if (rest.length) erster.textContent = t + " (" + (rest.length + 1) + "x)";
+      return erster;
+    });
+    s.replaceChildren(...sortiert);
+    const wahl = (typeof text === "string" && finde(sortiert, text)) || vorgabe;
+    if (wahl) wahl.selected = true;
+  };
+  Register.funktion({
+    schluessel: "listen_sortieren",
+    titel: "Auswahllisten sortieren und zusammenfassen", kurz: "",
+    mehr: "Die Auswahllisten des Spiels, zum Beispiel beim Füttern und Verkaufen, stehen nach dem Alphabet. Gleiche Einträge werden zu einer Zeile mit der Anzahl dahinter, zum Beispiel „(3x)“. Deine letzte Auswahl ist beim nächsten Mal wieder eingestellt.",
+    reiter: "oberflaeche", gruppe: "Aussehen", seiten: "*", alt: "eba_sort_filter_options",
+    rang: 60.5,
+    start() {
+      Dom.auf(document, "change", "select.dropdown", (ev, s) => {
+        const i = listen().indexOf(s), o = s.selectedOptions[0];
+        if (i >= 0 && o) Manager.setze(MERKER, JSON.stringify({ ...gemerkt(), [platz(s, i)]: textVon(o) }));
+      });
+      this.erneut();
+    },
+    erneut() { listen().forEach(sortiere); }
+  });
+  const SCHNEE = `
+#header{position:relative}
+.myr-schnee{position:absolute;left:22px;top:20px;width:590px;height:140px;overflow:hidden;pointer-events:none;z-index:99}
+.myr-schnee i{position:absolute;top:0;height:100%;line-height:1;font-style:normal;animation:myr-faellt var(--dauer) linear var(--ab) infinite,myr-weht var(--wehen) ease-in-out var(--ab) infinite alternate}
+@keyframes myr-faellt{from{transform:translateY(-22px)}to{transform:translateY(100%)}}
+@keyframes myr-weht{from{translate:calc(-1*var(--weit)) 0}to{translate:var(--weit) 0}}
+@media (max-width:959px){.myr-schnee{left:6px;right:6px;top:6px;width:auto;height:auto;aspect-ratio:619/174}}
+@media (min-width:600px) and (max-width:959px){.myr-schnee{aspect-ratio:5/1}}
+@media (prefers-reduced-motion:reduce){.myr-schnee i{animation:none;transform:translateY(var(--hoehe))}}
+@media print{.myr-schnee{display:none}}
+`;
+  Register.funktion({
+    schluessel: "schnee",
+    titel: "Schnee", kurz: "",
+    mehr: "Im Kopf der Seite schneit es. Wer im Betriebssystem „weniger Bewegung“ eingestellt hat, sieht ruhende Flocken.",
+    reiter: "oberflaeche", gruppe: "Aussehen", seiten: "*", alt: "eba_snow",
+    erneut() {
+      const kopf = Dom.eins("#header");
+      if (!kopf) { Meldung.fehler("Schnee", new Error("Kopf der Seite nicht gefunden")); return; }
+      if (Dom.eins(".myr-schnee", kopf)) return;
+      Dom.stil("myr-schnee", SCHNEE);
+      const FARBEN = ["#aaaacc", "#ddddff", "#ccccdd", "#f3f3f3", "#f0ffff"], SCHRIFT = ["Arial Black", "Arial Narrow", "Times", "Comic Sans MS"];
+      const zufall = (von, bis) => von + Math.random() * (bis - von), eins = (liste) => liste[Math.floor(Math.random() * liste.length)];
+      kopf.append(Dom.bau("div", { class: "myr-schnee", "aria-hidden": "true" }, Array.from({ length: 30 }, () => {
+        const groesse = Math.round(zufall(10, 22));
+        return Dom.bau("i", { style: `left:${zufall(0, 97).toFixed(1)}%;font-size:${groesse}px;font-family:${eins(SCHRIFT)};color:${eins(FARBEN)};--weit:${groesse}px;--hoehe:${zufall(0, 88).toFixed(0)}%;`
+          + `--dauer:${zufall(4, 8).toFixed(1)}s;--wehen:${(groesse * 0.16).toFixed(1)}s;--ab:-${zufall(0, 8).toFixed(1)}s` }, "*");
+      })));
+    }
+  });
+  const lies = (zeile) => {
+    const i = zeile.indexOf(";"), text = (i < 0 ? zeile : zeile.slice(0, i)).trim(), ziel = i < 0 ? "" : zeile.slice(i + 1).trim();
+    let url = null;
+    try { url = ziel ? new URL(ziel, location.origin + "/") : null; } catch { /* keine Adresse */ }
+    return { text: text || ziel, href: url && /^https?:$/.test(url.protocol) ? url.href : null };
+  };
+  Register.funktion({
+    schluessel: "links",
+    titel: "Eigene Links", kurz: "",
+    mehr: "Hängt eigene Links an den Myrmidon-Block. Jede Zeile besteht aus Text und Link, getrennt durch ein Semikolon, zum Beispiel „Mein Lager;/ameisenzimmer.php?cat=2“. Erlaubt sind Adressen mit http oder https und Seiten im Spiel.",
+    reiter: "oberflaeche", gruppe: "Myrmidon-Block im Menü", feld: "Text;Link, einer pro Zeile", seiten: "*", alt: "eba_enableBookmarks",
+    start() {
+      const zeilen = Option.zeilen("links").map(lies);
+      if (!zeilen.length) return;
+      Block.zusatz("links", "Eigene Links", Dom.bau("div", { class: "myr-block-links" }, zeilen.map(({ text, href }) => (href
+        ? Dom.bau("a", { href }, text)
+        : Dom.bau("div", { class: "myr-leise", title: "Erwartet wird Text;Link mit http, https oder einer Seite im Spiel" }, text + " (Link ungültig)")))), { offen: true, rang: 20 });
+    }
+  });
+  Register.funktion({
+    schluessel: "notiz",
+    titel: "Notizblock", kurz: "nur auf diesem Gerät",
+    mehr: "Ein Textfeld zum Aufklappen im Myrmidon-Block, auf jeder Seite dasselbe. Der Text wird beim Tippen gespeichert und bleibt auf diesem Gerät.",
+    reiter: "oberflaeche", gruppe: "Myrmidon-Block im Menü", seiten: "*", alt: "eba_enable_note",
+    start() {
+      Stil.laden();
+      Dom.stil("myr-notiz", ".myr-block textarea.myr-notiz{height:400px}@media (max-width:959px){.myr-block textarea.myr-notiz{height:150px}}");
+      const feld = Dom.bau("textarea", { class: "myr-eingabe myr-notiz", "aria-label": "Notizen", value: Option.feld("notiz") });
+      let uhr = null;
+      const sichere = () => { if (uhr === null) return; clearTimeout(uhr); uhr = null; Option.setzeFeld("notiz", feld.value); };
+      feld.addEventListener("input", () => { clearTimeout(uhr); uhr = setTimeout(sichere, 400); });
+      feld.addEventListener("blur", sichere);
+      window.addEventListener("pagehide", sichere);
+      feld.addEventListener("focus", () => { const stand = Option.feld("notiz"); if (uhr === null && feld.value !== stand) feld.value = stand; });
+      Block.zusatz("notiz", "Notizblock", feld, { rang: 80 });
+    }
+  });
+  Register.funktion({
+    schluessel: "abruf_hinweis",
+    titel: "Hinweis bei Hintergrund-Abrufen", kurz: "kleine Plakette unten rechts",
+    mehr: "Solange Myrmidon im Hintergrund Seiten abruft oder abgleicht, steht unten rechts, was gerade läuft und was noch kommt, zum Beispiel „Myrmidon 1/4 · Futter 3/12 · noch: Zucht, Ankaufspreise“. "
+      + "Danach steht dort kurz „fertig“, bei Fehlern mit deren Anzahl.",
+    reiter: "daten", gruppe: "Ansehen", seiten: "*", alt: "eba_enable_bg_indicator",
+    start() {}
+  });
+})();
+} catch (err) { Meldung.fehler("Laden von bereiche/allgemein.js", err); }
 // bereiche/ameisenzimmer.js
 try {
 (() => {
@@ -5102,6 +5228,205 @@ tr[data-myr-kurs="hoechst"]>td{color:#fff;background:#8b0000;font-weight:bold}
   });
 })();
 } catch (err) { Meldung.fehler("Laden von bereiche/markt.js", err); }
+// bereiche/spieler.js
+try {
+(() => {
+  const stil = () => {
+    Stil.laden();
+    Dom.stil("myr-spieler", `
+#main tr[data-myr-weg]{display:none!important}
+.myr-weitere{white-space:nowrap}
+#main .myr-weitere button{appearance:none;display:inline;width:auto;min-width:0;min-height:0;margin:0;padding:0;border:0;background:none;box-shadow:none;color:var(--m-link);font:inherit;text-decoration:underline;cursor:pointer;position:relative}
+#main .myr-weitere button::before{content:"";position:absolute;inset:-10px -8px}
+#main .myr-weitere button:focus-visible,#main .myr-markieren:focus-visible,.myr-blaettern a:focus-visible{outline:2px solid var(--m-merk);outline-offset:2px}
+#main .myr-markieren{margin:4px 0}
+.myr-blaettern{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:.4em 1.5em}
+.myr-blaettern h2{margin:.3em 0}
+.myr-blaettern a{font-size:1.15em;white-space:nowrap;padding:.4em 0}
+@media (max-width:959px){#main .myr-markieren{min-height:40px;max-width:9em;white-space:normal}.myr-blaettern a{padding:.7em .3em}}
+`);
+  };
+  let post = null;
+  const postfach = () => {
+    const t = post && post.tabelle;
+    if (t && t.isConnected && t.rows.length === post.anzahl && post.zeilen.every((z) => z.el.isConnected)) return post;
+    const n = LeseNachrichten(document);
+    if (!n) { if (Seite.art === "posteingang") Meldung.fehler("Nachrichten lesen", new Error("Überschrift nicht gefunden")); return null; }
+    const luecken = [...n.fehlt, ...new Set((n.zeilen || []).flatMap((z) => z.fehlt))];
+    if (luecken.length) Meldung.fehler("Nachrichten lesen", new Error("nicht lesbar: " + luecken.join(", ")));
+    if (!n.tabelle || !n.zeilen) return null;
+    stil();
+    Dom.alle(".myr-weitere", n.tabelle).forEach((e) => e.remove());
+    n.zeilen.forEach((z) => z.el.removeAttribute("data-myr-weg"));
+    post = { ...n, anzahl: n.tabelle.rows.length, fertig: new Set(), gruppen: [] };
+    return post;
+  };
+  const einmal = (name, fn) => () => {
+    const p = postfach();
+    if (!p || p.fertig.has(name)) return;
+    p.fertig.add(name);
+    fn(p);
+  };
+  const gleicheHaken = () => {
+    if (post) post.gruppen.forEach(({ erste, rest }) => rest.forEach((z) => { if (z.haken) z.haken.checked = erste.haken.checked; }));
+  };
+  Register.funktion({
+    schluessel: "nachrichten_gleiche",
+    titel: "Gleichartige Nachrichten zusammenfassen", kurz: "gleicher Absender und Betreff",
+    mehr: "Nachrichten desselben Spielers mit demselben Betreff werden zu einer Zeile; „Re:“ am Anfang zählt nicht mit. Dahinter steht, wie viele weitere es sind, zum Beispiel „(+3)“. Ein Klick darauf zeigt sie wieder einzeln. "
+      + "Achtung: Solange sie zusammengefasst sind, gilt der Haken zum Löschen für alle zusammen.",
+    reiter: "spieler", gruppe: "Nachrichten", seiten: ["posteingang", "andere"], rang: 51, alt: "eba_enable_sum_multiple_messages",
+    start() {
+      document.addEventListener("change", gleicheHaken);
+      document.addEventListener("submit", gleicheHaken, true);
+      this.erneut();
+    },
+    erneut: einmal("gleiche", (p) => {
+      const je = new Map();
+      for (const z of p.zeilen) {
+        if (z.id === null || z.absender === null || !z.zellen.betreff) continue;
+        const k = JSON.stringify([z.absender, z.absenderId, z.betreff.replace(/^Re: /, ""), !!z.haken]);
+        if (je.has(k)) je.get(k).push(z); else je.set(k, [z]);
+      }
+      for (const [erste, ...rest] of je.values()) {
+        if (!rest.length) continue;
+        const gruppe = { erste, rest };
+        const zeige = () => {
+          p.gruppen = p.gruppen.filter((g) => g !== gruppe);
+          marke.remove();
+          rest.forEach((z) => z.el.removeAttribute("data-myr-weg"));
+        };
+        const marke = Dom.bau("span", { class: "myr-weitere" }, " (", Dom.bau("button", { type: "button", title: "Einzeln zeigen", onclick: () => Beobachter.still(zeige) }, "+" + rest.length), ")");
+        erste.zellen.betreff.append(marke);
+        rest.forEach((z) => z.el.setAttribute("data-myr-weg", "gleiche"));
+        if (erste.haken) p.gruppen.push(gruppe);
+      }
+      gleicheHaken();
+    })
+  });
+  Register.funktion({
+    schluessel: "nachrichten_filter",
+    titel: "Absender ausblenden", kurz: "",
+    mehr: "Blendet jede Nachricht aus, deren Absender einen der Suchbegriffe enthält. Groß- und Kleinschreibung zählt. Der Begriff „Anna“ blendet Nachrichten von Anna aus, aber auch die von Annabell. "
+      + "Ausgeblendete Nachrichten bleiben im Spiel erhalten und werden nie mit gelöscht. Für Kleinanzeigen gibt es eine eigene Liste.",
+    reiter: "spieler", gruppe: "Nachrichten", feld: "Absender, einer pro Zeile (eigene Liste)", seiten: ["posteingang", "andere"], rang: 50, alt: "eba_enable_message_filter",
+    erneut: einmal("filter", (p) => {
+      const begriffe = Option.zeilen("nachrichten_filter").map((b) => b.replace(/\s+/g, " "));
+      const weg = p.zeilen.filter((z) => z.absender !== null && begriffe.some((b) => z.absender.includes(b)));
+      weg.forEach((z) => z.el.remove());
+      p.zeilen = p.zeilen.filter((z) => !weg.includes(z));
+      p.anzahl = p.tabelle.rows.length;
+    })
+  });
+  Register.funktion({
+    schluessel: "nachrichten_anzeigen",
+    titel: "Kleinanzeigen-Nachrichten markieren", kurz: "",
+    mehr: "Über dem Knopf „Löschen“ im Posteingang steht zusätzlich „Kleinanzeigen markieren“. Er setzt den Haken bei allen Nachrichten vom „Kleinanzeigen Markt“. Gelöscht wird erst, wenn du selbst auf „Löschen“ klickst.",
+    reiter: "spieler", gruppe: "Nachrichten", seiten: ["posteingang"], rang: 52, alt: "eba_enable_mark_shop_messages",
+    erneut() {
+      const p = postfach();
+      if (!p || !p.zeilen.length || Dom.eins(".myr-markieren", p.tabelle.parentNode)) return;
+      const loeschen = Dom.alle("input[type='submit']", p.tabelle.closest("form") || p.tabelle).pop();
+      if (!loeschen) { Meldung.fehler("Kleinanzeigen-Nachrichten markieren", new Error("Knopf Löschen nicht gefunden")); return; }
+      const markiere = () => {
+        post.zeilen.forEach((z) => { if (z.haken && z.absender === "Kleinanzeigen Markt" && z.absenderId === null) z.haken.checked = true; });
+        gleicheHaken();
+      };
+      loeschen.before(Dom.bau("input", { type: "button", class: "myr-markieren", value: "Kleinanzeigen markieren", onclick: markiere }), Dom.bau("br", { class: "myr-umbruch" }));
+    }
+  });
+  const nummer = () => (Seite.art === "profil" && Seite.id ? Number(Seite.id) : null);
+  const profil = (nr) => "/profil.php?id=" + nr;
+  Register.funktion({
+    schluessel: "profil_blaettern",
+    titel: "Zur vorherigen / nächsten ID blättern", kurz: "Links neben dem Namen",
+    mehr: "Auf Spielerprofilen stehen links und rechts neben dem Namen die Links „vorherige ID“ und „nächste ID“. Es wird nichts im Hintergrund geladen.",
+    reiter: "spieler", gruppe: "Profile und Statistik", seiten: ["profil"], alt: "eba_enable_profile_nav",
+    erneut() {
+      const nr = nummer(), name = Dom.eins("#text h2");
+      if (nr === null || Dom.eins(".myr-blaettern")) return;
+      if (!name) { if (LeseProfil(document)) Meldung.fehler("Blättern im Profil", new Error("Name nicht gefunden")); return; }
+      stil();
+      const tasten = Option.an("profil_tasten"), huelle = Dom.bau("div", { class: "myr-blaettern", "data-myr-huelle": true });
+      name.before(huelle);
+      huelle.append(nr > 1 ? Dom.bau("a", { class: "myr-vorige", href: profil(nr - 1) }, "← " + (tasten ? "(Q) " : "") + "vorherige ID") : "", name,
+        Dom.bau("a", { class: "myr-naechste", href: profil(nr + 1) }, "nächste ID " + (tasten ? "(E) " : "") + "→"));
+    }
+  });
+  Register.funktion({
+    schluessel: "profil_tasten",
+    titel: "auch mit Q / E", kurz: "",
+    mehr: "Auf Spielerprofilen führt Q zur vorherigen und E zur nächsten ID. In Eingabefeldern und zusammen mit Strg, Alt oder Meta wirken die Tasten nicht. Geht auch ohne die Links.",
+    reiter: "spieler", gruppe: "Profile und Statistik", unter: "profil_blaettern", seiten: ["profil"], alt: "eba_enable_profile_hotkeys",
+    start() {
+      const nr = nummer();
+      if (nr === null) return;
+      document.addEventListener("keydown", (ev) => {
+        const taste = String(ev.key).toLowerCase(), schritt = taste === "q" ? -1 : taste === "e" ? 1 : 0, ziel = ev.target;
+        if (!schritt || ev.repeat || ev.isComposing || ev.ctrlKey || ev.altKey || ev.metaKey || nr + schritt < 1) return;
+        if (ziel && ziel.closest && ziel.closest("input,textarea,select,[contenteditable]:not([contenteditable='false'])")) return;
+        location.href = profil(nr + schritt);
+      });
+    }
+  });
+  const MERKER = "myr:geraet:stundenpunkte:" + Seite.server;
+  const gemerkt = () => {
+    try { const g = JSON.parse(Manager.lies(MERKER, "[]")); return Array.isArray(g) ? g.filter((x) => Array.isArray(x) && x.every(Number.isFinite)) : []; } catch { return []; }
+  };
+  const mitVorzeichen = (n, text) => (n > 0 ? "+" : n < 0 ? "−" : "") + text(Math.abs(n));
+  const jeStunde = (punkte) => {
+    let g = gemerkt();
+    const stunde = Math.floor(Zeit.jetzt() / 3600000);
+    if (Zeit.sicher() && (!g.length || stunde > g[g.length - 1][0])) {
+      g = [...g, [stunde, punkte]].slice(-2);
+      Manager.setze(MERKER, JSON.stringify(g));
+    }
+    const bild = Dom.eins("#status img:not([src*='email_'])");
+    if (!bild) return; // nicht jeder hat ein Bild
+    Ui.tip(bild, g.length < 2 ? "Punkte je Stunde: noch unbekannt" : mitVorzeichen((g[1][1] - g[0][1]) / (g[1][0] - g[0][0]), (n) => Format.dez(n, 1)) + " Punkte je Stunde");
+  };
+  const tausender = () => {
+    for (const zelle of Dom.alle("#main table.liste td")) {
+      let n = zelle;
+      while (n.childNodes.length === 1 && n.firstChild.nodeType === 1 && !n.firstChild.matches("a,[class*='myr-']")) n = n.firstChild;
+      if (n.childNodes.length !== 1 || n.firstChild.nodeType !== 3 || !/^\d{4,}$/.test(n.textContent.trim())) continue;
+      const roh = n.firstChild, huelle = Dom.bau("span", { "data-myr-huelle": true, hidden: true });
+      roh.replaceWith(huelle);
+      huelle.append(roh);
+      huelle.after(Dom.bau("span", { class: "myr-tausend" }, Format.ganz(Number(roh.nodeValue))));
+    }
+  };
+  const abstaende = (eigene) => {
+    const liste = LeseRangliste(document);
+    if (!liste || liste.art !== "gesamt") return;
+    if (liste.fehlt.length) Meldung.fehler("Rangliste lesen", new Error("nicht lesbar: " + liste.fehlt.join(", ")));
+    for (const z of liste.zeilen) {
+      const zahl = Dom.eins(".myr-tausend", z.el.lastElementChild);
+      if (zahl && !zahl.hasAttribute("data-myr-tipp")) Ui.tip(zahl, "Abstand zu deinen Punkten: " + mitVorzeichen(z.punkte - eigene, Format.ganz));
+    }
+  };
+  Register.funktion({
+    schluessel: "statistik_lesbar",
+    titel: "Statistik lesbarer", kurz: "1.000er-Punkte, Abstand zu den eigenen Punkten",
+    mehr: "Große Zahlen in der Statistik bekommen Tausenderpunkte. In der Rangliste nach Gesamtpunkten zeigt der Tooltip an jeder Punktzahl den Abstand zu deinen eigenen Punkten. "
+      + "Der Tooltip an deinem Bild oben rechts zeigt auf jeder Seite, wie viele Punkte je Stunde du zuletzt bekommen hast.",
+    reiter: "spieler", gruppe: "Profile und Statistik", seiten: "*", alt: "eba_enable_stat_beautify",
+    start() {
+      const kopf = Seite.angemeldet ? LeseStatus(document) : null;
+      if (kopf && kopf.punkte !== null) jeStunde(kopf.punkte);
+      this.erneut();
+    },
+    erneut() {
+      if (!Seite.ist("statistik", "statistik-server")) return;
+      tausender();
+      const kopf = Seite.angemeldet ? LeseStatus(document) : null;
+      if (!kopf) return;
+      if (kopf.punkte === null) Meldung.fehler("Eigene Punkte im Kopf der Seite", new Error("Punkte nicht gefunden"));
+      else abstaende(kopf.punkte);
+    }
+  });
+})();
+} catch (err) { Meldung.fehler("Laden von bereiche/spieler.js", err); }
 // bereiche/zucht.js
 try {
 (() => {
