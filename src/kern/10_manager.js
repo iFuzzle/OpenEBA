@@ -5,6 +5,11 @@ const Manager = (() => {
   const loesche = (k) => GM_deleteValue(k);
   const alle = () => GM_listValues();
 
+  // Holt der Browser mit der Zurück-Taste eine eingefrorene Seite wieder hervor, hat sie von den Änderungen der anderen nichts mitbekommen
+  let alt = false;
+  window.addEventListener("pageshow", (ev) => { if (ev.persisted) alt = true; });
+  const veraltet = () => alt;
+
   // Kopfzeilen kommen als ein Text. Groß- und Kleinschreibung ist egal, das letzte Vorkommen gewinnt (Proxys hängen hinten an).
   const kopfLeser = (roh) => (name) => {
     let wert = "";
@@ -44,5 +49,5 @@ const Manager = (() => {
 
   const version = (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) || "unbekannt";
 
-  return { lies, setze, loesche, alle, anfrage, menue, version };
+  return { lies, setze, loesche, alle, veraltet, anfrage, menue, version };
 })();

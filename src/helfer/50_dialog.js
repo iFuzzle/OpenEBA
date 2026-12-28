@@ -75,7 +75,7 @@ const Dialog = (() => {
       arbeit("Verbindung testen", "Teste …", async () => (await Abgleich.teste()).text + (/^\s*http:/i.test(Abgleich.zugang().url) ? " Achtung: http:// überträgt das Passwort unverschlüsselt." : "")),
       arbeit("Jetzt durchlaufen", "Läuft …", () => (Durchlauf.an() ? Durchlauf.jetzt() : "Bitte zuerst einschalten.")),
       knopf("Zugangsdaten löschen", () => {
-        Abgleich.vergissZugang(); Dienst.setzeToken("");
+        Abgleich.vergissZugang(); Spielweit.vergissZugang(); Dienst.setzeToken("");
         eAdresse.value = eBenutzer.value = "";
         leerePasswort(); leereToken(); zeichne();
         antwort.textContent = "Zugangsdaten gelöscht.";

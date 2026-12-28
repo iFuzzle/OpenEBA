@@ -103,6 +103,7 @@ Ende	3f9a01c7
   2. Dann die Ablesung, die näher am Tickbeginn liegt, soweit man es den Werten ansieht: `kolonie` mehr Brut (verschwindet nur beim Einlagern), dann größerer Hunger (sinkt im Tick nur durch Füttern), `detail` kleinere höchste Postennummer (Füttern vergibt neue), `punkte` kleinerer Wert.
   3. Sonst der alphabetisch kleinere Text.
 - **Einträge:** der jüngere Zeitstempel gewinnt, bei Gleichstand der alphabetisch größere Wert.
+- **Ereignisse** mit derselben Kennung, aber verschiedener Zeit (eine Fütterung, zweimal notiert): die frühere Zeit gilt.
 
 Auf **einem** Gerät gewinnt immer die erste Ablesung: `Reihen.schreibe` füllt nur Lücken. Die Regeln oben greifen, wenn zwei Geräte denselben Tick verschieden abgelesen haben. Wer zuerst da war, steht bewusst nicht im Blatt: Eine Uhrzeit je Zeile würde jede Zusammenfassung gleicher Ticks verhindern.
 
@@ -130,7 +131,7 @@ Auf **einem** Gerät gewinnt immer die erste Ablesung: `Reihen.schreibe` füllt 
 
 Warum das ohne Sperre zwischen Tabs auskommt: Jeder, der ein Blatt schreibt, hat vorher alles gelesen, was noch auf dem Weg dorthin war. Überschreibt ein Tab das Ergebnis eines anderen, steht das Verlorene noch eine Stufe davor und kommt beim nächsten Aufruf wieder an. Bricht das Schreiben zwischen zwei Schritten ab, ist etwas doppelt vorhanden, nie zu wenig.
 
-**Voraussetzung:** Was ein Tab schreibt, sehen die anderen nach spätestens 30 Sekunden. Darauf ist die Minute ausgelegt, die ein Blatt mindestens im Eingang bleibt. Im Betrieb sind es Millisekunden. Ausnahme wäre ein vom Browser eingefrorener Tab, der nach dem Aufwachen schreibt, bevor er die Änderungen der anderen bekommen hat. Dann können Zeilen aus `heute` fehlen, bis der Abgleich sie zurückbringt.
+**Voraussetzung:** Was ein Tab schreibt, sehen die anderen nach spätestens 30 Sekunden. Darauf ist die Minute ausgelegt, die ein Blatt mindestens im Eingang bleibt. Im Betrieb sind es Millisekunden. Ausnahme wäre ein vom Browser eingefrorener Tab, der nach dem Aufwachen schreibt, bevor er die Änderungen der anderen bekommen hat. Holt die Zurück-Taste eine eingefrorene Seite hervor, arbeitet sie darum nichts mehr ein und gleicht nicht ab (`Manager.veraltet`); was sie aufzeichnet, landet im Eingang.
 
 ## 6 Löschen, Vergessen, Umziehen
 
@@ -145,7 +146,7 @@ Wer nur Zeilen entfernt, bekommt sie vom nächsten Gerät zurück. Darum gibt es
 
 Ändert sich einer davon, durch den Nutzer, einen Import oder den Abgleich, werden alle Blätter auf dem Gerät bereinigt. Fremde Blätter werden vor dem Mischen bereinigt. Zurücknehmen heißt: leerer Wert mit neuerem Zeitstempel.
 
-„Nur dieses Gerät leeren“ löscht die Schlüssel ohne Eintrag. Mit eingeschaltetem Abgleich kommen die Daten zurück, das ist so gewollt.
+„Nur Normalserver löschen“ entfernt die Messungen von diesem Gerät ohne Eintrag; `zustand` und `marken` bleiben. Mit eingeschaltetem Abgleich kommen die Daten zurück, das ist so gewollt.
 
 ## 7 Fassungen
 

@@ -180,7 +180,7 @@ Alle Aufrufe gelten für den aktuellen Server; ein anderer steht als letzter Par
 | `Reihen.letzte(reihe, id, n)` | die `n` jüngsten, **neueste zuerst**; `id` ist `null` bei Reihen ohne Nummer |
 | `Reihen.kolonien()` | `[{id, art, aktiv, von, bis}]`; `aktiv: false` nur bei nachweislich ehemaligen |
 | `Reihen.umfang()` | je Reihe `{reihe, messungen, zeichen, letzter}`; `letzter` ist `null`, wenn nichts da ist |
-| `Reihen.loesche(reihe, {tick, id})` | eine Zeile löschen, auf allen Geräten; bei Ereignissen `{zeit, werte}` wie gelesen |
+| `Reihen.loesche([{reihe, tick, id}])` | Zeilen löschen, auf allen Geräten; bei Ereignissen `{reihe, zeit, werte}` wie gelesen. Mehrere immer zusammen: Jeder Aufruf prüft alle Monate |
 | `Reihen.kaputte()`, `.kaputtText(schluessel)` | beiseite gelegte unlesbare Blätter `[{schluessel, blatt, zeit, zeichen}]` |
 | `Reihen.lagereAus(monate, nachweis)`, `.ausgelagert()` | ältere Monate vom Gerät nehmen, wenn sie nachweislich im WebDAV-Ordner liegen |
 | `Zustand.lies(name)` | `{Eintrag: Wert}` ohne Zeitstempel, entfernte Einträge fehlen |

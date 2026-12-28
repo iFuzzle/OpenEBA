@@ -143,6 +143,9 @@ const Ablage = (() => {
   // WebDAV-Ordner, wird gleich mit eingemischt. Die Reihenfolge der Schritte ist wesentlich, siehe oben.
   const pflege = (s, fremd) => {
     seitPflege.set(s, [Zeit.jetzt(), 0]);
+    // Mit der Zurück-Taste geholt: Der Speicherstand dieser Seite kann alt sein. Neues landet weiter im Eingang, einarbeiten soll es die
+    // nächste Seite.
+    if (Manager.veraltet()) { return; }
     const ein = eingang(s), heute = hole(s, "heute"), ab = grenze();
     for (const e of ein) {
       if (e.art === "kaputt") { beiseite(s, e.name, e.text); Manager.loesche(schluessel(s, e.name)); }
@@ -301,9 +304,14 @@ const Ablage = (() => {
     const p = n.lastIndexOf(":"), k = schluessel(s, n);
     return { schluessel: k, blatt: n.slice(KAPUTT.length, p), zeit: Number(n.slice(p + 1)), zeichen: Manager.lies(k, "").length };
   });
-  // Nur dieses Gerät leeren. Gerätewerte eines Servers beginnen mit myr:geraet:n: oder enden auf :n oder _n
+  // Alle Messungen eines Servers von diesem Gerät nehmen. Was der Nutzer selbst angelegt hat (Sammlung, Markierungen, gesuchte Arten,
+  // Verkaufspreise), bleibt. Gerätewerte eines Servers beginnen mit myr:geraet:n: oder enden auf :n oder _n
   const leere = (s) => {
+    // Sonst verschwände mit dem Eingang auch, was dort noch an Zuständen liegt. Ist der Speicher voll, muss das Löschen trotzdem gehen.
+    try { pflege(s); } catch (err) { console.warn("Myrmidon: vor dem Löschen", err); }
+    const bleibt = ZUSTAENDE.map((n) => schluessel(s, n));
     for (const k of Manager.alle()) {
+      if (bleibt.includes(k)) { continue; }
       if (k.startsWith(schluessel(s, "")) || k.startsWith(amGeraet(s, "")) || (k.startsWith("myr:geraet:") && /[_:]/.test(k.slice(-2, -1)) && k.endsWith(s))) { Manager.loesche(k); }
     }
     gelesen.clear();

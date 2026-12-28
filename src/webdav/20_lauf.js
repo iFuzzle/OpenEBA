@@ -252,6 +252,7 @@ const Abgleich = (() => {
   // Ergebnis: {art: "ok" | "teilweise" | "besetzt" | "fehler", text}, wird nie abgelehnt
   const starte = async ({ server: s = Seite.server, manuell = false, fortschritt = () => {} } = {}) => {
     let z, sp = null;
+    if (Manager.veraltet()) return { art: "besetzt", text: "Diese Seite kam mit der Zurück-Taste und kennt den neuesten Stand nicht. Bitte neu laden." };
     try { z = brauchbar(); sp = await nimm(); } catch (err) { return { art: "fehler", text: err.message }; }
     if (!sp) return { art: "besetzt", text: "Es läuft schon ein Abgleich, vielleicht in einem anderen Tab." };
     const { nr } = Zeit.tick(), vorher = json(TICK(s)), anlauf = vorher.nr === nr ? (vorher.anlauf || 0) + 1 : 1;

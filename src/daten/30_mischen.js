@@ -67,6 +67,9 @@ const Mischen = (() => {
     return { ...a, felder, gruppen: felder.map((f, i) => [i]), naeher: felder.map(() => null) };
   };
 
+  // Nur bei Ereignissen: Bei Einträgen ist t der Name, bei Messungen ohnehin gleich
+  const frueher = (def, x, y) => def.art === "ereignis" && x.t < y.t;
+
   // quelle in ziel einmischen (ziel wird verändert). Rückgabe: Zahl neuer oder geänderter Datensätze
   const hinein = (ziel, quelle) => {
     let n = 0;
@@ -82,7 +85,9 @@ const Mischen = (() => {
           const alt = az.get(k);
           if (!alt) { az.set(k, zeile); n++; continue; }
           const f = verbinde(def, alt.f, zeile.f);
-          if (f !== alt.f) { az.set(k, { t: alt.t, f }); n++; }
+          // Dieselbe Fütterung, zweimal mit etwas anderer Zeit notiert: Die frühere gilt, sonst schrieben zwei Geräte abwechselnd ihre
+          const t = frueher(def, zeile, alt) ? zeile.t : alt.t;
+          if (f !== alt.f || t !== alt.t) { az.set(k, { t, f }); n++; }
         }
       }
     }
@@ -98,7 +103,7 @@ const Mischen = (() => {
         const az = z && z.abschnitte.get(id);
         for (const [k, zeile] of a) {
           const alt = az && az.get(k);
-          if (!alt || verbinde(def, alt.f, zeile.f) !== alt.f) { return false; }
+          if (!alt || frueher(def, zeile, alt) || verbinde(def, alt.f, zeile.f) !== alt.f) { return false; }
         }
       }
     }

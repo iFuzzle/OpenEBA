@@ -94,5 +94,8 @@ const Spielweit = (() => {
     sichere();
   };
 
-  return { rangliste, profil, hatRangliste, hatProfil, gleicheAb, offen };
+  // Im Merkzettel stehen Adresse und Benutzer. Ohne ihn wird beim nächsten Mal nur noch einmal verglichen
+  const vergissZugang = () => ["n", "s"].forEach((s) => Manager.loesche(MERK(s)));
+
+  return { rangliste, profil, hatRangliste, hatProfil, gleicheAb, offen, vergissZugang };
 })();

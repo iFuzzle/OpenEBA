@@ -179,11 +179,14 @@ const Reihen = (() => {
     const in_ = (b) => { const r = b && b.reihen.get(def.name), a = r && r.abschnitte.get(""); return !!a && a.has(k); };
     return in_(Ablage.aktuell(s).blatt) || (t < Ablage.grenze() && in_(monatsteil(s, Blatt.monatVon(t) + ":" + def.blatt, def, "")));
   };
-  // Eine Messung: {tick, id}. Ein Ereignis: {zeit, werte}, so wie lies() es geliefert hat
-  const loesche = (reihe, { tick, id, zeit, werte }, s = Seite.server) => {
-    const def = defVon(reihe), nr = nummer(s, def, alsText(id)) || "";
-    const schluessel = def.art === "ereignis" ? Katalog.kennung(def, Math.floor(zeit / 1000), zellen(def, werte)) : tick * 60;
-    Zustand.setze("geloescht", Mischen.loeschKennung(reihe, nr, schluessel), "ja", s);
+  // Liste aus Messungen {reihe, tick, id} und Ereignissen {reihe, zeit, werte}, so wie lies() sie geliefert hat. Alles auf einmal, denn
+  // jede neue Löschregel lässt pflege() sämtliche Monate prüfen.
+  const loesche = (liste, s = Seite.server) => {
+    for (const { reihe, tick, id, zeit, werte } of liste) {
+      const def = defVon(reihe), nr = nummer(s, def, alsText(id)) || "";
+      const schluessel = def.art === "ereignis" ? Katalog.kennung(def, Math.floor(zeit / 1000), zellen(def, werte)) : tick * 60;
+      Zustand.setze("geloescht", Mischen.loeschKennung(reihe, nr, schluessel), "ja", s);
+    }
     Ablage.pflege(s);
   };
 

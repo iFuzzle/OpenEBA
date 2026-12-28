@@ -773,7 +773,7 @@ const Umwandlung = (() => {
 
   // ---------- Umwandlung ----------
   const wandle = (text) => {
-    const j = oeffne(text), werte = j.values, exportiert = Number(j.exported) || 0;
+    const j = oeffne(text), werte = j.values;
     const blaetter = new Map(), anzahl = { n: new Map(), s: new Map() }, hinweise = [], ausgelassen = [], verworfen = [];
     const zaehle = (s, was, n = 1) => anzahl[s].set(was, (anzahl[s].get(was) || 0) + n);
     const blatt = (s, monat, name) => {
@@ -782,8 +782,11 @@ const Umwandlung = (() => {
       return blaetter.get(k);
     };
     const lege = (s, reihe, id, t, f) => { const def = Katalog.reihe(reihe); Blatt.setze(blatt(s, Blatt.monatVon(t), def.blatt), def, id, t, f); zaehle(s, reihe); };
+    // openEBA merkt sich bei vielen Einträgen nicht, wann sie zuletzt geändert wurden. Dann gelten sie als sehr alt: Sie füllen Lücken, aber
+    // keine Änderung aus Myrmidon wird überschrieben, auch wenn später noch ein Export von einem anderen Gerät dazukommt.
+    const UNBEKANNT = Date.UTC(2000, 0, 1);
     const eintrag = (s, name, wer, wert, ms) => {
-      Blatt.setze(blatt(s, "", Katalog.blattVon("zustand", name)), Katalog.reihe("zustand"), name, wer, [wert, new Date(ms || exportiert).toISOString()]);
+      Blatt.setze(blatt(s, "", Katalog.blattVon("zustand", name)), Katalog.reihe("zustand"), name, wer, [wert, new Date(ms || UNBEKANNT).toISOString()]);
       if (wert) { zaehle(s, name); }
     };
     const einstellung = (reihe, name, wert) => Blatt.setze(blatt("b", "", "einstellungen"), Katalog.reihe(reihe), "", name, [wert]);
@@ -934,14 +937,14 @@ const Umwandlung = (() => {
         const marke = m[1] === "formimark", name = marke ? "markierung" : "gesucht", o = objekt(w, marke ? {} : []);
         const da = marke ? Object.entries(o).filter(([, x]) => NACH_NUMMER[x]).map(([wer, x]) => [wer, NACH_NUMMER[x]]) : o.map((wer) => [String(wer), "ja"]);
         const alt = new Map(listeAus(werte["eba_collection_" + (m[2] || "") + (marke ? "formimark" : "wanted")], marke ? MARKE : { off: "", on: "ja" }).map((z) => [z[0], [marke ? MARKE[z[1]] : z[1] === "on" ? "ja" : "", Number(z[2])]]));
-        da.forEach(([wer, wert]) => { const a = alt.get(wer); eintrag(s, name, wer, wert, a && a[0] === wert ? a[1] : exportiert); alt.delete(wer); });
-        alt.forEach(([wert, ms], wer) => eintrag(s, name, wer, "", wert ? exportiert : ms));
+        da.forEach(([wer, wert]) => { const a = alt.get(wer); eintrag(s, name, wer, wert, a && (a[0] === wert ? a[1] : a[1] + 1)); alt.delete(wer); });
+        alt.forEach(([wert, ms], wer) => eintrag(s, name, wer, "", wert ? ms + 1 : ms));
         continue;
       }
       if (m && m[1] === "shop_remember_price") {
         // Bei Ameisen gibt es keine Menge, openEBA schrieb dort "undefined|5.00"
         const [m0, p0] = String(w).split("|"), menge = zahl(m0), preis = zahl(p0);
-        if (preis === null || (menge === null && m0 !== "undefined")) { ausgelassen.push(["Gemerkter Verkaufspreis für " + m[3], "nicht lesbar"]); } else { eintrag(s, "verkaufspreis", m[3], "=" + JSON.stringify({ menge: menge === null ? null : Number(menge), preis: Math.round(preis * 100) }), exportiert); }
+        if (preis === null || (menge === null && m0 !== "undefined")) { ausgelassen.push(["Gemerkter Verkaufspreis für " + m[3], "nicht lesbar"]); } else { eintrag(s, "verkaufspreis", m[3], "=" + JSON.stringify({ menge: menge === null ? null : Number(menge), preis: Math.round(preis * 100) })); }
         continue;
       }
       if (ENTFALLEN[k]) { if (w) { ausgelassen.push(["Einstellung", ENTFALLEN[k]]); } continue; }

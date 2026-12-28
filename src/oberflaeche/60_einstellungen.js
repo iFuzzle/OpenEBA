@@ -249,7 +249,8 @@ const Einstellungen = (() => {
       setTimeout(() => URL.revokeObjectURL(a.href), 10000);
       melde("Die Datei liegt im Download-Ordner deines Browsers.", "gut");
     };
-    const kopieren = () => navigator.clipboard.writeText(text()).then(() => melde("Kopiert. Jetzt in eine Textdatei oder eine Notiz einfügen.", "gut"),
+    // Über http:// gibt es keine Zwischenablage
+    const kopieren = () => (navigator.clipboard ? navigator.clipboard.writeText(text()) : Promise.reject()).then(() => melde("Kopiert. Jetzt in eine Textdatei oder eine Notiz einfügen.", "gut"),
       () => melde("Der Browser erlaubt das Kopieren nicht. Bitte als Datei speichern.", "warn"));
 
     // Erst zeigen, was in der Datei steckt; eingelesen wird nur nach Bestätigung
@@ -308,7 +309,7 @@ const Einstellungen = (() => {
     const hier = SERVER[Seite.server];
     return [ueberschrift("Löschen"),
       Dom.bau("div", { class: "myr-leiste" },
-        Ui.knopf("Nur " + hier + " …", () => frage(Seite.server, "Gelöscht werden alle Aufzeichnungen vom " + hier + " auf diesem Gerät. Der andere Server, Einstellungen und Listen bleiben."), { art: "ernst" }),
+        Ui.knopf("Nur " + hier + " …", () => frage(Seite.server, "Gelöscht werden alle Aufzeichnungen vom " + hier + " auf diesem Gerät. Der andere Server, Einstellungen, Sammlung, Markierungen und andere Listen bleiben."), { art: "ernst" }),
         Ui.knopf("Alles …", () => frage(null, "Gelöscht werden die Aufzeichnungen beider Server und alle Einstellungen, Listen und Notizen auf diesem Gerät."), { art: "ernst" })),
       platz];
   };

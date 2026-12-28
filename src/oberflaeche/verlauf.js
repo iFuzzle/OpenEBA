@@ -156,8 +156,8 @@ const Verlauf = (() => {
   const reihenUm = (tick) => ["konto", "preise", ...LAGER.map((l) => "lager." + l[0]), "zucht", "kolonie", "detail"]
     .flatMap((reihe) => Reihen.lies(reihe, { ab: tick, bis: tick }).map(({ id }) => ({ reihe, id })));
   const loescheZeile = (m, z) => {
-    if (m.suche) Reihen.loesche("funde", { zeit: z.ms, werte: z.werte });
-    else (alleReihen ? reihenUm(z.tick) : [{ reihe: m.reihe, id: null }]).forEach(({ reihe, id }) => Reihen.loesche(reihe, { tick: z.tick, id }));
+    Reihen.loesche(m.suche ? [{ reihe: "funde", zeit: z.ms, werte: z.werte }]
+      : (alleReihen ? reihenUm(z.tick) : [{ reihe: m.reihe, id: null }]).map((x) => ({ ...x, tick: z.tick })));
   };
 
   const messungen = (ziel, neu) => {
@@ -270,7 +270,7 @@ const Verlauf = (() => {
     const frage = (z) => platz.replaceChildren(Ui.nachfrage({
       inhalt: Dom.bau("div", {}, absatz(Dom.bau("b", {}, "Diese Zeile löschen?")), absatz(nameVon(k) + ", " + Zeit.text(z.tick * MINUTE) + ": " + Format.ganz(z.werte.arbeiterinnen) + " Arbeiterinnen, " + Format.ganz(z.werte.punkte) + " Punkte"),
         absatz("Futter, Ausbruchschutz und Belegung dieses Zeitpunkts verschwinden mit. " + ENDGUELTIG)),
-      ja: "Löschen", art: "ernst", beim() { Reihen.loesche("kolonie", { tick: z.tick, id: k.id }); Reihen.loesche("detail", { tick: z.tick, id: k.id }); Rahmen.neu(); }
+      ja: "Löschen", art: "ernst", beim() { Reihen.loesche(["kolonie", "detail"].map((reihe) => ({ reihe, tick: z.tick, id: k.id }))); Rahmen.neu(); }
     }));
     ziel.append(platz, Dom.bau("div", { class: "myr-messungen" }, Ui.tabelle({
       spalten: ["Zeitpunkt", "", ...spalten.map((s) => ({ titel: s[0], zahl: s[2] }))],
