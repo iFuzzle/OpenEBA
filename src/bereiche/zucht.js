@@ -17,7 +17,10 @@
 .myr-zuchtrechner>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0 0 6px}
 .myr-zuchtrechner>div:first-child{flex-wrap:nowrap}
 .myr-zuchtrechner input[type=range]{flex:1 1 150px;width:150px;min-width:60px;margin:0;accent-color:var(--m-akzent)}
-.myr-zuchtrechner output{display:block;font-weight:bold}
+.myr-zuchtrechner .myr-fest{display:grid}
+.myr-zuchtrechner .myr-fest>*,.myr-zuchtrechner .myr-fest::after{grid-area:1/1}
+.myr-zuchtrechner .myr-fest::after{visibility:hidden;content:attr(data-laengster)}
+.myr-zuchtrechner>.myr-fest{font-weight:bold}
 .myr-zuchtrechner button,.myr-zuchtrechner select{margin:0;padding:4px 9px;border:1px solid var(--m-rand);border-radius:4px;background:var(--m-tief);color:var(--m-text);font:inherit;max-width:100%}
 .myr-zuchtrechner button{appearance:none;cursor:pointer}
 .myr-zuchtrechner button[aria-pressed=true]{background:var(--m-akzent);color:var(--m-auf-akzent);font-weight:bold}
@@ -25,6 +28,9 @@
 .myr-zuchtrechner :focus-visible{outline:2px solid var(--m-merk);outline-offset:2px}
 @media (max-width:959px){.myr-zuchtrechner{font-size:14px}.myr-zuchtrechner button,.myr-zuchtrechner select{min-height:42px}.myr-zuchtrechner select{font-size:16px}
  .myr-zuchtrechner input[type=range]{height:40px}.myr-zuchtrechner button.myr-frage{width:40px;height:40px;min-height:40px}}`;
+
+  // Der längste mögliche Text liegt unsichtbar darunter: Regler und Kasten springen nicht mit der Stundenzahl.
+  const fest = (teil, laengster) => Dom.bau("span", { class: "myr-fest", "data-laengster": laengster }, teil);
 
   Register.funktion({
     schluessel: "zucht_rechner",
@@ -53,7 +59,8 @@
       const tipp = "Richtwert aus einer festen Tabelle: wie viele Tiere du aufstellen solltest, wenn du erst nach dieser Zeit wieder nachsiehst. Die Box gilt als frisch versorgt (Status 100 %) und wird danach nicht mehr angefasst. "
         + "„Versorgen“ ist kostenlos und setzt den Status auf 100 %. Bei einem Bereich ist jede Zahl daraus fast gleich gut.";
       titel.after(Dom.bau("div", { class: "myr-zucht-ort", style: "text-align:center" }, Dom.bau("div", { class: "myr-zuchtrechner" },
-        Dom.bau("div", {}, dauer, regler, Ui.frage(tipp)), Dom.bau("div", {}, knoepfe), Dom.bau("div", {}, behaelter), ergebnis)));
+        Dom.bau("div", {}, fest(dauer, "Optimum für " + spanne(24)), regler, Ui.frage(tipp)), Dom.bau("div", {}, knoepfe), Dom.bau("div", {}, behaelter),
+        fest(ergebnis, "Start: 268–281 Tiere, erwarteter Zuwachs: +458"))));
       zeichne();
     }
   });
