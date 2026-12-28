@@ -8,7 +8,7 @@
 // @include        https://*.eatenbyants.de/*
 // @exclude        http://forum.eatenbyants.de/*
 // @exclude        https://forum.eatenbyants.de/*
-// @version        35.17
+// @version        35.18
 // @require        http://ajax.googleapis.com/ajax/libs/jquery/1/jquery.min.js
 // @grant          GM_getValue
 // @grant          GM_setValue
@@ -18,7 +18,7 @@
 // ==/UserScript==
 
 // Fallback für die angezeigte Skriptversion, falls GM_info fehlt (bei Versionserhöhung mit @version angleichen).
-const EBA_VERSION_FALLBACK = "35.17";
+const EBA_VERSION_FALLBACK = "35.18";
 function ebaScriptVersion() {
   try { if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) { return String(GM_info.script.version); } } catch (e) { /* ignorieren */ }
   return EBA_VERSION_FALLBACK;
@@ -1562,8 +1562,12 @@ function ebaZuchtRechner() {
   var slider = $("<input type='range' min='1' max='24' step='1'>").val(s.h);
   var btns = $("<span></span>");
   var kapSel = $("<select><option value='800'>groß (800 Tiere, 1 Regalplatz)</option><option value='400'>klein (400 Tiere, 0,5 Regalplätze)</option></select>").val("" + s.kap);
+  // Feste Breite: Der längste mögliche Text liegt unsichtbar darunter, sonst springen Regler und Kasten mit der Stundenzahl.
+  var fest = function(el, laengster) {
+    return $("<span style='display:inline-grid'></span>").append(el.css("grid-area", "1/1"), $("<span aria-hidden='true' style='grid-area:1/1;visibility:hidden'></span>").text(laengster));
+  };
   var render = function() {
-    lbl.text("Optimum für " + s.h + " Stunde" + (s.h === 1 ? "" : "n") + " ");
+    lbl.text("Optimum für " + s.h + " Stunde" + (s.h === 1 ? "" : "n"));
     btns.find("button").each(function() { $(this).css("font-weight", $(this).attr("data-art") === s.art ? "bold" : "normal"); });
     var r = ebaZuchtOptLookup(s.art, s.kap, s.h);
     if (!r) { out.text("keine Angabe"); return; }
@@ -1575,7 +1579,8 @@ function ebaZuchtRechner() {
   slider.on("input change", function() { s.h = parseInt(slider.val(), 10) || 1; ebaZuchtUiSet(s); render(); });
   kapSel.on("change", function() { s.kap = parseInt(kapSel.val(), 10); ebaZuchtUiSet(s); render(); });
   var tip = ebaTip("?", "Richtwert aus einer festen Tabelle: wie viele Tiere du aufstellen solltest, wenn du in X Stunden wieder nachsiehst. Der Rechner geht davon aus, dass die Box frisch aufgestellt bzw. versorgt ist (Status 100 %) und danach nicht mehr angefasst wird. „Versorgen“ ist kostenlos und setzt den Status auf 100 %. Für 1 Stunde ist das Optimum immer 75 % Auslastung (600 bzw. 300 Tiere). Bei einem Bereich ist jede Zahl daraus nahezu gleich gut.");
-  box.append(lbl, slider, " ", tip, "<br>", btns, "<br>", kapSel, out);
+  box.append(fest(lbl, "Optimum für 24 Stunden"), " ", slider, " ", tip, "<br>", btns, "<br>", kapSel, "<br>",
+    fest(out, "Start: 268–281 Tiere, erwarteter Zuwachs nach 24 h: +458"));
   $("h3:contains('Futtertierzucht')").first().after($("<div style='text-align:center'></div>").append(box));
   render();
 }
