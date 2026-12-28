@@ -50,7 +50,7 @@
     const zweige = Forschung.alle(), zaehler = zaehlerLage(g), m = {};
     const bedingungen = new Map(zweige.map((z) => [z.id, z.stufen.map((s, i) => Forschung.bedingungen(z.id, i + 1))]));
     for (const { id, stufen } of zweige) {
-      const alle = Array.from({ length: stufen.length + 1 }, (x, i) => i);
+      const alle = [...new Array(stufen.length + 1).keys()];
       m[id] = id in g.stand ? [g.stand[id]] : fertig.has(id) ? [stufen.length] : alle.filter((n) => n >= (g.mindestens[id] || 0));
     }
     const sicher = (b) => (b.zweig ? Math.min(...m[b.zweig]) >= b.stufe : zaehler(b).ja);

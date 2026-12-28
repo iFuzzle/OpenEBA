@@ -18,7 +18,7 @@ const HilfeWohnungen = (() => {
       el("div", "myr-wohnungen", liste.map((w) => {
         const erste = !w.preis && !w.punkte;
         return Ui.karte(null, Hilfe.bild("/img/items/Wohnung_" + w.bild + ".jpg", w.name, "myr-hilfe-bild myr-wohnbild"), el("b", "", w.nr + ". " + w.name),
-          el("div", "myr-plaetze", Array.from({ length: w.plaetze }, () => el("i", ""))),
+          el("div", "myr-plaetze", [...new Array(w.plaetze).keys()].map(() => el("i", ""))),
           Hilfe.werte([
             ["Regalplätze", el("b", "", String(w.plaetze))],
             ["Preis", erste ? "Standard" : euro(w.preis)],

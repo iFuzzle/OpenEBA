@@ -18,7 +18,7 @@ const Dialog = (() => {
   const gut = (t) => !!t.fehlt && !t.fehlt.length;
 
   const zeigePlakette = () => {
-    if (!Durchlauf.an()) { if (plakette) plakette.remove(); plakette = null; return; }
+    if (!Durchlauf.an()) { Dom.weg(plakette); plakette = null; return; }
     const [jetzt, davor] = Durchlauf.verlauf(2), t = jetzt && jetzt.fehlt ? jetzt : davor;
     if (!plakette) {
       Dom.stil("myr-helfer-stil", CSS);
@@ -29,7 +29,7 @@ const Dialog = (() => {
     plakette.className = t && gut(t) ? "" : "myr-warn";
   };
 
-  const schliesse = () => { if (kasten) kasten.remove(); kasten = null; zeichne = () => {}; };
+  const schliesse = () => { Dom.weg(kasten); kasten = null; zeichne = () => {}; };
   const oeffne = () => {
     schliesse();
     Dom.stil("myr-helfer-stil", CSS);

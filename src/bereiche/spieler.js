@@ -32,7 +32,7 @@
     if (!n.tabelle || !n.zeilen) return null;
     stil();
     // Reste eines früheren Laufs in einer halb ausgetauschten Tabelle
-    Dom.alle(".myr-weitere", n.tabelle).forEach((e) => e.remove());
+    Dom.alle(".myr-weitere", n.tabelle).forEach(Dom.weg);
     n.zeilen.forEach((z) => z.el.removeAttribute("data-myr-weg"));
     post = { ...n, anzahl: n.tabelle.rows.length, fertig: new Set(), gruppen: [] };
     return post;
@@ -74,7 +74,7 @@
         const gruppe = { erste, rest };
         const zeige = () => {
           p.gruppen = p.gruppen.filter((g) => g !== gruppe);
-          marke.remove();
+          Dom.weg(marke);
           rest.forEach((z) => z.el.removeAttribute("data-myr-weg"));
         };
         const marke = Dom.bau("span", { class: "myr-weitere" }, " (", Dom.bau("button", { type: "button", title: "Einzeln zeigen", onclick: () => Beobachter.still(zeige) }, "+" + rest.length), ")");
@@ -96,7 +96,7 @@
       const begriffe = Option.zeilen("nachrichten_filter").map((b) => b.replace(/\s+/g, " "));
       const weg = p.zeilen.filter((z) => z.absender !== null && begriffe.some((b) => z.absender.includes(b)));
       // Ganz aus der Seite nehmen, nicht nur verstecken: „Alle auswählen“ des Spiels hakt auch unsichtbare Zeilen an, und Löschen ist endgültig
-      weg.forEach((z) => z.el.remove());
+      weg.forEach((z) => Dom.weg(z.el));
       p.zeilen = p.zeilen.filter((z) => !weg.includes(z));
       p.anzahl = p.tabelle.rows.length;
     })

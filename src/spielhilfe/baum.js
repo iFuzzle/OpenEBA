@@ -54,7 +54,7 @@ const HilfeBaum = (() => {
   }
   function standVon(forschung, zweige) {
     const s = zweige.map(forschung.stufe);
-    return s.includes(null) ? null : s.reduce((a, b) => a + b, 0);
+    return s.includes(null) ? null : Format.summe(s);
   }
 
   const BREIT = 138, RUECK = 14, RAND = 4;
@@ -110,7 +110,7 @@ const HilfeBaum = (() => {
         svg("text", { x: 6, y: 49 }, s.stufen + " St. · " + zahl(s.kosten, 1) + " €"), svg("text", { x: 6, y: 60 }, dauer(s.minuten)));
       if (bild) {
         const b = svg("image", { href: "/img/tasks/research_" + bild + ".jpg", x: 5, y: 5, width: 34, height: 34, preserveAspectRatio: "xMidYMid slice" });
-        b.addEventListener("error", () => b.remove());
+        b.addEventListener("error", () => Dom.weg(b));
         g.append(b);
       }
       if (lage) g.append(svg("text", { x: 6, y: 72, class: "myr-lage" }, LAGE[lage][0] + (stand != null && lage !== "fertig" ? " " + stand + "/" + s.stufen : "")));

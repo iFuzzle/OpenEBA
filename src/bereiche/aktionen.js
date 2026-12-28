@@ -129,7 +129,7 @@
     const teile = [Format.ganz(texte.length) + (texte.length === 1 ? " Suche" : " Suchen") + " gespeichert"];
     if (art === "ameisen") {
       const n = texte.map((t) => /(\d[\d.]*)\s+Königin(?:nen)?\s+gefunden/i.exec(t)).map((m) => (m ? Format.leseZahl(m[1]) : null));
-      if (!n.includes(null)) { const k = n.reduce((a, b) => a + b, 0); teile.push(Format.ganz(k) + (k === 1 ? " Königin" : " Königinnen") + " gefunden"); }
+      if (!n.includes(null)) { const k = Format.summe(n); teile.push(Format.ganz(k) + (k === 1 ? " Königin" : " Königinnen") + " gefunden"); }
     } else {
       const je = new Map();
       for (const t of texte) {
@@ -147,7 +147,7 @@
     const stand = ansicht[art], da = Dom.eins(".myr-altefunde[data-suche='" + art + "']");
     const was = JSON.stringify([alte.length, alle.length, alte[0] || null, stand]);
     if (da && da.myrStand === was && da.previousElementSibling === tabelle) return;
-    if (da) da.remove();
+    Dom.weg(da);
     if (!alte.length) return;
     const neu = () => { zeigeAlte(art, liste, tabelle); if (Option.an("suche_gesucht")) gesuchte(); };
     const knopf = (text, fn) => Dom.bau("button", { type: "button", onclick: () => { fn(); neu(); } }, text);

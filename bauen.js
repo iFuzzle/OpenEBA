@@ -122,6 +122,9 @@ function baue(ziel, test) {
     const roh = lies(rel), ordner = rel.split("/")[0], name = "src/" + rel;
     syntax('(() => { "use strict";' + roh + "\n})", name);
     const code = kuerze(roh, name);
+    // Die Bibliothek des Spiels überschreibt diese Funktionen, siehe src/kern/00_json.js
+    const heikel = /\.reduce\(|\.entries\(\)|\.remove\(\)|\bArray\.from\b|\bArray\.prototype\b/.exec(code);
+    if (heikel) throw new Baufehler(`${name}: ${heikel[0]} ist auf den Seiten des Spiels nicht verlässlich. Stattdessen Format.summe, eine Schleife, [...x] oder Dom.weg benutzen`);
     for (const m of roh.matchAll(/^(?:const|let|var|function|class) +([\w$]+)/gm)) {
       if (woher.has(m[1])) throw new Baufehler(`${name}: ${m[1]} gibt es schon in ${woher.get(m[1])}`);
       woher.set(m[1], name);

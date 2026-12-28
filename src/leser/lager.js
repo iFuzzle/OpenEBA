@@ -26,7 +26,7 @@ const LeseLager = (() => {
       if (menge === null) { return null; }
       if (aus.has(name)) { aus.get(name).menge += menge; } else { aus.set(name, { name, menge, el: z.el }); }
     }
-    return Array.from(aus.values());
+    return [...aus.values()];
   };
 
   return (doc) => {

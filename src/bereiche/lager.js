@@ -100,13 +100,13 @@
   const wert = (stand, zeile) => {
     if (zeile.startsWith("@")) {
       if (!stand.ameisen) return "–";
-      const treffer = suche(stand.ameisen, zeile.slice(1).trim()), summe = (feld) => zahl(treffer.reduce((s, a) => s + a[feld], 0));
+      const treffer = suche(stand.ameisen, zeile.slice(1).trim()), summe = (feld) => zahl(Format.summe(treffer, (a) => a[feld]));
       return summe("koeniginnen") + "/" + summe("arbeiterinnen");
     }
     const da = ABSCHNITTE.map((a) => stand[a] || null), genau = da.filter((a) => a && hat(a, zeile));
-    if (genau.length) return zahl(genau.reduce((s, a) => s + a[zeile], 0));
+    if (genau.length) return zahl(Format.summe(genau, (a) => a[zeile]));
     // Fehlt ein Abschnitt, wäre die Summe vielleicht zu klein
-    return da.includes(null) ? "–" : zahl(da.flatMap((a) => suche(a, zeile)).reduce((s, n) => s + n, 0));
+    return da.includes(null) ? "–" : zahl(Format.summe(da.flatMap((a) => suche(a, zeile))));
   };
   const zeige = (stand) => {
     const zeilen = Option.feld("inventar").trim().split(/\r?\n/).map((z) => z.trim());

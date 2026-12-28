@@ -277,7 +277,7 @@ const Durchlauf = (() => {
   // Für den Dialog: die letzten Ticks, auch die ohne Durchlauf. fehlt = null heißt, der Helfer lief nicht.
   const verlauf = (anzahl) => {
     const { nr, minuten: takt } = Zeit.tick(), da = new Map(json(TICKS(s), []).map((t) => [t[0], t])), erster = Math.min(...da.keys());
-    return Array.from({ length: anzahl }, (x, i) => nr - i * takt).filter((n) => n >= erster).map((n) => {
+    return [...new Array(anzahl).keys()].map((i) => nr - i * takt).filter((n) => n >= erster).map((n) => {
       const t = da.get(n);
       return { nr: n, fehlt: t ? t[1].split(",").filter(Boolean).map((g) => TITEL[g] || g) : null, abrufe: t ? t[2] : 0 };
     });

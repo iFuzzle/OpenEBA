@@ -86,7 +86,7 @@
       Dom.stil("myr-schnee", SCHNEE);
       const FARBEN = ["#aaaacc", "#ddddff", "#ccccdd", "#f3f3f3", "#f0ffff"], SCHRIFT = ["Arial Black", "Arial Narrow", "Times", "Comic Sans MS"];
       const zufall = (von, bis) => von + Math.random() * (bis - von), eins = (liste) => liste[Math.floor(Math.random() * liste.length)];
-      kopf.append(Dom.bau("div", { class: "myr-schnee", "aria-hidden": "true" }, Array.from({ length: 30 }, () => {
+      kopf.append(Dom.bau("div", { class: "myr-schnee", "aria-hidden": "true" }, [...new Array(30).keys()].map(() => {
         const groesse = Math.round(zufall(10, 22));
         return Dom.bau("i", { style: `left:${zufall(0, 97).toFixed(1)}%;font-size:${groesse}px;font-family:${eins(SCHRIFT)};color:${eins(FARBEN)};--weit:${groesse}px;--hoehe:${zufall(0, 88).toFixed(0)}%;`
           + `--dauer:${zufall(4, 8).toFixed(1)}s;--wehen:${(groesse * 0.16).toFixed(1)}s;--ab:-${zufall(0, 8).toFixed(1)}s` }, "*");

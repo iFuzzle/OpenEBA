@@ -35,7 +35,7 @@ const LeseSuche = (() => {
       const f = /^(\d[\d.]*) (\S.*)$/.exec(teil), name = f ? f[2] : teil;
       funde.set(name, (funde.get(name) || 0) + (f ? Lesen.zahl(f[1]) : 1));
     }
-    e.funde = Array.from(funde, ([name, menge]) => ({ name, menge }));
+    e.funde = [...funde].map(([name, menge]) => ({ name, menge }));
     return e;
   };
 

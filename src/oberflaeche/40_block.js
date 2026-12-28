@@ -57,7 +57,7 @@ const Block = (() => {
   const zusatz = (id, titel, element, { offen, rang = 50 } = {}) => {
     start();
     const alt = zusaetze.get(id);
-    if (!element) { if (alt) { alt.remove(); zusaetze.delete(id); } return; }
+    if (!element) { if (alt) { Dom.weg(alt); zusaetze.delete(id); } return; }
     if (alt) { alt.firstChild.textContent = titel; alt.lastChild.replaceChildren(element); return; }
     const merker = "myr:geraet:block_" + id;
     const d = Dom.bau("details", { class: "myr-zusatz" }, Dom.bau("summary", {}, titel), Dom.bau("div", {}, element));

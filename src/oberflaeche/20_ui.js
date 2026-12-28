@@ -61,7 +61,7 @@ const Ui = (() => {
   const nachfrage = ({ inhalt, ja, art = "haupt", beim, nein = "Abbrechen" }) => {
     const vorher = document.activeElement;
     const weg = () => {
-      kasten.remove();
+      Dom.weg(kasten);
       if (vorher && vorher.isConnected) vorher.focus();
     };
     const zurueck = knopf(nein, weg);

@@ -259,7 +259,7 @@ const Verlauf = (() => {
     const a = Dom.bau("a", { href: adresse, download: "Myrmidon_" + nameVon(k).replace(/[^\wäöüÄÖÜß-]+/g, "_") + "_" + k.id + "_" + b.j + "-" + zwei(b.m) + "-" + zwei(b.t) + ".csv" });
     document.body.append(a);
     a.click();
-    setTimeout(() => { a.remove(); URL.revokeObjectURL(adresse); }, 1000);
+    setTimeout(() => { Dom.weg(a); URL.revokeObjectURL(adresse); }, 1000);
   };
 
   let koloniezeilen = 60;
@@ -350,7 +350,7 @@ const Verlauf = (() => {
   const artNachName = (n) => (/(körner|samen)$/i.test(n) ? "Körner" : /blätter$/i.test(n) ? "Blätter" : "Protein");
   const GRUPPEN = [["Zuckerhaltig", "Zucker", GELB], ["Protein", "Protein", ORANGE], ["Körner", "Körner", LILA], ["Blätter", "Blätter", GRUEN]];
   const gewicht = (hoechstens) => (hoechstens >= 5000 ? { text: (g) => Format.dez(g / 1000, g >= 100000 ? 0 : 1) + " kg" } : { text: mit(Format.ganz, "g") });
-  const hoechster = (reihen) => reihen.reduce((m, r) => r.punkte.reduce((n, p) => Math.max(n, p[1] || 0), m), 0);
+  const hoechster = (reihen) => { let m = 0; for (const r of reihen) for (const p of r.punkte) m = Math.max(m, p[1] || 0); return m; };
 
   const lager = (ziel) => {
     const ticks = inTicks(spanne(raum));
@@ -388,7 +388,7 @@ const Verlauf = (() => {
   // ==================== Außerhalb der eigenen Seite ====================
   // Geld und Punkte im Seitenkopf werden Links zum Verlauf. Mit Maus oder Tastatur erscheint dabei eine kleine Kurve.
   let fenster = null;
-  const zu = () => { if (fenster) { fenster.remove(); fenster = null; } };
+  const zu = () => { if (fenster) { Dom.weg(fenster); fenster = null; } };
   const kleineKurve = (link, feld, titel, text) => {
     zu();
     const liesSeit = (ab) => punkteVon(Reihen.lies("konto", ab ? { ab: Math.ceil(ab / MINUTE) } : {}), feld).filter((p) => p[1] !== null);
@@ -398,7 +398,9 @@ const Verlauf = (() => {
     fenster = Dom.bau("div", { class: "myr-kurvenfenster" }, Dom.bau("b", {}, titel), bild);
     document.body.append(fenster);
     if (Diagramm.linien(bild, { reihen: [{ name: "", punkte }], klein: true, hoehe: 80, text, titel, luecke: LUECKE })) {
-      const werte = punkte.map((p) => p[1]), von = werte.reduce((a, b) => Math.min(a, b)), bis = werte.reduce((a, b) => Math.max(a, b));
+      const werte = punkte.map((p) => p[1]);
+      let von = Infinity, bis = -Infinity;
+      for (const w of werte) { von = Math.min(von, w); bis = Math.max(bis, w); }
       fenster.append(Dom.bau("div", {}, "Min " + text(von) + " · Max " + text(bis)), Dom.bau("div", {}, "Zuletzt " + text(werte[werte.length - 1])),
         Dom.bau("div", { class: "myr-leise" }, Zeit.text(punkte[0][0]) + " bis " + Zeit.text(punkte[punkte.length - 1][0])), Dom.bau("div", { class: "myr-leise" }, "Klick: Verlauf"));
     } else bild.append("Noch zu wenige Messungen. Einschalten unter Daten: „Geld, Punkte, Ticklänge“.");

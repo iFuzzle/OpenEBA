@@ -132,7 +132,7 @@ const Einstellungen = (() => {
 
   // Nach einem Import stünden in offenen Feldern noch die alten Listen
   const felderNeu = () => {
-    for (const z of zeilen.values()) if (z.feld) { z.feld.remove(); z.feld = null; }
+    for (const z of zeilen.values()) if (z.feld) { Dom.weg(z.feld); z.feld = null; }
     gleicheAn();
   };
 
@@ -174,7 +174,7 @@ const Einstellungen = (() => {
     const zeilenDaten = REIHEN.flatMap(([reihe, schluessel]) => {
       const f = finde(schluessel);
       const teile = umfang.filter((u) => u.reihe === reihe || u.reihe.startsWith(reihe + "."));
-      const messungen = teile.reduce((s, u) => s + u.messungen, 0), zeichen = teile.reduce((s, u) => s + u.zeichen, 0);
+      const messungen = Format.summe(teile, (u) => u.messungen), zeichen = Format.summe(teile, (u) => u.zeichen);
       const an = !!f && Option.an(schluessel);
       if (!f && !messungen) return [];
       const letzter = Math.max(0, ...teile.map((u) => u.letzter || 0));
@@ -184,7 +184,7 @@ const Einstellungen = (() => {
           klasse: !an ? "myr-leise" : letzter && jeTick ? (letzter >= tick.nr - tick.minuten ? "myr-gut" : "myr-warn") : "" },
         messungen ? Format.ganz(messungen) : "–", kilobyte(zeichen)]];
     });
-    const summe = umfang.reduce((s, u) => s + u.zeichen, 0);
+    const summe = Format.summe(umfang, (u) => u.zeichen);
     return [Ui.tabelle({ spalten: ["Reihe", "Letzter Stand", { titel: "Messungen", zahl: true }, { titel: "Größe", zahl: true }], zeilen: zeilenDaten }),
       Dom.bau("p", { class: "myr-leise" }, "Zusammen " + kilobyte(summe) + " auf dem " + SERVER[Seite.server] + ".")];
   };

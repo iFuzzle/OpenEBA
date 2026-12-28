@@ -89,7 +89,7 @@ const Sicherung = (() => {
     return { zeilen: [...zeilen, ...warnungen(p)] };
   };
 
-  const zaehle = (s) => Reihen.umfang(s).reduce((n, u) => n + (u.reihe === "zustand" ? 0 : u.messungen), 0);
+  const zaehle = (s) => Format.summe(Reihen.umfang(s), (u) => (u.reihe === "zustand" ? 0 : u.messungen));
   const importiere = (text) => {
     const p = pruefe(text), server = [...new Set(p.blaetter.map((b) => b.server))].filter((s) => NAME[s]);
     let neu = 0, optionen = 0;

@@ -28,7 +28,7 @@ const Blatt = (() => {
   };
 
   // ---------- Zeiten ----------
-  const ZWEI = Array.from({ length: 100 }, (x, i) => (i < 10 ? "0" : "") + i);
+  const ZWEI = [...new Array(100).keys()].map((i) => (i < 10 ? "0" : "") + i);
   const TAG = 86400;
   const monatVon = (t) => new Date(t * 1000).toISOString().slice(0, 7);
   const grenzen = (monat) => {

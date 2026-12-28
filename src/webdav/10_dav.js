@@ -28,7 +28,7 @@ const Dav = (() => {
   // Nextcloud schickt den unveränderten zusätzlich als OC-ETag.
   const etagVon = (roh) => { const e = String(roh || "").trim().replace(/^W\//i, "").replace(/^"(.*)"$/, "$1").replace(/-(gzip|br|zstd)$/, ""); return e ? '"' + e + '"' : ""; };
 
-  const base64 = (text) => btoa(Array.from(new TextEncoder().encode(text), (b) => String.fromCharCode(b)).join(""));
+  const base64 = (text) => btoa([...new TextEncoder().encode(text)].map((b) => String.fromCharCode(b)).join(""));
 
   // Antwort, mit der niemand gerechnet hat, als Fehler mit Text für Spieler
   const ablehnung = (status) => {

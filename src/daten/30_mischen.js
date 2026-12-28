@@ -5,7 +5,7 @@ const Mischen = (() => {
   // Rangfolge zweier Fassungen einer Feldgruppe, < 0 = x geht vor. Vollständige Ordnung auf dem Inhalt.
   const vergleiche = (def, g, x, y) => {
     const felder = def.gruppen[g];
-    const bekannt = (f) => felder.reduce((n, i) => n + (f[i] === null ? 0 : 1), 0);
+    const bekannt = (f) => felder.filter((i) => f[i] !== null).length;
     const d = bekannt(y) - bekannt(x);
     if (d) { return d; }
     if (def.naeher[g]) {

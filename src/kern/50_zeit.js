@@ -37,7 +37,7 @@ const Zeit = (() => {
     const moeglich = [w - versatzUm(w - 3 * STUNDE), w - versatzUm(w + 3 * STUNDE)];
     const echt = moeglich.filter((e) => e + versatzUm(e) === w);
     if (!echt.length) return moeglich[0];
-    return nahe === undefined ? Math.min(...echt) : echt.reduce((a, b) => (Math.abs(b - nahe) < Math.abs(a - nahe) ? b : a));
+    return nahe === undefined ? Math.min(...echt) : echt.sort((a, b) => Math.abs(a - nahe) - Math.abs(b - nahe))[0];
   };
   // Kalendertag in Berlin als fortlaufende Zahl, zum Vergleichen
   const tag = (ms) => { const b = berlin(ms); return Date.UTC(b.j, b.m - 1, b.t) / TAG; };

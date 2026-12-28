@@ -1,7 +1,7 @@
 // Kleine Hilfen für die Seite, nur was wirklich gebraucht wird.
 const Dom = (() => {
   const eins = (sel, w) => (w || document).querySelector(sel);
-  const alle = (sel, w) => Array.from((w || document).querySelectorAll(sel));
+  const alle = (sel, w) => [...(w || document).querySelectorAll(sel)];
   // \s enthält in JavaScript auch das geschützte und die schmalen Leerzeichen, die das Spiel benutzt
   const text = (el) => ((el && el.textContent) || "").replace(/\s+/g, " ").trim();
   // search() statt test(): Ein Ausdruck mit g merkt sich sonst die Stelle und trifft nur jedes zweite Mal
@@ -58,5 +58,8 @@ const Dom = (() => {
     return () => el.removeEventListener(typ, horch);
   };
 
-  return { eins, alle, mitText, text, esc, bau, eigen, dokument, stil, auf };
+  // Statt knoten.remove(), siehe 00_json.js. Schadet nicht, wenn er fehlt oder das Spiel ihn schon entfernt hat
+  const weg = (knoten) => { if (knoten && knoten.parentNode) knoten.parentNode.removeChild(knoten); };
+
+  return { eins, alle, mitText, text, esc, bau, weg, eigen, dokument, stil, auf };
 })();

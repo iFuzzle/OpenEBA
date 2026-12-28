@@ -7,7 +7,7 @@ const Lesen = (() => {
 
   // Von Myrmidon ergänzt? Hüllen um Spieltext (data-myr-huelle) zählen als Spieltext.
   const eigen = (el) => !el.hasAttribute("data-myr-huelle")
-    && Array.prototype.some.call(el.classList || [], (k) => k.startsWith("myr-"));
+    && [...(el.classList || [])].some((k) => k.startsWith("myr-"));
   const inEigenem = (el) => {
     for (let e = el; e && e.nodeType === ELEMENT; e = e.parentNode) { if (eigen(e)) { return true; } }
     return false;
@@ -74,7 +74,7 @@ const Lesen = (() => {
   const listen = (wurzel) => alle("table.liste", wurzel)
     .filter((t) => !(t.parentElement && t.parentElement.closest("table.liste")));
   const zeilen = (tabelle) => alle("tr", tabelle).filter((tr) => tr.closest("table") === tabelle);
-  const zellen = (tr) => Array.from(tr.children).filter((z) => /^T[DH]$/.test(z.nodeName) && !eigen(z));
+  const zellen = (tr) => [...tr.children].filter((z) => /^T[DH]$/.test(z.nodeName) && !eigen(z));
   // Tabelle mit Kopfzeile: finde(muster) liefert zu einer Zeile die Zelle der so beschrifteten Spalte.
   const mitKopf = (tabelle) => {
     const tr = zeilen(tabelle);

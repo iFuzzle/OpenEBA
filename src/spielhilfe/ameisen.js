@@ -55,7 +55,7 @@ const HilfeAmeisen = (() => {
   function galerie(a) {
     const bilder = Arten.bilder(a.name).map((b) => {
       const text = b.stufe === "Shop" ? "Shop" : "Stufe " + b.stufe, i = Dom.bau("img", { src: b.pfad, alt: text, loading: "lazy" });
-      i.addEventListener("error", () => i.remove());
+      i.addEventListener("error", () => Dom.weg(i));
       return Ui.tip(i, text);
     });
     return bilder.length ? el("div", "myr-galerie", el("b", "", "Bilder je Wachstumsstufe"), el("div", "", bilder)) : null;

@@ -164,7 +164,7 @@ button.myr-stern:focus-visible{outline:2px solid var(--m-merk)}
         if (mitAnteil) teile.push(...ausgewachsen(k, art, max));
       }
       const alt = Dom.eins(".myr-punkte", k.zellen.punkte);
-      if (!teile.length) { if (alt) alt.remove(); continue; }
+      if (!teile.length) { Dom.weg(alt); continue; }
       erneuere(alt, teile, () => Dom.bau("span", { class: "myr-punkte" }, teile.map((t) => [" ", Ui.tip(Dom.bau("span", { class: t.klasse }, t.text), t.tip)])),
         (neu) => (Dom.eins(":scope > center", k.zellen.punkte) || k.zellen.punkte).append(neu));
     }
@@ -268,7 +268,7 @@ button.myr-stern:focus-visible{outline:2px solid var(--m-merk)}
         if (!lesbar(k, "Hunger bei einer Kolonie", feld) || !zelle || k[feld] === null) continue;
         let huelle = Dom.eins(".myr-gerundet", zelle), genau = Dom.eins(".myr-genau", zelle);
         // Nach dem Füttern lädt das Spiel den Kasten neu. Kennt es dann nur die ganze Zahl, bleibt sie stehen.
-        if (k.gerundet.includes(feld)) { if (genau) { genau.remove(); huelle.hidden = false; } continue; }
+        if (k.gerundet.includes(feld)) { if (genau) { Dom.weg(genau); huelle.hidden = false; } continue; }
         const text = String(k[feld]).replace(".", ",") + "%";
         if (genau && genau.textContent.trim() === text) continue;
         if (!huelle) {

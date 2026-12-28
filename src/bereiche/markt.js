@@ -64,7 +64,7 @@ tr[data-myr-kurs="hoechst"]>td{color:#fff;background:#8b0000;font-weight:bold}
       return tr;
     });
     const el = Dom.bau("div", { class: "myr-kurse" }, Dom.bau("table", null, alt ? Dom.bau("caption", null, "Stand: " + Zeit.kurz(stand.tick * 60000)) : null, Dom.bau("tbody", null, zeilen)));
-    Dom.alle("#menu .myr-kurse").forEach((e) => e.remove());
+    Dom.alle("#menu .myr-kurse").forEach(Dom.weg);
     const link = Dom.alle("#menu a").find((a) => /(^|\/)shop\.php$/.test(a.getAttribute("href") || ""));
     if (link) link.toggleAttribute("data-myr-kurse", !handy);
     if (handy) Block.zusatz("ankauf", "Ankaufspreise", el, { rang: 60 });
@@ -169,7 +169,7 @@ tr[data-myr-kurs="hoechst"]>td{color:#fff;background:#8b0000;font-weight:bold}
     if (!a.tabelle) return null;
     stil();
     // Reste eines früheren Laufs in einer halb ausgetauschten Tabelle
-    Dom.alle(".myr-mehr", a.tabelle).forEach((e) => e.remove());
+    Dom.alle(".myr-mehr", a.tabelle).forEach(Dom.weg);
     a.zeilen.forEach((z) => z.el.removeAttribute("data-myr-weg"));
     offen = { ...a, anzahl: a.tabelle.rows.length, fertig: new Set(), linien: false };
     return offen;
@@ -210,7 +210,7 @@ tr[data-myr-kurs="hoechst"]>td{color:#fff;background:#8b0000;font-weight:bold}
       rest.forEach((z) => z.el.setAttribute("data-myr-weg", grund));
       const [vor, text, nach] = knopf(rest.length);
       const zeige = () => {
-        marke.remove();
+        Dom.weg(marke);
         rest.forEach((z) => z.el.removeAttribute("data-myr-weg"));
         if (beimZeigen) beimZeigen(erste, rest);
         if (a.linien) zeichneLinien(a);
@@ -312,7 +312,7 @@ tr[data-myr-kurs="hoechst"]>td{color:#fff;background:#8b0000;font-weight:bold}
         const art = ameisen ? Arten.finde(name) : null;
         // Eine unbekannte Art bleibt stehen, sonst ließe sie sich hier nicht verkaufen
         if (ameisen && !art) { Meldung.fehler("Auswahlliste nach Kategorie", new Error("unbekannte Art: " + name)); return; }
-        if ((ameisen ? art.gruppe : ZUBEHOER.test(name) ? 2 : 1) !== nr) el.remove();
+        if ((ameisen ? art.gruppe : ZUBEHOER.test(name) ? 2 : 1) !== nr) Dom.weg(el);
       });
     }
   });

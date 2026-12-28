@@ -30,7 +30,8 @@ const Format = (() => {
     else if (!/^\d+\.\d+$/.test(z)) return null;
     return m[1] && m[1] !== "+" ? -Number(z) : Number(z);
   };
+  const summe = (liste, wert = (x) => x) => { let s = 0; for (const x of liste) s += wert(x); return s; };
   const leseEuro = (s) => { const w = leseZahl(s); return w === null ? null : Math.round(w * 100); };
 
-  return { ganz, dez, prozent, euro, leseZahl, leseEuro };
+  return { ganz, dez, prozent, euro, summe, leseZahl, leseEuro };
 })();

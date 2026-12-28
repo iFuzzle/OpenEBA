@@ -37,7 +37,7 @@ const Rahmen = (() => {
     const zelle = (menue && menue.parentElement.nextElementSibling) || Dom.eins("#main");
     if (!zelle) { Meldung.fehler("Eigene Seite", new Error("kein Platz für den Inhalt gefunden")); return null; }
     const vorher = [...zelle.childNodes].filter((n) => !(n.classList && n.classList.contains("myr-block")));
-    vorher.forEach((n) => n.remove());
+    vorher.forEach(Dom.weg);
     const teile = {
       vorher, name: null, quelle: null,
       titel: Dom.bau("h2", { class: "myr-titel" }), rechts: Dom.bau("div", { class: "myr-kopf-rechts" }),
