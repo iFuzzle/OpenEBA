@@ -194,6 +194,21 @@ Jeder Schritt ist einzeln testbar und endet mit grünem Testsatz. Heute: 579 Pr�
 
 Das Speicherformat steht vor dem Helfer, weil der von Anfang an das neue Format schreiben soll. Sonst müsste seine Aufzeichnung später noch einmal umgebaut werden.
 
+### Stand 28.12.2026
+
+Schritte 0 bis 6 sind umgesetzt, dazu README, Anleitung und CHANGELOG aus Schritt 7. **Offen:** Vergleichstag des Helferskripts auf der Dauer-Instanz, Probelauf in echtem Tampermonkey auf PC und Handy, Durchsicht und Freigabe durch Chris.
+
+| | openEBA 35.17 | Myrmidon |
+|---|---|---|
+| Größe | 609 kB, dazu jQuery | 552 kB, nichts weiter |
+| Übersicht, alle Optionen an, zwei Monate Daten, bis zum fertigen Bild | 145 ms, mit vierfach gebremster CPU 635 ms | 63 ms, gebremst 339 ms |
+| Einzelansicht, ebenso | 20 ms, gebremst 107 ms | 29 ms, gebremst 102 ms |
+| Startseite, ebenso | 9 ms, gebremst 49 ms | 25 ms, gebremst 89 ms |
+
+Gemessen in Chromium auf einem PC mit nachgestellten Seiten. In der ersten Minute nach einem großen Import dauert jeder Seitenaufruf rund 0,15 s länger, gebremst rund 0,55 s, weil die Daten noch einsortiert werden.
+
+Der Vergleich aller Optionen auf allen Testseiten gegen 35.17 zeigt nur gewollte Unterschiede. Er läuft auch mit der echten Bibliothek `prototype.js`, die das Spiel auf den Formicarien-Seiten lädt. **Ohne diesen Test wäre Myrmidon dort unbrauchbar gewesen** (Array-Funktionen und JSON überschrieben); seitdem weist das Bauskript die betroffenen Aufrufe zurück.
+
 ### Speicherformat
 
 Festgelegt wird es in Schritt 2. Vorgaben aus der Inventur und dem Datenkonzept:

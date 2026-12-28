@@ -258,7 +258,7 @@ const Einstellungen = (() => {
       try { v = Sicherung.vorschau(inhalt); } catch (err) { melde(err.message, "schlecht"); return; }
       platz.replaceChildren(Ui.nachfrage({
         inhalt: Dom.bau("div", {}, absatz(Dom.bau("b", {}, "Das steht in der Datei:")), Dom.bau("ul", {}, ...v.zeilen.map((z) => Dom.bau("li", {}, z))),
-          absatz("Messungen kommen zu den vorhandenen dazu, nichts geht verloren. Einstellungen und Listen werden ersetzt.")),
+          absatz("Messungen kommen zu den vorhandenen dazu, nichts geht verloren. Einstellungen und Eingabefelder werden ersetzt.")),
         ja: "Importieren",
         beim: () => { try { melde(Sicherung.import(inhalt), "gut"); felderNeu(); } catch (err) { melde(err.message, "schlecht"); } }
       }));
