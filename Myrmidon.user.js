@@ -17,12 +17,26 @@
 // Gebaut aus src/ mit bauen.js. Bitte nicht von Hand ändern.
 (() => {
 "use strict";
+// kern/00_json.js
+const JSON = ((echt) => {
+  const text = (w) => {
+    if (w === null || typeof w !== "object") return echt.stringify(w);
+    const teile = [];
+    if (Array.isArray(w)) { for (const x of w) teile.push(text(x) || "null"); return "[" + teile.join(",") + "]"; }
+    for (const k of Object.keys(w)) { const t = text(w[k]); if (t !== undefined) teile.push(echt.stringify(k) + ":" + t); }
+    return "{" + teile.join(",") + "}";
+  };
+  return { parse: (s) => echt.parse(s), stringify: (w) => ([].toJSON ? text(w) : echt.stringify(w)) };
+})(globalThis.JSON);
 // kern/10_manager.js
 const Manager = (() => {
   const lies = (k, std) => { const v = GM_getValue(k, std); return v === undefined ? std : v; };
   const setze = (k, v) => GM_setValue(k, v);
   const loesche = (k) => GM_deleteValue(k);
   const alle = () => GM_listValues();
+  let alt = false;
+  window.addEventListener("pageshow", (ev) => { if (ev.persisted) alt = true; });
+  const veraltet = () => alt;
   const kopfLeser = (roh) => (name) => {
     let wert = "";
     for (const zeile of String(roh || "").split(/\r?\n/)) {
@@ -47,13 +61,14 @@ const Manager = (() => {
       });
     } catch (err) { fehler("netz", "Abruf nicht möglich: " + err.message); }
   });
+  const menue = (titel, fn) => { if (typeof GM_registerMenuCommand === "function") GM_registerMenuCommand(titel, fn); };
   const version = (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) || "unbekannt";
-  return { lies, setze, loesche, alle, anfrage, version };
+  return { lies, setze, loesche, alle, veraltet, anfrage, menue, version };
 })();
 // kern/20_dom.js
 const Dom = (() => {
   const eins = (sel, w) => (w || document).querySelector(sel);
-  const alle = (sel, w) => Array.from((w || document).querySelectorAll(sel));
+  const alle = (sel, w) => [...(w || document).querySelectorAll(sel)];
   const text = (el) => ((el && el.textContent) || "").replace(/\s+/g, " ").trim();
   const mitText = (sel, gesucht, w) => alle(sel, w).filter((el) => (typeof gesucht === "string" ? text(el).includes(gesucht) : text(el).search(gesucht) >= 0));
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
@@ -94,7 +109,8 @@ const Dom = (() => {
     el.addEventListener(typ, horch);
     return () => el.removeEventListener(typ, horch);
   };
-  return { eins, alle, mitText, text, esc, bau, eigen, dokument, stil, auf };
+  const weg = (knoten) => { if (knoten && knoten.parentNode) knoten.parentNode.removeChild(knoten); };
+  return { eins, alle, mitText, text, esc, bau, weg, eigen, dokument, stil, auf };
 })();
 // kern/30_format.js
 const Format = (() => {
@@ -121,8 +137,9 @@ const Format = (() => {
     else if (!/^\d+\.\d+$/.test(z)) return null;
     return m[1] && m[1] !== "+" ? -Number(z) : Number(z);
   };
+  const summe = (liste, wert = (x) => x) => { let s = 0; for (const x of liste) s += wert(x); return s; };
   const leseEuro = (s) => { const w = leseZahl(s); return w === null ? null : Math.round(w * 100); };
-  return { ganz, dez, prozent, euro, leseZahl, leseEuro };
+  return { ganz, dez, prozent, euro, summe, leseZahl, leseEuro };
 })();
 // kern/40_seite.js
 const Seite = (() => {
@@ -209,7 +226,7 @@ const Zeit = (() => {
     const moeglich = [w - versatzUm(w - 3 * STUNDE), w - versatzUm(w + 3 * STUNDE)];
     const echt = moeglich.filter((e) => e + versatzUm(e) === w);
     if (!echt.length) return moeglich[0];
-    return nahe === undefined ? Math.min(...echt) : echt.reduce((a, b) => (Math.abs(b - nahe) < Math.abs(a - nahe) ? b : a));
+    return nahe === undefined ? Math.min(...echt) : echt.sort((a, b) => Math.abs(a - nahe) - Math.abs(b - nahe))[0];
   };
   const tag = (ms) => { const b = berlin(ms); return Date.UTC(b.j, b.m - 1, b.t) / TAG; };
   const MONATE = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
@@ -1453,7 +1470,7 @@ const LeseLager = (() => {
       if (menge === null) { return null; }
       if (aus.has(name)) { aus.get(name).menge += menge; } else { aus.set(name, { name, menge, el: z.el }); }
     }
-    return Array.from(aus.values());
+    return [...aus.values()];
   };
   return (doc) => {
     if (!doc || !Lesen.titel(doc, /Dein Lager/)) { return null; }
@@ -1481,7 +1498,7 @@ const LeseLager = (() => {
 const Lesen = (() => {
   const TEXT = 3, ELEMENT = 1;
   const eigen = (el) => !el.hasAttribute("data-myr-huelle")
-    && Array.prototype.some.call(el.classList || [], (k) => k.startsWith("myr-"));
+    && [...(el.classList || [])].some((k) => k.startsWith("myr-"));
   const inEigenem = (el) => {
     for (let e = el; e && e.nodeType === ELEMENT; e = e.parentNode) { if (eigen(e)) { return true; } }
     return false;
@@ -1534,7 +1551,7 @@ const Lesen = (() => {
   const listen = (wurzel) => alle("table.liste", wurzel)
     .filter((t) => !(t.parentElement && t.parentElement.closest("table.liste")));
   const zeilen = (tabelle) => alle("tr", tabelle).filter((tr) => tr.closest("table") === tabelle);
-  const zellen = (tr) => Array.from(tr.children).filter((z) => /^T[DH]$/.test(z.nodeName) && !eigen(z));
+  const zellen = (tr) => [...tr.children].filter((z) => /^T[DH]$/.test(z.nodeName) && !eigen(z));
   const mitKopf = (tabelle) => {
     const tr = zeilen(tabelle);
     const kopf = tr.length ? zellen(tr[0]).map((z) => text(z)) : [];
@@ -1850,7 +1867,7 @@ const LeseSuche = (() => {
       const f = /^(\d[\d.]*) (\S.*)$/.exec(teil), name = f ? f[2] : teil;
       funde.set(name, (funde.get(name) || 0) + (f ? Lesen.zahl(f[1]) : 1));
     }
-    e.funde = Array.from(funde, ([name, menge]) => ({ name, menge }));
+    e.funde = [...funde].map(([name, menge]) => ({ name, menge }));
     return e;
   };
   return (doc) => {
@@ -2009,7 +2026,7 @@ const Blatt = (() => {
     for (let i = 0; i < ende; i++) { h = Math.imul(h ^ text.charCodeAt(i), 16777619); }
     return (h >>> 0).toString(16).padStart(8, "0");
   };
-  const ZWEI = Array.from({ length: 100 }, (x, i) => (i < 10 ? "0" : "") + i);
+  const ZWEI = [...new Array(100).keys()].map((i) => (i < 10 ? "0" : "") + i);
   const TAG = 86400;
   const monatVon = (t) => new Date(t * 1000).toISOString().slice(0, 7);
   const grenzen = (monat) => {
@@ -2427,7 +2444,7 @@ const Blatt = (() => {
 const Mischen = (() => {
   const vergleiche = (def, g, x, y) => {
     const felder = def.gruppen[g];
-    const bekannt = (f) => felder.reduce((n, i) => n + (f[i] === null ? 0 : 1), 0);
+    const bekannt = (f) => felder.filter((i) => f[i] !== null).length;
     const d = bekannt(y) - bekannt(x);
     if (d) { return d; }
     if (def.naeher[g]) {
@@ -2483,6 +2500,7 @@ const Mischen = (() => {
     const felder = extra(a).concat(fehlt).sort((x, y) => (x.name < y.name ? -1 : 1));
     return { ...a, felder, gruppen: felder.map((f, i) => [i]), naeher: felder.map(() => null) };
   };
+  const frueher = (def, x, y) => def.art === "ereignis" && x.t < y.t;
   const hinein = (ziel, quelle) => {
     let n = 0;
     for (const [name, rq] of quelle.reihen) {
@@ -2497,7 +2515,8 @@ const Mischen = (() => {
           const alt = az.get(k);
           if (!alt) { az.set(k, zeile); n++; continue; }
           const f = verbinde(def, alt.f, zeile.f);
-          if (f !== alt.f) { az.set(k, { t: alt.t, f }); n++; }
+          const t = frueher(def, zeile, alt) ? zeile.t : alt.t;
+          if (f !== alt.f || t !== alt.t) { az.set(k, { t, f }); n++; }
         }
       }
     }
@@ -2511,7 +2530,7 @@ const Mischen = (() => {
         const az = z && z.abschnitte.get(id);
         for (const [k, zeile] of a) {
           const alt = az && az.get(k);
-          if (!alt || verbinde(def, alt.f, zeile.f) !== alt.f) { return false; }
+          if (!alt || frueher(def, zeile, alt) || verbinde(def, alt.f, zeile.f) !== alt.f) { return false; }
         }
       }
     }
@@ -2701,6 +2720,7 @@ const Ablage = (() => {
   const ZUSTAENDE = ["zustand", "marken"];
   const pflege = (s, fremd) => {
     seitPflege.set(s, [Zeit.jetzt(), 0]);
+    if (Manager.veraltet()) { return; }
     const ein = eingang(s), heute = hole(s, "heute"), ab = grenze();
     for (const e of ein) {
       if (e.art === "kaputt") { beiseite(s, e.name, e.text); Manager.loesche(schluessel(s, e.name)); }
@@ -2838,7 +2858,10 @@ const Ablage = (() => {
     return { schluessel: k, blatt: n.slice(KAPUTT.length, p), zeit: Number(n.slice(p + 1)), zeichen: Manager.lies(k, "").length };
   });
   const leere = (s) => {
+    try { pflege(s); } catch (err) { console.warn("Myrmidon: vor dem Löschen", err); }
+    const bleibt = ZUSTAENDE.map((n) => schluessel(s, n));
     for (const k of Manager.alle()) {
+      if (bleibt.includes(k)) { continue; }
       if (k.startsWith(schluessel(s, "")) || k.startsWith(amGeraet(s, "")) || (k.startsWith("myr:geraet:") && /[_:]/.test(k.slice(-2, -1)) && k.endsWith(s))) { Manager.loesche(k); }
     }
     gelesen.clear();
@@ -3014,10 +3037,12 @@ const Reihen = (() => {
     const in_ = (b) => { const r = b && b.reihen.get(def.name), a = r && r.abschnitte.get(""); return !!a && a.has(k); };
     return in_(Ablage.aktuell(s).blatt) || (t < Ablage.grenze() && in_(monatsteil(s, Blatt.monatVon(t) + ":" + def.blatt, def, "")));
   };
-  const loesche = (reihe, { tick, id, zeit, werte }, s = Seite.server) => {
-    const def = defVon(reihe), nr = nummer(s, def, alsText(id)) || "";
-    const schluessel = def.art === "ereignis" ? Katalog.kennung(def, Math.floor(zeit / 1000), zellen(def, werte)) : tick * 60;
-    Zustand.setze("geloescht", Mischen.loeschKennung(reihe, nr, schluessel), "ja", s);
+  const loesche = (liste, s = Seite.server) => {
+    for (const { reihe, tick, id, zeit, werte } of liste) {
+      const def = defVon(reihe), nr = nummer(s, def, alsText(id)) || "";
+      const schluessel = def.art === "ereignis" ? Katalog.kennung(def, Math.floor(zeit / 1000), zellen(def, werte)) : tick * 60;
+      Zustand.setze("geloescht", Mischen.loeschKennung(reihe, nr, schluessel), "ja", s);
+    }
     Ablage.pflege(s);
   };
   const letzteUebersicht = (s) => {
@@ -3150,6 +3175,91 @@ const Kolonien = (() => {
   };
   return { pruefe, umziehen, vergiss };
 })();
+// daten/75_messen.js
+const Messen = (() => {
+  const melde = (wo, text) => Meldung.fehler(wo, new Error(text));
+  const werteVon = (e, felder) => Object.fromEntries(felder.map((f) => [f, (e.gerundet || []).includes(f) ? null : e[f]]));
+  const meldeLuecken = (wo, liste, felder) => {
+    const weg = new Set(liste.flatMap((e) => [...e.fehlt, ...(e.gerundet || []).map((f) => f + " (nur gerundet)")]).filter((f) => felder.includes(f.split(" ")[0])));
+    if (weg.size) melde(wo, "nicht lesbar: " + [...weg].join(", "));
+  };
+  const KOLONIE = ["art", "koeniginnen", "arbeiterinnen", "eier", "larven", "puppen", "punkte", "nest", "formi", "hungerZucker", "hungerProtein", "pilz", "koerner"];
+  const kolonien = (doc, tick) => {
+    const wo = "Kolonien aufzeichnen", liste = LeseUebersicht(doc);
+    if (!liste) { melde(wo, "Übersicht nicht erkannt"); return []; }
+    if (!tick) return [];
+    meldeLuecken(wo, liste, ["id", ...KOLONIE]);
+    const lesbar = liste.filter((k) => k.id);
+    if (lesbar.length) Reihen.schreibe("kolonie", lesbar.map((k) => ({ tick: tick.nr, id: k.id, werte: werteVon(k, KOLONIE) })));
+    const gelesen = new Set(lesbar.map((k) => k.id));
+    const links = new Set(Dom.alle("#main a[href*='cat=9']", doc).map((a) => Lesen.parameter(Lesen.verweis(a), "id")).filter(Boolean));
+    if (lesbar.length === liste.length && gelesen.size === liste.length && [...links].every((id) => gelesen.has(id))) {
+      Reihen.schreibe("konto", { tick: tick.nr, werte: { kolonien: liste.length } });
+    } else melde(wo, "Übersicht unvollständig: " + gelesen.size + " von " + Math.max(liste.length, links.size) + " Kolonien");
+    return lesbar;
+  };
+  const DETAIL = ["futter", "schutzArt", "schutz", "belegungNest", "belegungFormi"];
+  const detail = (k, tick) => {
+    const ohneNest = !k.nest || /^kein/i.test(k.nest);
+    meldeLuecken("Futter und Ausbruchschutz aufzeichnen", [ohneNest ? { ...k, fehlt: k.fehlt.filter((f) => f !== "belegungNest") } : k], DETAIL);
+    const werte = werteVon(k, DETAIL);
+    if (DETAIL.every((f) => werte[f] === null)) return false;
+    if (werte.futter) werte.futter = werte.futter.map(({ name, gramm, zustand, posten }) => ({ name, gramm, zustand, posten }));
+    Reihen.schreibe("detail", { tick: tick.nr, id: k.id, werte });
+    return true;
+  };
+  const konto = (doc, tick) => {
+    const stand = LeseStatus(doc);
+    if (!stand) return;
+    meldeLuecken("Geld und Punkte aufzeichnen", [stand], ["geld", "punkte"]);
+    Reihen.schreibe("konto", { tick: tick.nr, werte: { geld: stand.geld, punkte: stand.punkte } });
+  };
+  const leseTickdauer = (doc) => {
+    const s = LeseServer(doc);
+    if (!s || s.tickDauer === null) throw new Error("Dauer des letzten Ticks nicht lesbar");
+    return s.tickDauer;
+  };
+  const tickdauer = (doc, tick) => {
+    const ms = leseTickdauer(doc);
+    Zeit.setzeTickdauer(ms);
+    Reihen.schreibe("konto", { tick: tick.nr, werte: { tickdauer: ms } });
+  };
+  const LAGER = ["futter", "zubehoer", "nester", "moebel", "ameisen"];
+  const lager = (doc, tick) => {
+    const l = LeseLager(doc);
+    if (!l) throw new Error("Lager nicht erkannt");
+    if (l.fehlt.length) melde("Lagerbestand aufzeichnen", "nicht lesbar: " + l.fehlt.join(", "));
+    const da = LAGER.filter((a) => l[a]);
+    for (const a of da) {
+      let werte;
+      if (a === "ameisen") {
+        const je = new Map();
+        for (const { art, koeniginnen, arbeiterinnen } of l.ameisen) {
+          const e = je.get(art) || { koeniginnen: 0, arbeiterinnen: 0 };
+          je.set(art, { koeniginnen: e.koeniginnen + koeniginnen, arbeiterinnen: e.arbeiterinnen + arbeiterinnen });
+        }
+        werte = Object.fromEntries(je);
+      } else werte = Object.fromEntries(l[a].map((p) => [p.name, p.menge]));
+      Reihen.schreibe("lager." + a, { tick: tick.nr, werte });
+    }
+    return da.length > 0;
+  };
+  const hatLager = ({ nr }) => LAGER.every((a) => Reihen.hat("lager." + a, nr, null));
+  const preise = (doc, tick) => {
+    const a = LeseAnkauf(doc);
+    if (!a || !a.preise || !a.preise.length) { melde("Ankaufspreise aufzeichnen", "Kurstabelle nicht lesbar"); return null; }
+    if (a.fehlt.length) melde("Ankaufspreise aufzeichnen", "nicht lesbar: " + a.fehlt.join(", "));
+    if (tick) Reihen.schreibe("preise", { tick: tick.nr, werte: Object.fromEntries(a.preise.map((p) => [p.art, p.cent])) });
+    return a;
+  };
+  const ZUCHT = ["sorte", "menge", "status", "groesse", "platz", "lager"];
+  const zucht = (boxen, tick) => {
+    if (!boxen.length) return;
+    meldeLuecken("Futtertierzucht aufzeichnen", boxen, ZUCHT);
+    Reihen.schreibe("zucht", boxen.map((b) => ({ tick: tick.nr, id: b.box, werte: werteVon(b, ZUCHT) })));
+  };
+  return { melde, werteVon, kolonien, detail, konto, leseTickdauer, tickdauer, lager, hatLager, preise, zucht };
+})();
 // daten/80_sicherung.js
 const Sicherung = (() => {
   const NAME = { n: "Normalserver", s: "Speedserver" };
@@ -3234,7 +3344,7 @@ const Sicherung = (() => {
     }
     return { zeilen: [...zeilen, ...warnungen(p)] };
   };
-  const zaehle = (s) => Reihen.umfang(s).reduce((n, u) => n + (u.reihe === "zustand" ? 0 : u.messungen), 0);
+  const zaehle = (s) => Format.summe(Reihen.umfang(s), (u) => (u.reihe === "zustand" ? 0 : u.messungen));
   const importiere = (text) => {
     const p = pruefe(text), server = [...new Set(p.blaetter.map((b) => b.server))].filter((s) => NAME[s]);
     let neu = 0, optionen = 0;
@@ -3281,7 +3391,7 @@ const Dav = (() => {
     return { url: u.origin + u.pathname.replace(/\/*$/, "/"), unsicher: u.protocol === "http:" };
   };
   const etagVon = (roh) => { const e = String(roh || "").trim().replace(/^W\//i, "").replace(/^"(.*)"$/, "$1").replace(/-(gzip|br|zstd)$/, ""); return e ? '"' + e + '"' : ""; };
-  const base64 = (text) => btoa(Array.from(new TextEncoder().encode(text), (b) => String.fromCharCode(b)).join(""));
+  const base64 = (text) => btoa([...new TextEncoder().encode(text)].map((b) => String.fromCharCode(b)).join(""));
   const ablehnung = (status) => {
     const nr = " (HTTP " + status + ")";
     if (status === 401) return fehler("anmeldung", "Anmeldung abgelehnt" + nr + ": Benutzer oder Passwort falsch.");
@@ -3565,6 +3675,7 @@ const Abgleich = (() => {
   });
   const starte = async ({ server: s = Seite.server, manuell = false, fortschritt = () => {} } = {}) => {
     let z, sp = null;
+    if (Manager.veraltet()) return { art: "besetzt", text: "Diese Seite kam mit der Zurück-Taste und kennt den neuesten Stand nicht. Bitte neu laden." };
     try { z = brauchbar(); sp = await nimm(); } catch (err) { return { art: "fehler", text: err.message }; }
     if (!sp) return { art: "besetzt", text: "Es läuft schon ein Abgleich, vielleicht in einem anderen Tab." };
     const { nr } = Zeit.tick(), vorher = json(TICK(s)), anlauf = vorher.nr === nr ? (vorher.anlauf || 0) + 1 : 1;
@@ -3626,12 +3737,15 @@ const Abgleich = (() => {
   const ABSTAND = 5 * 60000, nochmal = () => (Zeit.tick().minuten < 60 ? 2 : 6); // so oft wird je Tick höchstens nachgefasst
   const offen = (s) => {
     const t = json(TICK(s));
-    return t.nr === Zeit.tick().nr && t.stand === "fertig" && (t.nach || 0) < nochmal() && !json(PAUSE).angehalten && zugang().geprueft && wartet(s);
+    return t.nr === Zeit.tick().nr && t.stand === "fertig" && (t.nach || 0) < nochmal() && pause() !== "angehalten" && zugang().geprueft && wartet(s);
+  };
+  const pause = () => {
+    const p = json(PAUSE), rest = (p.bis || 0) - Zeit.jetzt();
+    return p.angehalten ? "angehalten" : rest > 0 && rest <= 61 * 60000 ? "wartet" : "";
   };
   const faellig = (s) => {
-    if (!zugang().geprueft || besetzt()) return false;
-    const p = json(PAUSE), t = json(TICK(s));
-    if (p.angehalten || (p.bis > Zeit.jetzt() && p.bis - Zeit.jetzt() <= 61 * 60000)) return false;
+    if (!zugang().geprueft || besetzt() || pause()) return false;
+    const t = json(TICK(s));
     if (t.nr !== Zeit.tick().nr) return true;
     return t.stand === "fertig" ? Math.abs(Zeit.jetzt() - t.zeit) >= ABSTAND && offen(s) : t.anlauf < ANLAEUFE;
   };
@@ -3679,7 +3793,7 @@ const Abgleich = (() => {
     const { dateien = {} } = json(MERK(s));
     return (blatt) => { const m = dateien[Ablage.datei(s, blatt)]; return m && m[0] && !m[2] ? m[1] : ""; };
   };
-  return { zugang, setzeZugang, vergissZugang, starte, teste, vonSelbst, zustand, nachweis };
+  return { zugang, setzeZugang, vergissZugang, starte, teste, vonSelbst, pause, zustand, nachweis };
 })();
 // webdav/abgleich.js
 (() => {
@@ -3960,7 +4074,7 @@ const Ui = (() => {
   const nachfrage = ({ inhalt, ja, art = "haupt", beim, nein = "Abbrechen" }) => {
     const vorher = document.activeElement;
     const weg = () => {
-      kasten.remove();
+      Dom.weg(kasten);
       if (vorher && vorher.isConnected) vorher.focus();
     };
     const zurueck = knopf(nein, weg);
@@ -4264,7 +4378,7 @@ const Block = (() => {
   const zusatz = (id, titel, element, { offen, rang = 50 } = {}) => {
     start();
     const alt = zusaetze.get(id);
-    if (!element) { if (alt) { alt.remove(); zusaetze.delete(id); } return; }
+    if (!element) { if (alt) { Dom.weg(alt); zusaetze.delete(id); } return; }
     if (alt) { alt.firstChild.textContent = titel; alt.lastChild.replaceChildren(element); return; }
     const merker = "myr:geraet:block_" + id;
     const d = Dom.bau("details", { class: "myr-zusatz" }, Dom.bau("summary", {}, titel), Dom.bau("div", {}, element));
@@ -4314,7 +4428,7 @@ const Rahmen = (() => {
     const zelle = (menue && menue.parentElement.nextElementSibling) || Dom.eins("#main");
     if (!zelle) { Meldung.fehler("Eigene Seite", new Error("kein Platz für den Inhalt gefunden")); return null; }
     const vorher = [...zelle.childNodes].filter((n) => !(n.classList && n.classList.contains("myr-block")));
-    vorher.forEach((n) => n.remove());
+    vorher.forEach(Dom.weg);
     const teile = {
       vorher, name: null, quelle: null,
       titel: Dom.bau("h2", { class: "myr-titel" }), rechts: Dom.bau("div", { class: "myr-kopf-rechts" }),
@@ -4512,7 +4626,7 @@ const Einstellungen = (() => {
     Rahmen.reiter();
   };
   const felderNeu = () => {
-    for (const z of zeilen.values()) if (z.feld) { z.feld.remove(); z.feld = null; }
+    for (const z of zeilen.values()) if (z.feld) { Dom.weg(z.feld); z.feld = null; }
     gleicheAn();
   };
   const suchwort = () => (suche ? suche.value.trim().toLowerCase() : "");
@@ -4546,7 +4660,7 @@ const Einstellungen = (() => {
     const zeilenDaten = REIHEN.flatMap(([reihe, schluessel]) => {
       const f = finde(schluessel);
       const teile = umfang.filter((u) => u.reihe === reihe || u.reihe.startsWith(reihe + "."));
-      const messungen = teile.reduce((s, u) => s + u.messungen, 0), zeichen = teile.reduce((s, u) => s + u.zeichen, 0);
+      const messungen = Format.summe(teile, (u) => u.messungen), zeichen = Format.summe(teile, (u) => u.zeichen);
       const an = !!f && Option.an(schluessel);
       if (!f && !messungen) return [];
       const letzter = Math.max(0, ...teile.map((u) => u.letzter || 0));
@@ -4556,7 +4670,7 @@ const Einstellungen = (() => {
           klasse: !an ? "myr-leise" : letzter && jeTick ? (letzter >= tick.nr - tick.minuten ? "myr-gut" : "myr-warn") : "" },
         messungen ? Format.ganz(messungen) : "–", kilobyte(zeichen)]];
     });
-    const summe = umfang.reduce((s, u) => s + u.zeichen, 0);
+    const summe = Format.summe(umfang, (u) => u.zeichen);
     return [Ui.tabelle({ spalten: ["Reihe", "Letzter Stand", { titel: "Messungen", zahl: true }, { titel: "Größe", zahl: true }], zeilen: zeilenDaten }),
       Dom.bau("p", { class: "myr-leise" }, "Zusammen " + kilobyte(summe) + " auf dem " + SERVER[Seite.server] + ".")];
   };
@@ -4614,14 +4728,14 @@ const Einstellungen = (() => {
       setTimeout(() => URL.revokeObjectURL(a.href), 10000);
       melde("Die Datei liegt im Download-Ordner deines Browsers.", "gut");
     };
-    const kopieren = () => navigator.clipboard.writeText(text()).then(() => melde("Kopiert. Jetzt in eine Textdatei oder eine Notiz einfügen.", "gut"),
+    const kopieren = () => (navigator.clipboard ? navigator.clipboard.writeText(text()) : Promise.reject()).then(() => melde("Kopiert. Jetzt in eine Textdatei oder eine Notiz einfügen.", "gut"),
       () => melde("Der Browser erlaubt das Kopieren nicht. Bitte als Datei speichern.", "warn"));
     const pruefe = (inhalt) => {
       let v;
       try { v = Sicherung.vorschau(inhalt); } catch (err) { melde(err.message, "schlecht"); return; }
       platz.replaceChildren(Ui.nachfrage({
         inhalt: Dom.bau("div", {}, absatz(Dom.bau("b", {}, "Das steht in der Datei:")), Dom.bau("ul", {}, ...v.zeilen.map((z) => Dom.bau("li", {}, z))),
-          absatz("Messungen kommen zu den vorhandenen dazu, nichts geht verloren. Einstellungen und Listen werden ersetzt.")),
+          absatz("Messungen kommen zu den vorhandenen dazu, nichts geht verloren. Einstellungen und Eingabefelder werden ersetzt.")),
         ja: "Importieren",
         beim: () => { try { melde(Sicherung.import(inhalt), "gut"); felderNeu(); } catch (err) { melde(err.message, "schlecht"); } }
       }));
@@ -4666,7 +4780,7 @@ const Einstellungen = (() => {
     const hier = SERVER[Seite.server];
     return [ueberschrift("Löschen"),
       Dom.bau("div", { class: "myr-leiste" },
-        Ui.knopf("Nur " + hier + " …", () => frage(Seite.server, "Gelöscht werden alle Aufzeichnungen vom " + hier + " auf diesem Gerät. Der andere Server, Einstellungen und Listen bleiben."), { art: "ernst" }),
+        Ui.knopf("Nur " + hier + " …", () => frage(Seite.server, "Gelöscht werden alle Aufzeichnungen vom " + hier + " auf diesem Gerät. Der andere Server, Einstellungen, Sammlung, Markierungen und andere Listen bleiben."), { art: "ernst" }),
         Ui.knopf("Alles …", () => frage(null, "Gelöscht werden die Aufzeichnungen beider Server und alle Einstellungen, Listen und Notizen auf diesem Gerät."), { art: "ernst" })),
       platz];
   };
@@ -4828,8 +4942,8 @@ const Verlauf = (() => {
   const reihenUm = (tick) => ["konto", "preise", ...LAGER.map((l) => "lager." + l[0]), "zucht", "kolonie", "detail"]
     .flatMap((reihe) => Reihen.lies(reihe, { ab: tick, bis: tick }).map(({ id }) => ({ reihe, id })));
   const loescheZeile = (m, z) => {
-    if (m.suche) Reihen.loesche("funde", { zeit: z.ms, werte: z.werte });
-    else (alleReihen ? reihenUm(z.tick) : [{ reihe: m.reihe, id: null }]).forEach(({ reihe, id }) => Reihen.loesche(reihe, { tick: z.tick, id }));
+    Reihen.loesche(m.suche ? [{ reihe: "funde", zeit: z.ms, werte: z.werte }]
+      : (alleReihen ? reihenUm(z.tick) : [{ reihe: m.reihe, id: null }]).map((x) => ({ ...x, tick: z.tick })));
   };
   const messungen = (ziel, neu) => {
     const m = MESSREIHEN.find((x) => x.id === messreihe), zeilen = neueste(m, messzeilen + 1), mehr = zeilen.length > messzeilen;
@@ -4919,7 +5033,7 @@ const Verlauf = (() => {
     const a = Dom.bau("a", { href: adresse, download: "Myrmidon_" + nameVon(k).replace(/[^\wäöüÄÖÜß-]+/g, "_") + "_" + k.id + "_" + b.j + "-" + zwei(b.m) + "-" + zwei(b.t) + ".csv" });
     document.body.append(a);
     a.click();
-    setTimeout(() => { a.remove(); URL.revokeObjectURL(adresse); }, 1000);
+    setTimeout(() => { Dom.weg(a); URL.revokeObjectURL(adresse); }, 1000);
   };
   let koloniezeilen = 60;
   const kolonieTabelle = (k) => (ziel, neu) => {
@@ -4929,7 +5043,7 @@ const Verlauf = (() => {
     const frage = (z) => platz.replaceChildren(Ui.nachfrage({
       inhalt: Dom.bau("div", {}, absatz(Dom.bau("b", {}, "Diese Zeile löschen?")), absatz(nameVon(k) + ", " + Zeit.text(z.tick * MINUTE) + ": " + Format.ganz(z.werte.arbeiterinnen) + " Arbeiterinnen, " + Format.ganz(z.werte.punkte) + " Punkte"),
         absatz("Futter, Ausbruchschutz und Belegung dieses Zeitpunkts verschwinden mit. " + ENDGUELTIG)),
-      ja: "Löschen", art: "ernst", beim() { Reihen.loesche("kolonie", { tick: z.tick, id: k.id }); Reihen.loesche("detail", { tick: z.tick, id: k.id }); Rahmen.neu(); }
+      ja: "Löschen", art: "ernst", beim() { Reihen.loesche(["kolonie", "detail"].map((reihe) => ({ reihe, tick: z.tick, id: k.id }))); Rahmen.neu(); }
     }));
     ziel.append(platz, Dom.bau("div", { class: "myr-messungen" }, Ui.tabelle({
       spalten: ["Zeitpunkt", "", ...spalten.map((s) => ({ titel: s[0], zahl: s[2] }))],
@@ -5001,7 +5115,7 @@ const Verlauf = (() => {
   const artNachName = (n) => (/(körner|samen)$/i.test(n) ? "Körner" : /blätter$/i.test(n) ? "Blätter" : "Protein");
   const GRUPPEN = [["Zuckerhaltig", "Zucker", GELB], ["Protein", "Protein", ORANGE], ["Körner", "Körner", LILA], ["Blätter", "Blätter", GRUEN]];
   const gewicht = (hoechstens) => (hoechstens >= 5000 ? { text: (g) => Format.dez(g / 1000, g >= 100000 ? 0 : 1) + " kg" } : { text: mit(Format.ganz, "g") });
-  const hoechster = (reihen) => reihen.reduce((m, r) => r.punkte.reduce((n, p) => Math.max(n, p[1] || 0), m), 0);
+  const hoechster = (reihen) => { let m = 0; for (const r of reihen) for (const p of r.punkte) m = Math.max(m, p[1] || 0); return m; };
   const lager = (ziel) => {
     const ticks = inTicks(spanne(raum));
     let futter = null, zubehoer = null, gruppen = null;
@@ -5034,7 +5148,7 @@ const Verlauf = (() => {
       diagramm({ titel: "Zubehör (Stück)", leer, daten: () => ({ reihen: jeName(liesZubehoer(), namen(liesZubehoer())), von: 0 }) }));
   };
   let fenster = null;
-  const zu = () => { if (fenster) { fenster.remove(); fenster = null; } };
+  const zu = () => { if (fenster) { Dom.weg(fenster); fenster = null; } };
   const kleineKurve = (link, feld, titel, text) => {
     zu();
     const liesSeit = (ab) => punkteVon(Reihen.lies("konto", ab ? { ab: Math.ceil(ab / MINUTE) } : {}), feld).filter((p) => p[1] !== null);
@@ -5044,7 +5158,9 @@ const Verlauf = (() => {
     fenster = Dom.bau("div", { class: "myr-kurvenfenster" }, Dom.bau("b", {}, titel), bild);
     document.body.append(fenster);
     if (Diagramm.linien(bild, { reihen: [{ name: "", punkte }], klein: true, hoehe: 80, text, titel, luecke: LUECKE })) {
-      const werte = punkte.map((p) => p[1]), von = werte.reduce((a, b) => Math.min(a, b)), bis = werte.reduce((a, b) => Math.max(a, b));
+      const werte = punkte.map((p) => p[1]);
+      let von = Infinity, bis = -Infinity;
+      for (const w of werte) { von = Math.min(von, w); bis = Math.max(bis, w); }
       fenster.append(Dom.bau("div", {}, "Min " + text(von) + " · Max " + text(bis)), Dom.bau("div", {}, "Zuletzt " + text(werte[werte.length - 1])),
         Dom.bau("div", { class: "myr-leise" }, Zeit.text(punkte[0][0]) + " bis " + Zeit.text(punkte[punkte.length - 1][0])), Dom.bau("div", { class: "myr-leise" }, "Klick: Verlauf"));
     } else bild.append("Noch zu wenige Messungen. Einschalten unter Daten: „Geld, Punkte, Ticklänge“.");
@@ -5221,7 +5337,7 @@ try {
     const teile = [Format.ganz(texte.length) + (texte.length === 1 ? " Suche" : " Suchen") + " gespeichert"];
     if (art === "ameisen") {
       const n = texte.map((t) => /(\d[\d.]*)\s+Königin(?:nen)?\s+gefunden/i.exec(t)).map((m) => (m ? Format.leseZahl(m[1]) : null));
-      if (!n.includes(null)) { const k = n.reduce((a, b) => a + b, 0); teile.push(Format.ganz(k) + (k === 1 ? " Königin" : " Königinnen") + " gefunden"); }
+      if (!n.includes(null)) { const k = Format.summe(n); teile.push(Format.ganz(k) + (k === 1 ? " Königin" : " Königinnen") + " gefunden"); }
     } else {
       const je = new Map();
       for (const t of texte) {
@@ -5238,7 +5354,7 @@ try {
     const stand = ansicht[art], da = Dom.eins(".myr-altefunde[data-suche='" + art + "']");
     const was = JSON.stringify([alte.length, alle.length, alte[0] || null, stand]);
     if (da && da.myrStand === was && da.previousElementSibling === tabelle) return;
-    if (da) da.remove();
+    Dom.weg(da);
     if (!alte.length) return;
     const neu = () => { zeigeAlte(art, liste, tabelle); if (Option.an("suche_gesucht")) gesuchte(); };
     const knopf = (text, fn) => Dom.bau("button", { type: "button", onclick: () => { fn(); neu(); } }, text);
@@ -5545,7 +5661,7 @@ try {
       Dom.stil("myr-schnee", SCHNEE);
       const FARBEN = ["#aaaacc", "#ddddff", "#ccccdd", "#f3f3f3", "#f0ffff"], SCHRIFT = ["Arial Black", "Arial Narrow", "Times", "Comic Sans MS"];
       const zufall = (von, bis) => von + Math.random() * (bis - von), eins = (liste) => liste[Math.floor(Math.random() * liste.length)];
-      kopf.append(Dom.bau("div", { class: "myr-schnee", "aria-hidden": "true" }, Array.from({ length: 30 }, () => {
+      kopf.append(Dom.bau("div", { class: "myr-schnee", "aria-hidden": "true" }, [...new Array(30).keys()].map(() => {
         const groesse = Math.round(zufall(10, 22));
         return Dom.bau("i", { style: `left:${zufall(0, 97).toFixed(1)}%;font-size:${groesse}px;font-family:${eins(SCHRIFT)};color:${eins(FARBEN)};--weit:${groesse}px;--hoehe:${zufall(0, 88).toFixed(0)}%;`
           + `--dauer:${zufall(4, 8).toFixed(1)}s;--wehen:${(groesse * 0.16).toFixed(1)}s;--ab:-${zufall(0, 8).toFixed(1)}s` }, "*");
@@ -5739,7 +5855,7 @@ button.myr-stern:focus-visible{outline:2px solid var(--m-merk)}
         if (mitAnteil) teile.push(...ausgewachsen(k, art, max));
       }
       const alt = Dom.eins(".myr-punkte", k.zellen.punkte);
-      if (!teile.length) { if (alt) alt.remove(); continue; }
+      if (!teile.length) { Dom.weg(alt); continue; }
       erneuere(alt, teile, () => Dom.bau("span", { class: "myr-punkte" }, teile.map((t) => [" ", Ui.tip(Dom.bau("span", { class: t.klasse }, t.text), t.tip)])),
         (neu) => (Dom.eins(":scope > center", k.zellen.punkte) || k.zellen.punkte).append(neu));
     }
@@ -5826,7 +5942,7 @@ button.myr-stern:focus-visible{outline:2px solid var(--m-merk)}
         const balken = balkenVon(k, name), zelle = balken && balken.closest("td");
         if (!lesbar(k, "Hunger bei einer Kolonie", feld) || !zelle || k[feld] === null) continue;
         let huelle = Dom.eins(".myr-gerundet", zelle), genau = Dom.eins(".myr-genau", zelle);
-        if (k.gerundet.includes(feld)) { if (genau) { genau.remove(); huelle.hidden = false; } continue; }
+        if (k.gerundet.includes(feld)) { if (genau) { Dom.weg(genau); huelle.hidden = false; } continue; }
         const text = String(k[feld]).replace(".", ",") + "%";
         if (genau && genau.textContent.trim() === text) continue;
         if (!huelle) {
@@ -6012,20 +6128,51 @@ button.myr-stern:focus-visible{outline:2px solid var(--m-merk)}
   });
 })();
 } catch (err) { Meldung.fehler("Laden von bereiche/ameisenzimmer.js", err); }
+// bereiche/aufgestellt.js
+try {
+(() => {
+  const TAG = 86400000, MINUTE = 60000;
+  const angabe = (kolonie, beginn, letzter, tick) => {
+    if (!kolonie || kolonie.von === tick.nr) {
+      const laeuft = Option.an("rec_kolonien") || tick.nr - letzter <= 3 * tick.minuten;
+      return laeuft ? { text: "dieser Tick", tip: "In diesem Tick zum ersten Mal aufgezeichnet." } : null;
+    }
+    const ms = kolonie.von * MINUTE, tage = Math.floor((Zeit.jetzt() - ms) / TAG), wann = Zeit.kurz(ms);
+    const seit = "seit " + (tage < 2 ? wann : wann.replace(/ \d\d:\d\d$/, "")) + (tage < 2 ? "" : " (" + Format.ganz(tage) + " Tage)");
+    return kolonie.von === beginn
+      ? { text: "mindestens " + seit, tip: "Stand schon hier, als die Aufzeichnung begann: " + Zeit.text(ms) + "." }
+      : { text: seit, tip: "Zum ersten Mal aufgezeichnet: " + Zeit.text(ms) + "." };
+  };
+  Register.funktion({
+    schluessel: "aufgestellt_seit",
+    titel: "Aufgestellt seit", kurz: "erster aufgezeichneter Tick jeder Kolonie",
+    mehr: "In der Übersicht und in der Einzelansicht steht bei jeder Kolonie, seit wann sie aufgestellt ist. Das Spiel verrät das nicht, darum zählt der erste Tick mit Aufzeichnung. Kolonien, die beim Beginn der Aufzeichnung schon da waren, "
+      + "sind älter; bei ihnen steht „mindestens seit“. Nach dem Wiederaufstellen hat eine Kolonie eine neue Nummer und beginnt von vorn, außer du ziehst ihren alten Verlauf um (Einstellungen, Daten).",
+    reiter: "ameisenzimmer", gruppe: "Formicarien", hinweis: ["rec_kolonien"], seiten: ["uebersicht", "kolonie"],
+    erneut() {
+      const einzeln = Seite.art === "kolonie" ? LeseKolonie(document) : null, hier = einzeln ? [einzeln] : LeseUebersicht(document) || [];
+      const alle = Reihen.kolonien(), tick = Zeit.tick();
+      const beginn = Math.min(...alle.map((k) => k.von)), letzter = Math.max(...alle.map((k) => k.bis));
+      for (const k of hier) {
+        if (Dom.eins(".myr-aufgestellt", k.el)) continue;
+        const zeile = k.zellen.formi && k.zellen.formi.closest("tr");
+        if (!k.id || !zeile) { Meldung.fehler("Aufgestellt seit", new Error("Kolonie ohne Nummer oder ohne Zeile „Formicarium“")); continue; }
+        const a = angabe(alle.find((x) => x.id === k.id), beginn, letzter, tick);
+        if (a) zeile.after(Dom.bau("tr", { class: "myr-aufgestellt" }, Dom.bau("td", {}, "Aufgestellt: "), Dom.bau("td", {}, Ui.tip(Dom.bau("span", {}, a.text), a.tip))));
+      }
+    }
+  });
+})();
+} catch (err) { Meldung.fehler("Laden von bereiche/aufgestellt.js", err); }
 // bereiche/aufzeichnung.js
 try {
 (() => {
   const GRUPPE = { reiter: "daten", gruppe: "Je Tick aufzeichnen" }, GELEGENHEIT = { reiter: "daten", gruppe: "Bei Gelegenheit aufzeichnen" };
   const FRUEH = 10; // vor allen Anzeigen: Die bauen Tabellen um
-  const melde = (wo, text) => Meldung.fehler(wo, new Error(text));
+  const { melde } = Messen;
   const seitentick = () => {
     const t = Zeit.geladen === null || !Seite.angemeldet ? null : Zeit.tick(Zeit.geladen);
     return t && t.fertig ? t : null;
-  };
-  const werteVon = (e, felder) => Object.fromEntries(felder.map((f) => [f, (e.gerundet || []).includes(f) ? null : e[f]]));
-  const meldeLuecken = (wo, liste, felder) => {
-    const weg = new Set(liste.flatMap((e) => [...e.fehlt, ...(e.gerundet || []).map((f) => f + " (nur gerundet)")]).filter((f) => felder.includes(f.split(" ")[0])));
-    if (weg.size) melde(wo, "nicht lesbar: " + [...weg].join(", "));
   };
   const HALTBAR = 120000;
   const merkzettel = (name) => ({
@@ -6055,8 +6202,6 @@ try {
     document.addEventListener("submit", horch, true);
   };
   const feldwert = (form, name) => { const e = Dom.eins("[name='" + name + "']", form); return e ? String(e.value).trim() : ""; };
-  const KOLONIE = ["art", "koeniginnen", "arbeiterinnen", "eier", "larven", "puppen", "punkte", "nest", "formi", "hungerZucker", "hungerProtein", "pilz", "koerner"];
-  const nummernDerLinks = () => new Set(Dom.alle("#main a[href*='cat=9']").map((a) => Lesen.parameter(Lesen.verweis(a), "id")).filter(Boolean));
   const ENTWICKLUNG = ["arbeiterinnen", "eier", "larven", "puppen", "punkte"];
   const entwicklung = (k, tick) => {
     const vor = Reihen.lies("kolonie", { id: k.id, ab: tick.nr - 7 * 1440, bis: tick.nr - 1 }).pop();
@@ -6076,29 +6221,10 @@ try {
       + "In der Übersicht nennt der Tooltip an den Zahlen, wie viele es seit der letzten Messung je Stunde mehr oder weniger wurden. Kein zusätzlicher Abruf. Gleich nach dem Tickwechsel rechnet das Spiel noch, dann wird nichts festgehalten.",
     marken: [["daten", "ca. 35 B je Kolonie und Tick"]], seiten: ["uebersicht"], rang: FRUEH, alt: "eba_enable_formi_statistic",
     start() {
-      const wo = "Kolonien aufzeichnen", liste = LeseUebersicht(document), tick = seitentick();
-      if (!liste) { melde(wo, "Übersicht nicht erkannt"); return; }
-      if (!tick) return;
-      meldeLuecken(wo, liste, ["id", ...KOLONIE]);
-      const lesbar = liste.filter((k) => k.id);
-      if (lesbar.length) Reihen.schreibe("kolonie", lesbar.map((k) => ({ tick: tick.nr, id: k.id, werte: werteVon(k, KOLONIE) })));
-      const gelesen = new Set(lesbar.map((k) => k.id)), links = nummernDerLinks();
-      if (lesbar.length === liste.length && gelesen.size === liste.length && [...links].every((id) => gelesen.has(id))) {
-        Reihen.schreibe("konto", { tick: tick.nr, werte: { kolonien: liste.length } });
-      } else melde(wo, "Übersicht unvollständig: " + gelesen.size + " von " + Math.max(liste.length, links.size) + " Kolonien");
-      lesbar.forEach((k) => entwicklung(k, tick));
+      const tick = seitentick();
+      Messen.kolonien(document, tick).forEach((k) => entwicklung(k, tick));
     }
   });
-  const DETAIL = ["futter", "schutzArt", "schutz", "belegungNest", "belegungFormi"];
-  const schreibeDetail = (k, tick) => {
-    const ohneNest = !k.nest || /^kein/i.test(k.nest);
-    meldeLuecken("Futter und Ausbruchschutz aufzeichnen", [ohneNest ? { ...k, fehlt: k.fehlt.filter((f) => f !== "belegungNest") } : k], DETAIL);
-    const werte = werteVon(k, DETAIL);
-    if (DETAIL.every((f) => werte[f] === null)) return false;
-    if (werte.futter) werte.futter = werte.futter.map(({ name, gramm, zustand, posten }) => ({ name, gramm, zustand, posten }));
-    Reihen.schreibe("detail", { tick: tick.nr, id: k.id, werte });
-    return true;
-  };
   Register.funktion({
     schluessel: "rec_futter", ...GRUPPE,
     titel: "Futter, Ausbruchschutz, Belegung", kurz: "aus der Detailansicht",
@@ -6111,7 +6237,7 @@ try {
         const tick = seitentick(), k = tick && LeseKolonie(document);
         if (!tick) return;
         if (!k || !k.id) { melde("Futter und Ausbruchschutz aufzeichnen", "Einzelansicht nicht lesbar"); return; }
-        if (!Reihen.hat("detail", tick.nr, k.id)) schreibeDetail(k, tick);
+        if (!Reihen.hat("detail", tick.nr, k.id)) Messen.detail(k, tick);
         return;
       }
       for (const { id, el } of LeseUebersicht(document) || []) {
@@ -6123,7 +6249,7 @@ try {
           dann(doc, tick) {
             const k = LeseKolonie(doc);
             if (!k || k.id !== id) throw new Error("Einzelansicht nicht lesbar");
-            return schreibeDetail(k, tick);
+            return Messen.detail(k, tick);
           }
         });
       }
@@ -6140,11 +6266,8 @@ try {
       + "Sie hilft auch, das Ende der Berechnung genauer zu treffen.",
     marken: [["abruf", "1 Abruf je Tick"]], seiten: "*", rang: FRUEH, alt: "eba_enable_global_statistic",
     start() {
-      const tick = seitentick(), stand = tick && LeseStatus(document);
-      if (stand) {
-        meldeLuecken("Geld und Punkte aufzeichnen", [stand], ["geld", "punkte"]);
-        Reihen.schreibe("konto", { tick: tick.nr, werte: { geld: stand.geld, punkte: stand.punkte } });
-      }
+      const tick = seitentick();
+      if (tick) Messen.konto(document, tick);
       Abruf.jeTick({
         id: "tickdauer", titel: "Ticklänge", pfad: "/stats.php?s=serverstats", offen: Seite.art === "statistik-server",
         wenn({ nr }) {
@@ -6152,35 +6275,10 @@ try {
           if (ms) Zeit.setzeTickdauer(ms);
           return !ms;
         },
-        dann(doc, { nr }) {
-          const s = LeseServer(doc);
-          if (!s || s.tickDauer === null) throw new Error("Dauer des letzten Ticks nicht lesbar");
-          Zeit.setzeTickdauer(s.tickDauer);
-          Reihen.schreibe("konto", { tick: nr, werte: { tickdauer: s.tickDauer } });
-        }
+        dann: Messen.tickdauer
       });
     }
   });
-  const LAGER = ["futter", "zubehoer", "nester", "moebel", "ameisen"];
-  const schreibeLager = (doc, { nr }) => {
-    const l = LeseLager(doc);
-    if (!l) throw new Error("Lager nicht erkannt");
-    if (l.fehlt.length) melde("Lagerbestand aufzeichnen", "nicht lesbar: " + l.fehlt.join(", "));
-    const da = LAGER.filter((a) => l[a]);
-    for (const a of da) {
-      let werte;
-      if (a === "ameisen") {
-        const je = new Map();
-        for (const { art, koeniginnen, arbeiterinnen } of l.ameisen) {
-          const e = je.get(art) || { koeniginnen: 0, arbeiterinnen: 0 };
-          je.set(art, { koeniginnen: e.koeniginnen + koeniginnen, arbeiterinnen: e.arbeiterinnen + arbeiterinnen });
-        }
-        werte = Object.fromEntries(je);
-      } else werte = Object.fromEntries(l[a].map((p) => [p.name, p.menge]));
-      Reihen.schreibe("lager." + a, { tick: nr, werte });
-    }
-    return da.length > 0;
-  };
   Register.funktion({
     schluessel: "rec_lager", ...GRUPPE,
     titel: "Lagerbestand", kurz: "Futter, Zubehör, Behausungen, Möbel, Ameisen",
@@ -6189,8 +6287,8 @@ try {
     start() {
       Abruf.jeTick({
         id: "lager", titel: "Lager", pfad: "/ameisenzimmer.php?cat=2", offen: Seite.art === "lager",
-        wenn: ({ nr }) => !LAGER.every((a) => Reihen.hat("lager." + a, nr, null)),
-        dann: schreibeLager
+        wenn: (tick) => !Messen.hatLager(tick),
+        dann: Messen.lager
       });
     }
   });
@@ -6220,11 +6318,8 @@ try {
       + "Unter der Kurstabelle erscheint je Art ein Diagramm mit Minimum, Maximum und Spanne.",
     hinweis: ["ankauf_menue"], seiten: ["ankauf"], rang: FRUEH, alt: "eba_enable_shop_price_history",
     start() {
-      const a = LeseAnkauf(document), tick = seitentick();
-      if (!a || !a.preise || !a.preise.length) { melde("Ankaufspreise aufzeichnen", "Kurstabelle nicht lesbar"); return; }
-      if (a.fehlt.length) melde("Ankaufspreise aufzeichnen", "nicht lesbar: " + a.fehlt.join(", "));
-      if (tick) Reihen.schreibe("preise", { tick: tick.nr, werte: Object.fromEntries(a.preise.map((p) => [p.art, p.cent])) });
-      preisDiagramme(a);
+      const a = Messen.preise(document, seitentick());
+      if (a) preisDiagramme(a);
     },
     erneut() {
       if (Dom.eins(".myr-preise")) return;
@@ -6233,13 +6328,8 @@ try {
     },
     zustand: () => (Option.an("ankauf_menue") ? { text: "stündlich mit den Menüpreisen, sonst beim Öffnen der Seite „Ankauf“" } : { text: "nur beim Öffnen der Seite „Ankauf“, denn die Menüpreise sind aus", art: "warn" })
   });
-  const ZUCHT = ["sorte", "menge", "status", "groesse", "platz", "lager"], WECHSEL = ["sorte", "menge", "status", "groesse"];
+  const WECHSEL = ["sorte", "menge", "status", "groesse"];
   const zuchtZettel = merkzettel("myr-zucht");
-  const schreibeZucht = (boxen, tick) => {
-    if (!boxen.length) return;
-    meldeLuecken("Futtertierzucht aufzeichnen", boxen, ZUCHT);
-    Reihen.schreibe("zucht", boxen.map((b) => ({ tick: tick.nr, id: b.box, werte: werteVon(b, ZUCHT) })));
-  };
   const schreibeWechsel = (boxen, tick, absicht) => {
     const bisher = new Map();
     const merke = (box, w) => bisher.set(box, JSON.stringify(WECHSEL.map((f) => w[f])));
@@ -6247,7 +6337,7 @@ try {
     for (const { werte } of Reihen.lies("zucht.wechsel", { ab: tick.beginn })) merke(String(werte.box), werte);
     const neu = [];
     for (const b of boxen) {
-      const w = werteVon(b, WECHSEL), aktion = absicht && absicht.box === b.box ? absicht.aktion : null;
+      const w = Messen.werteVon(b, WECHSEL), aktion = absicht && absicht.box === b.box ? absicht.aktion : null;
       if (WECHSEL.some((f) => w[f] === null)) continue;
       const da = bisher.get(b.box), anders = da !== undefined && da !== JSON.stringify(WECHSEL.map((f) => w[f]));
       if (anders || (da === undefined && aktion)) neu.push({ zeit: Zeit.geladen, werte: { box: b.box, ...w, aktion } });
@@ -6275,12 +6365,12 @@ try {
         if (!boxen) melde("Futtertierzucht aufzeichnen", "Seite nicht erkannt");
         if (boxen && tick) {
           schreibeWechsel(boxen, tick, absicht);
-          schreibeZucht(boxen, tick);
+          Messen.zucht(boxen, tick);
           if (tick.nr === Zeit.tick().nr) Abruf.hakeAb("zucht");
           return;
         }
       }
-      Abruf.jeTick({ id: "zucht", titel: "Futtertierzucht", pfad: "/ameisenzimmer.php?cat=8", dann: (doc, t) => { schreibeZucht(LeseZucht(doc) || [], t); } });
+      Abruf.jeTick({ id: "zucht", titel: "Futtertierzucht", pfad: "/ameisenzimmer.php?cat=8", dann: (doc, t) => { Messen.zucht(LeseZucht(doc) || [], t); } });
     }
   });
   const futterZettel = merkzettel("myr-fuetterung");
@@ -6487,7 +6577,7 @@ ${KNOPF}:disabled{border-color:var(--m-linie);background:none;color:var(--m-leis
  /* Eine Kolonie soll nicht viel höher werden als im Original, sonst passen weniger auf den Bildschirm */
  ${KOLONIE}{line-height:1.3}
  ${KOLONIE} table.liste>tbody>tr>td{padding-top:2px;padding-bottom:2px}
- ${KOLONIE} #group>center>a[href*='cat=9']{margin-top:3px;padding-top:2px;padding-bottom:2px}
+ ${KOLONIE} :is(#group>center>a[href*='cat=9'],.myr-verlauf-link>a){margin-top:3px;padding-top:2px;padding-bottom:2px}
  #main #shopitem:has(>table>tbody>tr>td:nth-child(2)>center>table.liste){padding:8px 14px}
  ${MARKT}{white-space:nowrap}
  #main #shopitem table.liste td.liste:first-child{white-space:nowrap}
@@ -6629,7 +6719,7 @@ try {
     const zweige = Forschung.alle(), zaehler = zaehlerLage(g), m = {};
     const bedingungen = new Map(zweige.map((z) => [z.id, z.stufen.map((s, i) => Forschung.bedingungen(z.id, i + 1))]));
     for (const { id, stufen } of zweige) {
-      const alle = Array.from({ length: stufen.length + 1 }, (x, i) => i);
+      const alle = [...new Array(stufen.length + 1).keys()];
       m[id] = id in g.stand ? [g.stand[id]] : fertig.has(id) ? [stufen.length] : alle.filter((n) => n >= (g.mindestens[id] || 0));
     }
     const sicher = (b) => (b.zweig ? Math.min(...m[b.zweig]) >= b.stufe : zaehler(b).ja);
@@ -6825,12 +6915,12 @@ try {
   const wert = (stand, zeile) => {
     if (zeile.startsWith("@")) {
       if (!stand.ameisen) return "–";
-      const treffer = suche(stand.ameisen, zeile.slice(1).trim()), summe = (feld) => zahl(treffer.reduce((s, a) => s + a[feld], 0));
+      const treffer = suche(stand.ameisen, zeile.slice(1).trim()), summe = (feld) => zahl(Format.summe(treffer, (a) => a[feld]));
       return summe("koeniginnen") + "/" + summe("arbeiterinnen");
     }
     const da = ABSCHNITTE.map((a) => stand[a] || null), genau = da.filter((a) => a && hat(a, zeile));
-    if (genau.length) return zahl(genau.reduce((s, a) => s + a[zeile], 0));
-    return da.includes(null) ? "–" : zahl(da.flatMap((a) => suche(a, zeile)).reduce((s, n) => s + n, 0));
+    if (genau.length) return zahl(Format.summe(genau, (a) => a[zeile]));
+    return da.includes(null) ? "–" : zahl(Format.summe(da.flatMap((a) => suche(a, zeile))));
   };
   const zeige = (stand) => {
     const zeilen = Option.feld("inventar").trim().split(/\r?\n/).map((z) => z.trim());
@@ -6939,7 +7029,7 @@ tr[data-myr-kurs="hoechst"]>td{color:#fff;background:#8b0000;font-weight:bold}
       return tr;
     });
     const el = Dom.bau("div", { class: "myr-kurse" }, Dom.bau("table", null, alt ? Dom.bau("caption", null, "Stand: " + Zeit.kurz(stand.tick * 60000)) : null, Dom.bau("tbody", null, zeilen)));
-    Dom.alle("#menu .myr-kurse").forEach((e) => e.remove());
+    Dom.alle("#menu .myr-kurse").forEach(Dom.weg);
     const link = Dom.alle("#menu a").find((a) => /(^|\/)shop\.php$/.test(a.getAttribute("href") || ""));
     if (link) link.toggleAttribute("data-myr-kurse", !handy);
     if (handy) Block.zusatz("ankauf", "Ankaufspreise", el, { rang: 60 });
@@ -7031,7 +7121,7 @@ tr[data-myr-kurs="hoechst"]>td{color:#fff;background:#8b0000;font-weight:bold}
     if (luecken.length) Meldung.fehler("Kleinanzeigen lesen", new Error("nicht lesbar: " + luecken.join(", ")));
     if (!a.tabelle) return null;
     stil();
-    Dom.alle(".myr-mehr", a.tabelle).forEach((e) => e.remove());
+    Dom.alle(".myr-mehr", a.tabelle).forEach(Dom.weg);
     a.zeilen.forEach((z) => z.el.removeAttribute("data-myr-weg"));
     offen = { ...a, anzahl: a.tabelle.rows.length, fertig: new Set(), linien: false };
     return offen;
@@ -7068,7 +7158,7 @@ tr[data-myr-kurs="hoechst"]>td{color:#fff;background:#8b0000;font-weight:bold}
       rest.forEach((z) => z.el.setAttribute("data-myr-weg", grund));
       const [vor, text, nach] = knopf(rest.length);
       const zeige = () => {
-        marke.remove();
+        Dom.weg(marke);
         rest.forEach((z) => z.el.removeAttribute("data-myr-weg"));
         if (beimZeigen) beimZeigen(erste, rest);
         if (a.linien) zeichneLinien(a);
@@ -7155,7 +7245,7 @@ tr[data-myr-kurs="hoechst"]>td{color:#fff;background:#8b0000;font-weight:bold}
       v.posten.forEach(({ name, el }) => {
         const art = ameisen ? Arten.finde(name) : null;
         if (ameisen && !art) { Meldung.fehler("Auswahlliste nach Kategorie", new Error("unbekannte Art: " + name)); return; }
-        if ((ameisen ? art.gruppe : ZUBEHOER.test(name) ? 2 : 1) !== nr) el.remove();
+        if ((ameisen ? art.gruppe : ZUBEHOER.test(name) ? 2 : 1) !== nr) Dom.weg(el);
       });
     }
   });
@@ -7241,7 +7331,7 @@ try {
     if (luecken.length) Meldung.fehler("Nachrichten lesen", new Error("nicht lesbar: " + luecken.join(", ")));
     if (!n.tabelle || !n.zeilen) return null;
     stil();
-    Dom.alle(".myr-weitere", n.tabelle).forEach((e) => e.remove());
+    Dom.alle(".myr-weitere", n.tabelle).forEach(Dom.weg);
     n.zeilen.forEach((z) => z.el.removeAttribute("data-myr-weg"));
     post = { ...n, anzahl: n.tabelle.rows.length, fertig: new Set(), gruppen: [] };
     return post;
@@ -7278,7 +7368,7 @@ try {
         const gruppe = { erste, rest };
         const zeige = () => {
           p.gruppen = p.gruppen.filter((g) => g !== gruppe);
-          marke.remove();
+          Dom.weg(marke);
           rest.forEach((z) => z.el.removeAttribute("data-myr-weg"));
         };
         const marke = Dom.bau("span", { class: "myr-weitere" }, " (", Dom.bau("button", { type: "button", title: "Einzeln zeigen", onclick: () => Beobachter.still(zeige) }, "+" + rest.length), ")");
@@ -7298,7 +7388,7 @@ try {
     erneut: einmal("filter", (p) => {
       const begriffe = Option.zeilen("nachrichten_filter").map((b) => b.replace(/\s+/g, " "));
       const weg = p.zeilen.filter((z) => z.absender !== null && begriffe.some((b) => z.absender.includes(b)));
-      weg.forEach((z) => z.el.remove());
+      weg.forEach((z) => Dom.weg(z.el));
       p.zeilen = p.zeilen.filter((z) => !weg.includes(z));
       p.anzahl = p.tabelle.rows.length;
     })
@@ -7429,7 +7519,10 @@ try {
 .myr-zuchtrechner>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0 0 6px}
 .myr-zuchtrechner>div:first-child{flex-wrap:nowrap}
 .myr-zuchtrechner input[type=range]{flex:1 1 150px;width:150px;min-width:60px;margin:0;accent-color:var(--m-akzent)}
-.myr-zuchtrechner output{display:block;font-weight:bold}
+.myr-zuchtrechner .myr-fest{display:grid}
+.myr-zuchtrechner .myr-fest>*,.myr-zuchtrechner .myr-fest::after{grid-area:1/1}
+.myr-zuchtrechner .myr-fest::after{visibility:hidden;content:attr(data-laengster)}
+.myr-zuchtrechner>.myr-fest{font-weight:bold}
 .myr-zuchtrechner button,.myr-zuchtrechner select{margin:0;padding:4px 9px;border:1px solid var(--m-rand);border-radius:4px;background:var(--m-tief);color:var(--m-text);font:inherit;max-width:100%}
 .myr-zuchtrechner button{appearance:none;cursor:pointer}
 .myr-zuchtrechner button[aria-pressed=true]{background:var(--m-akzent);color:var(--m-auf-akzent);font-weight:bold}
@@ -7437,6 +7530,7 @@ try {
 .myr-zuchtrechner :focus-visible{outline:2px solid var(--m-merk);outline-offset:2px}
 @media (max-width:959px){.myr-zuchtrechner{font-size:14px}.myr-zuchtrechner button,.myr-zuchtrechner select{min-height:42px}.myr-zuchtrechner select{font-size:16px}
  .myr-zuchtrechner input[type=range]{height:40px}.myr-zuchtrechner button.myr-frage{width:40px;height:40px;min-height:40px}}`;
+  const fest = (teil, laengster) => Dom.bau("span", { class: "myr-fest", "data-laengster": laengster }, teil);
   Register.funktion({
     schluessel: "zucht_rechner",
     titel: "Zucht-Rechner", kurz: "beste Startmenge für 1 bis 24 Stunden",
@@ -7464,7 +7558,8 @@ try {
       const tipp = "Richtwert aus einer festen Tabelle: wie viele Tiere du aufstellen solltest, wenn du erst nach dieser Zeit wieder nachsiehst. Die Box gilt als frisch versorgt (Status 100 %) und wird danach nicht mehr angefasst. "
         + "„Versorgen“ ist kostenlos und setzt den Status auf 100 %. Bei einem Bereich ist jede Zahl daraus fast gleich gut.";
       titel.after(Dom.bau("div", { class: "myr-zucht-ort", style: "text-align:center" }, Dom.bau("div", { class: "myr-zuchtrechner" },
-        Dom.bau("div", {}, dauer, regler, Ui.frage(tipp)), Dom.bau("div", {}, knoepfe), Dom.bau("div", {}, behaelter), ergebnis)));
+        Dom.bau("div", {}, fest(dauer, "Optimum für " + spanne(24)), regler, Ui.frage(tipp)), Dom.bau("div", {}, knoepfe), Dom.bau("div", {}, behaelter),
+        fest(ergebnis, "Start: 268–281 Tiere, erwarteter Zuwachs: +458"))));
       zeichne();
     }
   });
@@ -7702,7 +7797,7 @@ const HilfeAmeisen = (() => {
   function galerie(a) {
     const bilder = Arten.bilder(a.name).map((b) => {
       const text = b.stufe === "Shop" ? "Shop" : "Stufe " + b.stufe, i = Dom.bau("img", { src: b.pfad, alt: text, loading: "lazy" });
-      i.addEventListener("error", () => i.remove());
+      i.addEventListener("error", () => Dom.weg(i));
       return Ui.tip(i, text);
     });
     return bilder.length ? el("div", "myr-galerie", el("b", "", "Bilder je Wachstumsstufe"), el("div", "", bilder)) : null;
@@ -7833,7 +7928,7 @@ const HilfeBaum = (() => {
   }
   function standVon(forschung, zweige) {
     const s = zweige.map(forschung.stufe);
-    return s.includes(null) ? null : s.reduce((a, b) => a + b, 0);
+    return s.includes(null) ? null : Format.summe(s);
   }
   const BREIT = 138, RUECK = 14, RAND = 4;
   const svg = (name, attr, ...kinder) => {
@@ -7882,7 +7977,7 @@ const HilfeBaum = (() => {
         svg("text", { x: 6, y: 49 }, s.stufen + " St. · " + zahl(s.kosten, 1) + " €"), svg("text", { x: 6, y: 60 }, dauer(s.minuten)));
       if (bild) {
         const b = svg("image", { href: "/img/tasks/research_" + bild + ".jpg", x: 5, y: 5, width: 34, height: 34, preserveAspectRatio: "xMidYMid slice" });
-        b.addEventListener("error", () => b.remove());
+        b.addEventListener("error", () => Dom.weg(b));
         g.append(b);
       }
       if (lage) g.append(svg("text", { x: 6, y: 72, class: "myr-lage" }, LAGE[lage][0] + (stand != null && lage !== "fertig" ? " " + stand + "/" + s.stufen : "")));
@@ -8338,7 +8433,7 @@ const HilfeWohnungen = (() => {
       el("div", "myr-wohnungen", liste.map((w) => {
         const erste = !w.preis && !w.punkte;
         return Ui.karte(null, Hilfe.bild("/img/items/Wohnung_" + w.bild + ".jpg", w.name, "myr-hilfe-bild myr-wohnbild"), el("b", "", w.nr + ". " + w.name),
-          el("div", "myr-plaetze", Array.from({ length: w.plaetze }, () => el("i", ""))),
+          el("div", "myr-plaetze", [...new Array(w.plaetze).keys()].map(() => el("i", ""))),
           Hilfe.werte([
             ["Regalplätze", el("b", "", String(w.plaetze))],
             ["Preis", erste ? "Standard" : euro(w.preis)],
